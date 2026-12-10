@@ -8,8 +8,9 @@ There are two ways to put Reaper Mesh firmware on a board:
 | **[Build from source](#build-and-install-from-source)** | Developers changing the firmware | The ESP-IDF toolchain, about 20 minutes to set up |
 
 Both write the same four images, check the board first, and keep your Reaper Mesh settings,
-Bluetooth pairings and network keys. The **Seeed SenseCAP T1000-E** uses its own bootloader instead:
-see [T1000-E](#seeed-sensecap-t1000-e).
+Bluetooth pairings and network keys. The **Seeed SenseCAP T1000-E** and the **RAKwireless WisBlock
+RAK4631** use their own bootloaders instead: see [T1000-E](#seeed-sensecap-t1000-e) and
+[RAK4631](#rakwireless-wisblock-rak4631).
 
 > [!IMPORTANT]
 > Releases are not signed yet. The browser installer serves firmware built by this repository's
@@ -141,14 +142,42 @@ bash tools/bootstrap-zephyr.sh
 ```
 
 ```bash
-bash tools/build-t1000e.sh
+bash tools/build-zephyr.sh t1000-e
 ```
 
 `build/t1000-e/` then holds the application image the installer publishes and two UF2 files for its
 bootloader drive: `-install.uf2` (also blanks the data areas, for a first install) and `-update.uf2`
-(keeps them). `tools/hardware-t1000e-install.ts` installs a build over USB from this computer with the
-installer's own code. To go back to Meshtastic, open the bootloader drive by holding the button while
-plugging in, and copy Meshtastic's T1000-E UF2 onto it.
+(keeps them). `tools/hardware-nrf-install.ts t1000-e` installs a build over USB from this computer
+with the installer's own code. To go back to Meshtastic, open the bootloader drive by holding the
+button while plugging in, and copy Meshtastic's T1000-E UF2 onto it.
+
+## RAKwireless WisBlock RAK4631
+
+The RAK4631 installs the same way as the T1000-E (D62): choose **RAKwireless WisBlock RAK4631**,
+click **Connect and install** and pick its port. Over Meshtastic or another Arduino-based firmware
+the port shows Adafruit's USB ID, and over Reaper Mesh it is named `Reaper Mesh RAK4631`.
+
+- The 1200-baud restart opens the bootloader as a new USB device named `WisBlock RAK4631`; the first
+  time, the page asks you to choose that port once.
+- **Over Reaper Mesh** it sends the application only, about 20 seconds, and keeps settings,
+  Bluetooth pairings and network keys. **Over other firmware** it also blanks Reaper's data areas,
+  about a minute and a quarter.
+- The bootloader and SoftDevice (S140 v6.1.1) are never written. If the RAK4631 stops showing a
+  port, press the base board's reset button twice quickly to start the bootloader, which also opens
+  its drive.
+- Once, after a first install sent while the bootloader's drive was open, the new firmware's USB port
+  did not appear until the reset button was pressed once. Updates started by the installer's
+  1200-baud restart came up on their own.
+
+To build it, install the Zephyr toolchain as above, then:
+
+```bash
+bash tools/build-zephyr.sh rak4631
+```
+
+`build/rak4631/` holds the same kinds of files as the T1000-E's, and
+`tools/hardware-nrf-install.ts rak4631` installs a build from this computer. To go back to
+Meshtastic, open the bootloader drive (reset twice quickly) and copy Meshtastic's RAK4631 UF2 onto it.
 
 ## If something goes wrong
 

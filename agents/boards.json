@@ -44,6 +44,17 @@
       "summary": "A card-sized tracker with a built-in battery and antenna, used from the app or portal.",
       "highlights": ["nRF52840", "LR1110", "No screen"],
       "installHint": "nRF52840 · card tracker, no screen. Installing over Meshtastic replaces it and erases its data."
+    },
+    {
+      "id": "rak4631",
+      "name": "RAKwireless WisBlock RAK4631",
+      "maker": "RAKwireless",
+      "status": "experimental",
+      "processor": "nRF52840",
+      "radio": "SX1262",
+      "summary": "A modular low-power core on a WisBlock base board, used from the app or portal.",
+      "highlights": ["nRF52840", "SX1262", "No screen"],
+      "installHint": "nRF52840 · WisBlock core, no screen. Installing over Meshtastic replaces it and erases its data."
     }
   ]
 }

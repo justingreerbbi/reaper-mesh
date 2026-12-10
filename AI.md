@@ -120,9 +120,9 @@ Write documentation in plain, complete sentences. Do not drop spaces or articles
 - The owner authorized ongoing reversible USB development, testing and firmware installs without
   routine prompts, and waived preserving the factory firmware. Ask before any firmware change in
   portal work.
-- Never perform whole-chip erases or eFuse changes, and never overwrite the T1000-E's UF2 bootloader
-  or SoftDevice. Do not enable EU transmission until
-  countries, hardware and settings are verified. Never infer a region from the computer's
+- Never perform whole-chip erases or eFuse changes, and never overwrite the UF2 bootloader or
+  SoftDevice of the T1000-E or the RAK4631. Do not enable EU transmission until countries, hardware
+  and settings are verified. Never infer a region from the computer's
   timezone.
 - Never invoke the local data wipe against the owner's real browser data to test it.
 - Never claim multi-device RF, relay, range or security results from one board or the simulator.

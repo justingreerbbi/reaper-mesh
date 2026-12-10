@@ -1,0 +1,18 @@
+description: |
+  SPI link to a Semtech SX1262 for Reaper Mesh's own driver (firmware/components/reaper_radio).
+  It is not Zephyr's LoRa driver; only the wiring is described here.
+
+compatible: 'reaper,sx1262-bus'
+
+include: spi-device.yaml
+
+properties:
+  reset-gpios:
+    type: phandle-array
+    required: true
+  busy-gpios:
+    type: phandle-array
+    required: true
+  antenna-power-gpios:
+    type: phandle-array
+    description: Powers the RF switch while the radio is in use; off while it is held in reset.

@@ -11,6 +11,8 @@ namespace reaper::device {
 inline constexpr char kFirmwareVersion[] = "tbeam-reaper-mesh-v0.12.0" REAPER_FIRMWARE_SUFFIX;
 #elif defined(REAPER_T1000_E)
 inline constexpr char kFirmwareVersion[] = "t1000e-reaper-mesh-v0.12.0" REAPER_FIRMWARE_SUFFIX;
+#elif defined(REAPER_RAK4631)
+inline constexpr char kFirmwareVersion[] = "rak4631-reaper-mesh-v0.12.0" REAPER_FIRMWARE_SUFFIX;
 #elif defined(REAPER_HELTEC_STICK_V3)
 inline constexpr char kFirmwareVersion[] =
     "heltec-stick-reaper-mesh-v0.12.0" REAPER_FIRMWARE_SUFFIX;

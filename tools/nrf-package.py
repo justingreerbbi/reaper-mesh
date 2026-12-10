@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Packages a T1000-E build for its Adafruit nRF52 bootloader (D57).
+"""Packages an nRF52840 board's build for its Adafruit nRF52 bootloader (D57, D62).
 
-Usage: python3 tools/t1000e-package.py BUILD_DIR FIRMWARE_ID
+Usage: python3 tools/nrf-package.py BUILD_DIR FIRMWARE_ID BOARD
 
-Reads BUILD_DIR/zephyr/zephyr.bin and writes, in BUILD_DIR:
-  FIRMWARE_ID.bin           the application, at 0x27000. The browser installer sends it over the
-                            bootloader's serial DFU, alone for an update or padded with 0xff up
-                            to 0xea000 for a first install.
+BOARD is t1000-e or rak4631. Reads BUILD_DIR/zephyr/zephyr.bin and writes, in BUILD_DIR:
+  FIRMWARE_ID.bin           the application, right after the board's SoftDevice. The browser
+                            installer sends it over the bootloader's serial DFU, alone for an
+                            update or padded with 0xff up to 0xea000 for a first install.
   FIRMWARE_ID-update.uf2    the application only; settings, keys and Bluetooth pairings are kept.
   FIRMWARE_ID-install.uf2   also blanks the data areas, for a first install over other firmware.
   reaper-manifest.json      what tools/build-site.ts publishes to the installer.
 
-The layout must match boards/seeed/t1000_e/t1000_e.dts and agents/flasher/nrf-dfu.ts.
+The layout must match each board's devicetree (firmware/BOARD/boards/) and NRF_BOARDS in
+agents/flasher/nrf-dfu.ts.
 """
 
 import hashlib
@@ -21,7 +22,11 @@ import sys
 from pathlib import Path
 
 FAMILY_NRF52840 = 0xADA52840
-APP_START = 0x27000  # After SoftDevice S140 v7, as the bootloader expects.
+# Each board's name and application start, right after its SoftDevice, as its bootloader expects.
+BOARDS = {
+    "t1000-e": ("Seeed SenseCAP T1000-E", 0x27000),  # SoftDevice S140 v7.3.0
+    "rak4631": ("RAKwireless WisBlock RAK4631", 0x26000),  # SoftDevice S140 v6.1.1
+}
 DATA_START = 0xE2000  # reaper_nvs, reaper_keys and Bluetooth storage, up to DATA_END
 DATA_END = 0xEA000  # The end of what the bootloader's serial update can write (40 KB reserved).
 PAYLOAD = 256
@@ -49,19 +54,20 @@ def git(*args: str) -> str:
 
 
 def main() -> None:
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4 or sys.argv[3] not in BOARDS:
         sys.exit(__doc__)
     build, firmware = Path(sys.argv[1]), sys.argv[2]
+    name, app_start = BOARDS[sys.argv[3]]
     app = (build / "zephyr" / "zephyr.bin").read_bytes()
-    if not app or APP_START + len(app) > DATA_START:
-        sys.exit(f"application is empty or larger than {DATA_START - APP_START} bytes")
-    application = split(APP_START, app)
+    if not app or app_start + len(app) > DATA_START:
+        sys.exit(f"application is empty or larger than {DATA_START - app_start} bytes")
+    application = split(app_start, app)
     blank = split(DATA_START, b"\xff" * (DATA_END - DATA_START))
     (build / f"{firmware}.bin").write_bytes(app)
     (build / f"{firmware}-update.uf2").write_bytes(blocks(application))
     (build / f"{firmware}-install.uf2").write_bytes(blocks(application + blank))
     manifest = {
-        "board": "Seeed SenseCAP T1000-E",
+        "board": name,
         "target": "nrf52840",
         "firmware": firmware,
         "source_commit": git("rev-parse", "HEAD"),
@@ -69,7 +75,7 @@ def main() -> None:
         "flash_settings": {"flash_size": "1MB"},
         "artifacts": [
             {
-                "offset": f"0x{APP_START:x}",
+                "offset": f"0x{app_start:x}",
                 "file": f"{firmware}.bin",
                 "size": len(app),
                 "sha256": hashlib.sha256(app).hexdigest(),
@@ -78,7 +84,7 @@ def main() -> None:
     }
     (build / "reaper-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(
-        f"{firmware}: {len(app)} bytes at 0x{APP_START:x}; install also blanks 0x{DATA_START:x}-0x{DATA_END:x}"
+        f"{firmware}: {len(app)} bytes at 0x{app_start:x}; install also blanks 0x{DATA_START:x}-0x{DATA_END:x}"
     )
 
 

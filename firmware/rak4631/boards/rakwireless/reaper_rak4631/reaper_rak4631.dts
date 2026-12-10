@@ -1,0 +1,136 @@
+/*
+ * RAKwireless WisBlock RAK4631 core (a RAK4630 module: nRF52840 with a Semtech SX1262), with the
+ * factory Adafruit nRF52 UF2 bootloader and SoftDevice S140 v6.1.1 (D62). The radio pins follow
+ * RAKwireless's RAK4630 documentation and agree with Zephyr's rak4630.dtsi. The core has no user
+ * button; the LED is the WisBlock base board's green LED1. Nothing on the base board's slots
+ * (sensors, GNSS, IO modules) is used.
+ */
+
+/dts-v1/;
+#include <nordic/nrf52840_qiaa.dtsi>
+#include "reaper_rak4631-pinctrl.dtsi"
+
+/ {
+	model = "RAKwireless WisBlock RAK4631 core";
+	compatible = "rakwireless,rak4631";
+
+	chosen {
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+		zephyr,code-partition = &code_partition;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		/* LED1 (green) on the WisBlock base board; LED2 (blue, P1.04) is not used. */
+		led0: led_0 {
+			gpios = <&gpio1 3 GPIO_ACTIVE_HIGH>;
+			label = "Status LED";
+		};
+	};
+
+	aliases {
+		led0 = &led0;
+	};
+};
+
+&gpiote {
+	status = "okay";
+};
+
+&gpio0 {
+	status = "okay";
+};
+
+&gpio1 {
+	status = "okay";
+};
+
+&spi1 {
+	compatible = "nordic,nrf-spim";
+	status = "okay";
+	cs-gpios = <&gpio1 10 GPIO_ACTIVE_LOW>;
+	pinctrl-0 = <&spi1_default>;
+	pinctrl-1 = <&spi1_sleep>;
+	pinctrl-names = "default", "sleep";
+
+	sx1262: sx1262@0 {
+		compatible = "reaper,sx1262-bus";
+		reg = <0>;
+		spi-max-frequency = <DT_FREQ_M(4)>;
+		reset-gpios = <&gpio1 6 GPIO_ACTIVE_LOW>;
+		busy-gpios = <&gpio1 14 GPIO_ACTIVE_HIGH>;
+		/* Powers the RF switch; DIO2 then selects receive or transmit. */
+		antenna-power-gpios = <&gpio1 5 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+&flash0 {
+	/*
+	 * 0x00000 MBR and SoftDevice S140 v6.1.1, kept for the bootloader (152 KB)
+	 * 0x26000 Reaper Mesh application                                 (752 KB)
+	 * 0xe2000 reaper_nvs: settings and the boot counter                (16 KB)
+	 * 0xe6000 reaper_keys: the network key record, 2 sectors            (8 KB)
+	 * 0xe8000 storage: Bluetooth bonds and identity                     (8 KB)
+	 * 0xea000 left alone: the bootloader reserves it for app data       (40 KB)
+	 * 0xf4000 UF2 bootloader                                            (48 KB)
+	 *
+	 * The data areas sit at the same addresses as on the T1000-E. The bootloader's serial update
+	 * erases only the pages the new image needs, from 0x26000, so they survive updates. A first
+	 * install sends an image padded with 0xff up to 0xea000 instead, which blanks them; nothing
+	 * above 0xea000 can be written that way.
+	 */
+	partitions {
+		ranges;
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		softdevice_partition: partition@0 {
+			compatible = "zephyr,mapped-partition";
+			label = "softdevice";
+			reg = <0x00000000 0x00026000>;
+			read-only;
+		};
+
+		code_partition: partition@26000 {
+			compatible = "zephyr,mapped-partition";
+			label = "code";
+			reg = <0x00026000 0x000bc000>;
+		};
+
+		reaper_nvs_partition: partition@e2000 {
+			compatible = "zephyr,mapped-partition";
+			label = "reaper_nvs";
+			reg = <0x000e2000 0x00004000>;
+		};
+
+		reaper_keys_partition: partition@e6000 {
+			compatible = "zephyr,mapped-partition";
+			label = "reaper_keys";
+			reg = <0x000e6000 0x00002000>;
+		};
+
+		storage_partition: partition@e8000 {
+			compatible = "zephyr,mapped-partition";
+			label = "storage";
+			reg = <0x000e8000 0x00002000>;
+		};
+
+		boot_partition: partition@f4000 {
+			compatible = "zephyr,mapped-partition";
+			label = "uf2";
+			reg = <0x000f4000 0x0000c000>;
+			read-only;
+		};
+	};
+};
+
+zephyr_udc0: &usbd {
+	compatible = "nordic,nrf-usbd";
+	status = "okay";
+
+	cdc_acm_uart: cdc_acm_uart {
+		compatible = "zephyr,cdc-acm-uart";
+	};
+};

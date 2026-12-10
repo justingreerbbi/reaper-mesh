@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the pinned Zephyr workspace and SDK used by the T1000-E build (D57) under .tools/.
+# Installs the pinned Zephyr workspace and SDK used by the nRF52840 builds (D57, D62) under .tools/.
 # Every version and checksum comes from firmware/zephyr.lock.json.
 set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -70,5 +70,5 @@ if [ ! -x "$sdk/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gcc" ]; then
   mkdir -p "$sdk/gnu"
   tar -xf "$tools/downloads/toolchain_gnu_${host}_arm-zephyr-eabi.tar.xz" -C "$sdk/gnu"
 fi
-# tools/build-t1000e.sh points the build at this SDK, so nothing is registered outside .tools/.
+# tools/build-zephyr.sh points the build at this SDK, so nothing is registered outside .tools/.
 echo "Zephyr $commit and SDK $sdk_version are ready in .tools/"

@@ -25,7 +25,7 @@ needs a core change, propose it separately.
 | --- | --- |
 | The board's entry: name, maker, status, chips, website summary and installer hint. The website, the installer's menu and the site build read it | [`agents/boards.json`](../../agents/boards.json) |
 | The installer's safety rules: chip, flash size and image offsets | `SUPPORTED` in `agents/flasher/firmware.ts`. A board whose bootloader is not ESP32 ROM also needs its install path (see `agents/flasher/nrf-dfu.ts`) |
-| The build | ESP32: `tools/build-firmware.sh` and `tools/firmware-manifest.py`. Other platforms: a build script that writes `build/<id>/reaper-manifest.json`, as `tools/build-t1000e.sh` does |
+| The build | ESP32: `tools/build-firmware.sh` and `tools/firmware-manifest.py`. Other platforms: a build script that writes `build/<id>/reaper-manifest.json`, as `tools/build-zephyr.sh` does for the nRF52840 boards |
 | Site publishing checks | `tools/build-site.ts`. ESP32 builds are checked with `tools/update-firmware.py`; another platform needs its own manifest check |
 | CI builds it and hands it to the site | `.github/workflows/checks.yml`: a build job or matrix entry, and an artifact download in the `site` job |
 

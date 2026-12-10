@@ -3,6 +3,9 @@
 #include "t1000e_radio_bus.hpp"
 #include "t1000e_profile.hpp"
 #include "reaper/lr1110.hpp"
+#elif defined(REAPER_RAK4631)
+#include "rak4631_radio_bus.hpp"
+#include "rak4631_profile.hpp"
 #else
 #include "radio_bus.hpp"
 #endif

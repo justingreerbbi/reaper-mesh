@@ -10,6 +10,7 @@ need, start with [Hardware](../guides/hardware.md).
 | [Heltec Wireless Stick V3](heltec-stick-v3.md) | Supported | ESP32-S3 | SX1262 | Compact kits and cases |
 | [LILYGO T-Beam V1.2](tbeam-v12.md) | Supported | ESP32 | SX1276 | Battery use, with an 18650 holder and fuel gauge |
 | [Seeed SenseCAP T1000-E](t1000-e.md) | Experimental | nRF52840 | LR1110 | A pocket radio used from the phone app |
+| [RAKwireless WisBlock RAK4631](rak4631.md) | Experimental | nRF52840 | SX1262 | A modular low-power node on a WisBlock base board |
 
 **Supported** boards have exchanged messages over the radio with the other boards, on hardware,
 and keep their settings across restarts. **Experimental** boards install and run, but radio

@@ -40,6 +40,7 @@ ranges and security advisories, without forcing routine upgrades just to keep co
 | `firmware/heltec-stick-v3/` | ESP-IDF project for the Heltec Wireless Stick V3: reuses the V3's board files, with its own profile and a compact layout for its 64 × 32 screen (D55) |
 | `firmware/tbeam-v12/` | ESP-IDF project for the T-Beam V1.2 (ESP32, SX1276, AXP2101): the same pieces for that board |
 | `firmware/t1000-e/` | Zephyr application for the Seeed SenseCAP T1000-E (nRF52840, LR1110): its board definition, devicetree and the USB, storage, radio bus, Bluetooth, button, LED and battery adapters, built with the shared components and mesh service (D57) |
+| `firmware/rak4631/` | Zephyr application for the RAKwireless WisBlock RAK4631 (nRF52840, SX1262): reuses the T1000-E's Zephyr adapters, with its own board definition, devicetree, SX1262 bus, LED and profile (D62) |
 | `examples/` | Working examples, organized by the path of the component they target (for example `examples/agents/web/plugins/field-survey/`). See [examples/README.md](../../examples/README.md) |
 | `tools/` | Protocol generator, vendor checks, firmware build/package/update tools and hardware smoke tests |
 | `tests/simulator/` | Host test suite, including compiler-backed C++ tests through a codec bridge |
@@ -47,7 +48,7 @@ ranges and security advisories, without forcing routine upgrades just to keep co
 ## Architecture
 
 Firmware uses C++17 with ESP-IDF on the ESP32 boards (pinned in `firmware/esp-idf.lock.json`) and
-Zephyr on the T1000-E's nRF52840 (pinned in `firmware/zephyr.lock.json`, D57). The board adapter owns
+Zephyr on the nRF52840 boards (pinned in `firmware/zephyr.lock.json`, D57, D62). The board adapter owns
 pins, reset and boot behavior, radio access, display, power management and storage. The
 embedded core owns scheduling, queues, messages, configuration and forwarding. Board-specific
 pin and radio details stay out of the mesh core.
