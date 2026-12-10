@@ -22,6 +22,13 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Fixed:** the browser installer could not install on the T-Beam. It read the ESP32's three
+  security eFuses at the same time, and esptool-js sends commands on one port writer without a
+  lock, so every T-Beam install stopped with "WritableStream is locked" right after finding the
+  chip. The reads now run one at a time. Verified on a second T-Beam that ran Meshtastic: the
+  installer's checks and write, run through esptool-js from a script, installed the published
+  `v0.12.0` and the board answered with that version over USB. Not verified: the installer page
+  itself in Chrome on an ESP32 board.
 - **Added:** **View on map** for a monitoring log: the route and one point per signal on the Map tab,
   where it was strongest, cleared when the Map tab is left. Monitoring now logs your route, logs a
   signal whenever it is the strongest it has been, and keeps using your last position for up to
