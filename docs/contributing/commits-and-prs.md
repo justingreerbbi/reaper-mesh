@@ -55,6 +55,7 @@ spans the whole project.
 | `stick` | `firmware/heltec-stick-v3/` only |
 | `tbeam` | `firmware/tbeam-v12/` only |
 | `t1000e` | `firmware/t1000-e/` only |
+| `rak4631` | `firmware/rak4631/` only |
 | `radio` | Radio drivers and the radio/mesh protocol |
 | `tools` | `tools/` (build, update, package, hardware smoke tests) |
 | `tests` | `tests/` |

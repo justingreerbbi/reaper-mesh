@@ -2,7 +2,8 @@
  * The browser firmware installer. On the ESP32 boards it writes the four images that
  * tools/update-firmware.py writes (bootloader, partition table, OTA data, application) and never
  * the settings, Bluetooth or key partitions, and never erases the chip or changes eFuses. On the
- * T1000-E it sends the application through the board's own bootloader (nrf-dfu.ts).
+ * nRF52840 boards (T1000-E, RAK4631) it sends the application through the board's own bootloader
+ * (nrf-dfu.ts).
  */
 import '../web/public/theme.css';
 import './style.css';
@@ -20,7 +21,15 @@ import {
   versionOf,
   zip,
 } from './firmware.ts';
-import { type ByteLink, USB, dfuImage, runningOn, sendDfu } from './nrf-dfu.ts';
+import {
+  type ByteLink,
+  type NrfBoard,
+  NRF_BOARDS,
+  USB,
+  dfuImage,
+  runningOn,
+  sendDfu,
+} from './nrf-dfu.ts';
 import { BOARDS } from '../boards.ts';
 
 const ROM_BAUD = 115200;
@@ -335,10 +344,13 @@ function askToContinue(title: string, detail: string, label: string): Promise<vo
   );
 }
 
-/** The bootloader's port: already allowed, or chosen by the person once it has appeared. */
-async function bootloaderPort(): Promise<SerialPort> {
+/**
+ * The bootloader's port: already allowed, or chosen by the person once it has appeared. Only the
+ * chosen board's bootloader IDs count, so another board's bootloader is never written to.
+ */
+async function bootloaderPort(nrf: NrfBoard): Promise<SerialPort> {
   const find = async () =>
-    (await serial!.getPorts()).find(port => runningOn(port.getInfo()) === 'bootloader');
+    (await serial!.getPorts()).find(port => runningOn(port.getInfo(), nrf) === 'bootloader');
   // It appears within a second; after that, it needs the person's permission.
   for (let waited = 0; waited < 3000; waited += 250) {
     const port = await find();
@@ -347,20 +359,22 @@ async function bootloaderPort(): Promise<SerialPort> {
   }
   // A newly seen USB device needs the person's permission once.
   await askToContinue(
-    'The T1000-E is in its bootloader',
-    'It shows up as a new USB device, so your browser needs your permission once. Choose the port named T1000_E.',
+    `The ${nrf.label} is in its bootloader`,
+    `It shows up as a new USB device, so your browser needs your permission once. Choose the port named ${nrf.bootloaderPort}.`,
     'Choose the bootloader port',
   );
-  return serial!.requestPort({ filters: [...USB.bootloaders] });
+  return serial!.requestPort({ filters: [...nrf.bootloaders] });
 }
 
 /**
- * Installs the T1000-E (D57). Whatever it runs, a 1200-baud open and close restarts it into its
+ * Installs an nRF52840 board: the T1000-E (D57) or the RAK4631 (D62). Whatever it runs, a 1200-baud open and close restarts it into its
  * bootloader's serial DFU mode; the application is then sent through that. Running Reaper keeps its
  * settings, keys and pairings. Other firmware's data is blanked, because Reaper never erases storage
  * it cannot read.
  */
 async function installNrf(board: BoardBuild) {
+  const nrf = NRF_BOARDS[board.id];
+  if (!nrf) return;
   let port: SerialPort;
   try {
     port = await serial!.requestPort({
@@ -377,7 +391,7 @@ async function installNrf(board: BoardBuild) {
   let link: (ByteLink & { close(): Promise<void> }) | undefined;
   try {
     const [file] = await download(board);
-    const running = runningOn(port.getInfo());
+    const running = runningOn(port.getInfo(), nrf);
     log(
       `The chosen port is ${running === 'reaper' ? 'Reaper Mesh' : running === 'bootloader' ? 'the bootloader' : 'other firmware'}.`,
     );
@@ -385,26 +399,26 @@ async function installNrf(board: BoardBuild) {
     if (running === 'bootloader') {
       // The bootloader cannot say what it was running, so ask. Keeping is the safe answer.
       fresh = window.confirm(
-        'This T1000-E is already in its bootloader, so the installer cannot tell what it was running.\n\n' +
+        `This ${nrf.label} is already in its bootloader, so the installer cannot tell what it was running.\n\n` +
           "OK: it ran other firmware, such as Meshtastic. Erase that firmware's old data.\n" +
           'Cancel: it ran Reaper Mesh. Keep its settings, keys and pairings.',
       );
     } else {
-      setProgress('Restarting the T1000-E into its bootloader…', 0);
+      setProgress(`Restarting the ${nrf.label} into its bootloader…`, 0);
       await port.open({ baudRate: 1200 });
       await port.close();
-      port = await bootloaderPort();
+      port = await bootloaderPort(nrf);
     }
     log(
       fresh
         ? 'First install: blanking the data areas.'
         : 'Update: keeping settings, keys and pairings.',
     );
-    const image = dfuImage(file.data, fresh);
+    const image = dfuImage(file.data, fresh, nrf);
     await port.open({ baudRate: 115200, bufferSize: 4096, flowControl: 'none' });
     link = serialLink(port);
     const eraseSeconds = Math.ceil(image.length / 4096 / 11);
-    await sendDfu(link, image, (stage, fraction) => {
+    await sendDfu(link, nrf, image, (stage, fraction) => {
       if (stage === 'erasing')
         setProgress(`Erasing the old firmware (about ${eraseSeconds} seconds)…`, 0);
       else if (stage === 'writing')
@@ -416,15 +430,15 @@ async function installNrf(board: BoardBuild) {
       'good',
       `Installed ${board.firmware}`,
       fresh
-        ? 'The T1000-E restarted into Reaper Mesh with fresh settings. Open the portal, connect over USB and choose a radio network.'
-        : 'The T1000-E restarted into Reaper Mesh. Your settings, pairings and keys were kept. Open the portal and connect to confirm the new version.',
+        ? `The ${nrf.label} restarted into Reaper Mesh with fresh settings. Open the portal, connect over USB and choose a radio network.`
+        : `The ${nrf.label} restarted into Reaper Mesh. Your settings, pairings and keys were kept. Open the portal and connect to confirm the new version.`,
       true,
     );
     progress.hidden = true;
   } catch (error) {
     log(`Stopped: ${error instanceof Error ? error.message : String(error)}`);
     progress.hidden = true;
-    showResult('bad', 'Install stopped', friendlyNrf(error));
+    showResult('bad', 'Install stopped', friendlyNrf(error, nrf));
   } finally {
     await link?.close();
     busy = false;
@@ -433,13 +447,13 @@ async function installNrf(board: BoardBuild) {
   }
 }
 
-function friendlyNrf(error: unknown): string {
+function friendlyNrf(error: unknown, nrf: NrfBoard): string {
   const message = error instanceof Error ? error.message : String(error);
   if (/Failed to open serial port|already open|InvalidStateError/i.test(message)) {
-    return 'The USB port is busy. Close the web portal or any other app using the T1000-E, unplug it and plug it back in, then try again.';
+    return `The USB port is busy. Close the web portal or any other app using the ${nrf.label}, unplug it and plug it back in, then try again.`;
   }
   if (/stopped answering|device has been lost|disconnected|NetworkError/i.test(message)) {
-    return 'The T1000-E stopped answering during the install. Its bootloader is never changed, so run the install again. If it no longer shows a port, hold its button while plugging it in, then choose the port named T1000_E.';
+    return `The ${nrf.label} stopped answering during the install. Its bootloader is never changed, so run the install again. If it no longer shows a port, ${nrf.manualBootloader}, then choose the port named ${nrf.bootloaderPort}.`;
   }
   return message;
 }

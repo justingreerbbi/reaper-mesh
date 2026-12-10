@@ -1,0 +1,6 @@
+board:
+  name: reaper_rak4631
+  full_name: RAKwireless WisBlock RAK4631 core for Reaper Mesh
+  vendor: rakwireless
+  socs:
+    - name: nrf52840

@@ -41,6 +41,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { BOARDS as BOARD_LIST, type Board, listNames, makers } from '../agents/boards.ts';
+import { NRF_BOARDS } from '../agents/flasher/nrf-dfu.ts';
 
 interface Artifact {
   offset: string;
@@ -110,8 +111,8 @@ for (const board of BOARDS) {
   }
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Manifest;
   if (board.chip === 'nRF52840') {
-    // The T1000-E has one application image for its bootloader; the installer checks the rest.
-    checkNrfManifest(manifest);
+    // An nRF52840 board has one application image for its bootloader; the installer checks the rest.
+    checkNrfManifest(board.id, manifest);
   } else {
     // The same validation as a USB install: board, SDK, schemas, image headers, partition
     // layout, sizes and hashes. It never opens a device without --flash.
@@ -224,25 +225,26 @@ function escapeHtml(text: string): string {
   );
 }
 
-/** The T1000-E manifest from tools/t1000e-package.py: one application image after the SoftDevice. */
-function checkNrfManifest(manifest: Manifest) {
+/** An nRF52840 board's manifest from tools/nrf-package.py: one application image after the SoftDevice. */
+function checkNrfManifest(id: string, manifest: Manifest) {
+  const nrf = NRF_BOARDS[id];
   const [image, ...extra] = manifest.artifacts;
   if (
+    !nrf ||
     manifest.target !== 'nrf52840' ||
-    !/^t1000e-reaper-mesh-v\d+\.\d+\.\d+/.test(manifest.firmware) ||
+    !manifest.firmware.startsWith(`${nrf.firmwareDevice}-reaper-mesh-v`) ||
+    !/-reaper-mesh-v\d+\.\d+\.\d+/.test(manifest.firmware) ||
     manifest.flash_settings.flash_size !== '1MB' ||
     !image ||
     extra.length ||
-    image.offset !== '0x27000' ||
+    image.offset !== `0x${nrf.appStart.toString(16)}` ||
     image.size <= 0 ||
-    image.size > 0xe2000 - 0x27000
+    image.size > 0xe2000 - nrf.appStart
   ) {
-    throw new Error('t1000-e: unexpected manifest');
+    throw new Error(`${id}: unexpected manifest`);
   }
   if (manifest.source_dirty && !allowDirty) {
-    throw new Error(
-      't1000-e: built from uncommitted changes; pass --allow-dirty to publish anyway',
-    );
+    throw new Error(`${id}: built from uncommitted changes; pass --allow-dirty to publish anyway`);
   }
 }
 

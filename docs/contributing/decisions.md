@@ -272,6 +272,28 @@ mesh. This satisfies AI.md's scope rule for telemetry and internet use. The owne
 including devices searching for networks, and the filters decide what is shown. See the
 [signals intelligence design](signals-intel-design.md).
 
+### D62. RAKwireless WisBlock RAK4631 target on Zephyr
+Dec 10 · **Confirmed**. Owner direction. The WisBlock RAK4631 core (a RAK4630 module: nRF52840 with a
+Semtech SX1262) is a target, `rak4631`, with firmware name `rak4631-reaper-mesh-v{semver}` (D8); the
+owner chose the core's name over the module's, as its USB name, Zephyr and other firmware use it. Like
+the Wireless Stick with the Heltec V3 (D55), it reuses another board's files: the T1000-E's Zephyr
+adapters and configuration (D57) unchanged, and the existing SX1262 driver unchanged (TCXO on DIO3 at
+1.8 V, DIO2 as the RF switch). Its own files are a Zephyr board definition (Zephyr's `rak4631` board
+assumes MCUboot and a debug probe), the SX1262's SPI bus, which also powers the RF switch from P1.05,
+the LED and the radio gate. No protocol, storage format or radio change (D41).
+
+It keeps its factory Adafruit nRF52 bootloader (RAKwireless's 0.4.3 on the owner's unit) and
+SoftDevice S140 v6.1.1, so the application starts at `0x26000`, one page lower than on the T1000-E;
+the data areas sit at the same addresses. The browser installer's serial DFU takes a per-board table
+(`NRF_BOARDS` in `agents/flasher/nrf-dfu.ts`): each board's application start, the SoftDevice its init
+packet names, and the bootloader USB IDs it accepts (`239a:0029` and `239a:002a` here), so one board's
+image is never sent to another board's bootloader. The core has no user button: Bluetooth pairing
+opens from the portal over USB, and the button gestures do nothing. The status LED is the WisBlock
+base board's green LED1. Battery measurement waits until its divider is checked against a meter. The
+owner confirmed the development unit is the US/915 MHz model with a LoRa antenna attached (Dec 10),
+which opens its radio gate. Its Meshtastic flash was saved first from the bootloader drive's
+`CURRENT.UF2`. See [Hardware](../boards/rak4631.md).
+
 ## Protocol and synchronization
 
 ### D17. Device is authoritative for configuration

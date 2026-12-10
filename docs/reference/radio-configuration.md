@@ -15,7 +15,7 @@ The levels depend on the radio chip's driver, so boards with the same chip share
 
 | Radio chip (driver) | Boards | Low | Medium | High | Boost |
 | --- | --- | ---: | ---: | ---: | --- |
-| Semtech SX1262 | Heltec WiFi LoRa 32 V3, Heltec Wireless Stick V3 | −9 dBm | +7 dBm | +22 dBm | Not available |
+| Semtech SX1262 | Heltec WiFi LoRa 32 V3, Heltec Wireless Stick V3, RAKwireless WisBlock RAK4631 | −9 dBm | +7 dBm | +22 dBm | Not available |
 | Semtech SX1276, PA_BOOST | LILYGO T-Beam V1.2 | +2 dBm | +10 dBm | +17 dBm | About 3 dB more at each level: +5, +13 and +20 dBm |
 | Semtech LR1110, high-power PA | Seeed SenseCAP T1000-E | −9 dBm | +7 dBm | +22 dBm | Not available |
 

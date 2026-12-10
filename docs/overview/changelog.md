@@ -22,6 +22,15 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Added:** the RAKwireless WisBlock RAK4631 (nRF52840 with an SX1262) as an experimental board,
+  `rak4631-reaper-mesh-v…` (D62). It is built with Zephyr and reuses the T1000-E's adapters, and the
+  browser installer installs it through its own bootloader's serial DFU, like the T1000-E. The
+  T1000-E's build and install scripts now take a board: `tools/build-zephyr.sh`,
+  `tools/nrf-package.py` and `tools/hardware-nrf-install.ts`. Verified on the owner's unit with the
+  installer's DFU code run from a script: a first install over Meshtastic 2.5.8 and an update, the
+  identity request, the SX1262 probe, US receive mode (one valid frame received) and settings kept
+  across the update. Not verified: the installer page itself, transmitting, links with other boards,
+  Bluetooth and the LED. Its battery is not measured yet.
 - **Fixed:** the browser installer could not install on the T-Beam. It read the ESP32's three
   security eFuses at the same time, and esptool-js sends commands on one port writer without a
   lock, so every T-Beam install stopped with "WritableStream is locked" right after finding the

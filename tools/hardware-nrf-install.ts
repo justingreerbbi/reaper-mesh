@@ -1,20 +1,21 @@
 /**
- * Installs a T1000-E from this computer with the browser installer's own serial DFU code
- * (agents/flasher/nrf-dfu.ts), logging every step. For bring-up and for checking the installer
- * against a real bootloader.
+ * Installs an nRF52840 board (a T1000-E or a RAK4631) from this computer with the browser
+ * installer's own serial DFU code (agents/flasher/nrf-dfu.ts), logging every step. For bring-up and
+ * for checking the installer against a real bootloader.
  *
- * usage: node tools/hardware-t1000e-install.ts PYTHON PORT APP.bin [--fresh]
- *   PORT is the T1000-E's port, running any firmware or already in its bootloader.
+ * usage: node tools/hardware-nrf-install.ts BOARD PYTHON PORT APP.bin [--fresh]
+ *   BOARD is t1000-e or rak4631.
+ *   PORT is the board's port, running any firmware or already in its bootloader.
  *   --fresh blanks the data areas, for a first install over other firmware.
  */
 import { spawn, execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { type ByteLink, dfuImage, sendDfu } from '../agents/flasher/nrf-dfu.ts';
+import { type ByteLink, NRF_BOARDS, dfuImage, sendDfu } from '../agents/flasher/nrf-dfu.ts';
 
-const [python, port, app, ...flags] = process.argv.slice(2);
-if (!python || !port || !app) {
-  throw new Error('usage: node tools/hardware-t1000e-install.ts PYTHON PORT APP.bin [--fresh]');
-}
+const usage = 'usage: node tools/hardware-nrf-install.ts BOARD PYTHON PORT APP.bin [--fresh]';
+const [id, python, port, app, ...flags] = process.argv.slice(2);
+const board = NRF_BOARDS[id ?? ''];
+if (!board || !python || !port || !app) throw new Error(usage);
 const fresh = flags.includes('--fresh');
 const started = Date.now();
 const log = (line: string) => console.log(`${((Date.now() - started) / 1000).toFixed(2)}s ${line}`);
@@ -34,7 +35,7 @@ function ports(): { device: string; vid: number | null; pid: number | null }[] {
   );
 }
 const isBootloader = (p: { vid: number | null; pid: number | null }) =>
-  p.pid === 0x0057 && (p.vid === 0x2886 || p.vid === 0x239a);
+  board.bootloaders.some(ids => ids.usbVendorId === p.vid && ids.usbProductId === p.pid);
 
 let target = ports().find(p => p.device === port);
 if (!target) throw new Error(`${port} is not connected`);
@@ -108,11 +109,11 @@ const link: ByteLink = {
   },
 };
 await new Promise(resolve => setTimeout(resolve, 300));
-const image = dfuImage(new Uint8Array(readFileSync(app)), fresh);
+const image = dfuImage(new Uint8Array(readFileSync(app)), fresh, board);
 log(`Sending ${image.length} bytes (${fresh ? 'first install, data areas blanked' : 'update'})`);
 let last = '';
 try {
-  await sendDfu(link, image, (stage, fraction) => {
+  await sendDfu(link, board, image, (stage, fraction) => {
     const line = `${stage} ${Math.floor(fraction * 10) * 10}%`;
     if (line !== last) log((last = line));
   });

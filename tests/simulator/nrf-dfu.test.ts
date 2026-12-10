@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  APP_START,
   DATA_END,
+  NRF_BOARDS,
   type ByteLink,
   ackNumber,
   crc16,
@@ -16,6 +16,8 @@ import {
 } from '../../agents/flasher/nrf-dfu.ts';
 
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
+const t1000e = NRF_BOARDS['t1000-e'];
+const rak = NRF_BOARDS.rak4631;
 
 // Expected bytes come from Adafruit's adafruit-nrfutil algorithms (crc16.py, util.py and
 // dfu_transport_serial.py), run separately in Python.
@@ -42,30 +44,53 @@ test('acknowledgments are read from SLIP frames', () => {
   assert.equal(ackNumber(new Uint8Array([0xc0, 0xdb, 0x00, 0xc0])), null);
 });
 
-test('the init packet names the Adafruit device, S140 v7.3.0 and the image CRC', () => {
+test("the init packet names the Adafruit device, the board's SoftDevice and the image CRC", () => {
   const image = new Uint8Array(768).map((_, i) => i & 0xff);
-  assert.equal(hex(initPacket(image)), '5200ffffffffffff010023011ad5');
+  // S140 v7.3.0 on the T1000-E; S140 v6.1.1 (0xb6, read from the owner's RAK4631) on the RAK4631.
+  assert.equal(hex(initPacket(image, t1000e.softDevice)), '5200ffffffffffff010023011ad5');
+  assert.equal(hex(initPacket(image, rak.softDevice)), '5200ffffffffffff0100b6001ad5');
+});
+
+test("each board's application starts right after its SoftDevice, below the data areas", () => {
+  assert.equal(t1000e.appStart, 0x27000);
+  assert.equal(rak.appStart, 0x26000);
+  for (const board of Object.values(NRF_BOARDS)) assert.ok(board.appStart < 0xe2000);
 });
 
 test('an update sends the application only; a first install blanks the data areas', () => {
   const app = new Uint8Array(1000).fill(7);
-  assert.equal(dfuImage(app, false), app);
-  const fresh = dfuImage(app, true);
-  assert.equal(fresh.length, DATA_END - APP_START);
-  assert.deepEqual(fresh.subarray(0, 1000), app);
-  assert.ok(fresh.subarray(1000).every(byte => byte === 0xff));
-  assert.throws(() => dfuImage(new Uint8Array(0), false));
-  assert.throws(() => dfuImage(new Uint8Array(DATA_END - APP_START + 1), false));
+  for (const board of [t1000e, rak]) {
+    assert.equal(dfuImage(app, false, board), app);
+    const fresh = dfuImage(app, true, board);
+    assert.equal(fresh.length, DATA_END - board.appStart);
+    assert.deepEqual(fresh.subarray(0, 1000), app);
+    assert.ok(fresh.subarray(1000).every(byte => byte === 0xff));
+    assert.throws(() => dfuImage(new Uint8Array(0), false, board));
+    assert.throws(() => dfuImage(new Uint8Array(DATA_END - board.appStart + 1), false, board));
+    assert.ok(eraseWaitMs(DATA_END - board.appStart) > 17_000);
+  }
+  // The RAK4631's application area is one page larger, as its SoftDevice is one page smaller.
+  assert.equal(dfuImage(app, true, rak).length, dfuImage(app, true, t1000e).length + 0x1000);
   assert.equal(eraseWaitMs(100), 500);
-  assert.ok(eraseWaitMs(DATA_END - APP_START) > 17_000);
 });
 
 test('the port tells a running Reaper, the bootloader and other firmware apart', () => {
-  assert.equal(runningOn({ usbVendorId: 0x2886, usbProductId: 0x0057 }), 'bootloader'); // Seeed
-  assert.equal(runningOn({ usbVendorId: 0x239a, usbProductId: 0x0057 }), 'bootloader'); // Adafruit
-  assert.equal(runningOn({ usbVendorId: 0x2fe3, usbProductId: 0x0004 }), 'reaper');
-  assert.equal(runningOn({ usbVendorId: 0x239a, usbProductId: 0x8029 }), 'other');
-  assert.equal(runningOn({}), 'other');
+  const seeedBoot = { usbVendorId: 0x2886, usbProductId: 0x0057 };
+  const adafruitBoot = { usbVendorId: 0x239a, usbProductId: 0x0057 };
+  const rakBoot = { usbVendorId: 0x239a, usbProductId: 0x0029 };
+  const meshtasticRak = { usbVendorId: 0x239a, usbProductId: 0x8029 };
+  assert.equal(runningOn(seeedBoot, t1000e), 'bootloader');
+  assert.equal(runningOn(adafruitBoot, t1000e), 'bootloader');
+  assert.equal(runningOn(rakBoot, rak), 'bootloader');
+  assert.equal(runningOn({ usbVendorId: 0x239a, usbProductId: 0x002a }, rak), 'bootloader'); // serial only
+  assert.equal(runningOn({ usbVendorId: 0x2fe3, usbProductId: 0x0004 }, t1000e), 'reaper');
+  assert.equal(runningOn({ usbVendorId: 0x2fe3, usbProductId: 0x0004 }, rak), 'reaper');
+  assert.equal(runningOn(meshtasticRak, rak), 'other');
+  assert.equal(runningOn({}, rak), 'other');
+  // One board's bootloader is never taken for the other's, so its image is never sent there.
+  assert.equal(runningOn(rakBoot, t1000e), 'other');
+  assert.equal(runningOn(seeedBoot, rak), 'other');
+  assert.equal(runningOn(adafruitBoot, rak), 'other');
 });
 
 /** A bootloader that decodes each packet, acknowledges it and records what it received. */
@@ -116,6 +141,7 @@ test('a DFU sends start, init, the image in 512-byte packets and stop, each ackn
   const waits: number[] = [];
   await sendDfu(
     bootloader,
+    rak,
     app,
     stage => stages.push(stage),
     async ms => void waits.push(ms),
@@ -126,7 +152,7 @@ test('a DFU sends start, init, the image in 512-byte packets and stop, each ackn
   );
   const [start, init, ...rest] = bootloader.received;
   assert.equal(hex(start.payload), `04000000000000000000000014050000`);
-  assert.equal(hex(init.payload), `${hex(initPacket(app))}0000`);
+  assert.equal(hex(init.payload), `${hex(initPacket(app, rak.softDevice))}0000`);
   const data = Buffer.concat(rest.slice(0, 3).map(packet => packet.payload));
   assert.deepEqual(new Uint8Array(data), app);
   assert.equal(waits[0], 500); // Erasing before the init packet.
@@ -139,6 +165,7 @@ test('a lost acknowledgment is retried without duplicating data', async () => {
   bootloader.dropNextAck = true;
   await sendDfu(
     bootloader,
+    t1000e,
     app,
     () => {},
     async () => {},
@@ -165,6 +192,7 @@ test('a bootloader that stops answering ends the install with an error', async (
     await assert.rejects(
       sendDfu(
         bootloader,
+        t1000e,
         new Uint8Array(10),
         () => {},
         async () => {},

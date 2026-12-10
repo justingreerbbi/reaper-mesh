@@ -1,6 +1,6 @@
 # Current status
 
-Last updated: November 17, 2026.
+Last updated: December 10, 2026.
 
 This page answers one question: **what works right now, and how do we know?** Edit it in place
 when that changes. Plans belong in the [roadmap](roadmap.md) and release notes in the
@@ -50,7 +50,8 @@ on each. **Experimental** boards have not yet exchanged radio messages with the 
 | [Heltec WiFi LoRa 32 V3](../boards/heltec-v3.md) | Supported | Everything in the table above, as the main bench board: messaging, relay, channels, discovery, team networks, Bluetooth, screen and LED, USB updater installs | Battery voltage against a meter; the browser installer on this board |
 | [Heltec Wireless Stick V3](../boards/heltec-stick-v3.md) | Supported | Over the air with the T-Beam: direct both ways with acknowledgment, Public and channel broadcasts, invites, encryption, discovery both ways. Over USB: identity, SX1262 probe, local delivery, settings storage. The owner confirmed the compact screen shows content (D55) | Every compact page and the pairing passkey on screen; Bluetooth pairing; the LED, battery voltage and button gestures; installing from the browser installer |
 | [LILYGO T-Beam V1.2](../boards/tbeam-v12.md) | Supported | Messaging, relay, channels, discovery, team networks and screen with the Heltec V3; every power level with and without boost; battery percent and plugged-in indicator | Measured output power; GPS (deferred) |
-| [Seeed SenseCAP T1000-E](../boards/t1000-e.md) | Experimental | On the owner's unit (November 17): a first install over Meshtastic and updates, from the installer page (owner-reported) and with `tools/hardware-t1000e-install.ts`; USB sessions; the LR1110 probe (TCXO at 1.6 V, no errors); US receive mode; settings kept across reconnects, updates and restarts; a phone paired over Bluetooth and the app connects and sends messages through it (owner-reported) (D57). Host tests for the LR1110 driver and the DFU protocol | Transmitting and radio links with the other boards; the LED, button and battery voltage; PSA Crypto against the frame fixtures on the board |
+| [Seeed SenseCAP T1000-E](../boards/t1000-e.md) | Experimental | On the owner's unit (November 17): a first install over Meshtastic and updates, from the installer page (owner-reported) and with `tools/hardware-nrf-install.ts`; USB sessions; the LR1110 probe (TCXO at 1.6 V, no errors); US receive mode; settings kept across reconnects, updates and restarts; a phone paired over Bluetooth and the app connects and sends messages through it (owner-reported) (D57). Host tests for the LR1110 driver and the DFU protocol | Transmitting and radio links with the other boards; the LED, button and battery voltage; PSA Crypto against the frame fixtures on the board |
+| [RAKwireless WisBlock RAK4631](../boards/rak4631.md) | Experimental | On the owner's unit (December 10), with the installer's DFU code run from `tools/hardware-nrf-install.ts`: a first install over Meshtastic 2.5.8 and an update started by the 1200-baud restart, neither touching the bootloader (0.4.3) or SoftDevice (S140 v6.1.1); the identity request answers `rak4631-reaper-mesh-v0.12.0`; the SX1262 probe passes (TCXO at 1.8 V, no errors); US receive mode, where it counted one valid frame from an unidentified transmitter; settings kept across the update (D62). Reproducible build. Host tests for the DFU protocol | The installer page itself; transmitting and radio links with the other boards; Bluetooth pairing; the LED; battery measurement (not built); PSA Crypto against the frame fixtures on the board |
 
 ## Website and mobile app
 
@@ -78,12 +79,15 @@ the current settings from the board rather than this table.
 | LILYGO T-Beam V1.2, second unit (ESP32, SX1276, AXP2101) | `tbeam-reaper-mesh-v0.12.0`, the published CI build (December 10, replacing Meshtastic) | `/dev/cu.wchusbserial57700003121` |
 | Heltec Wireless Stick V3 (ESP32-S3, SX1262, US/915) | `heltec-stick-reaper-mesh-v0.11.1` | `/dev/cu.usbserial-0001` (the same name the Heltec V3 gets) |
 | Seeed SenseCAP T1000-E (nRF52840, LR1110, US/915) | `t1000e-reaper-mesh-v0.11.1` (local development build) | `/dev/cu.usbmodem2101` |
+| RAKwireless WisBlock RAK4631 (nRF52840, SX1262, US/915), base board not identified | `rak4631-reaper-mesh-v0.12.0`, a local build of the `feat/rak4631` branch (December 10, replacing Meshtastic 2.5.8) | `/dev/cu.usbmodem101` |
 
 The Heltec V3 and T-Beam run local development builds on `9e17ca9` with uncommitted changes
 (November 7), and both antennas are owner-confirmed. The Wireless Stick V3 runs a local
 development build of `02db7a5` with its radio gate opened (November 8); its US/915 model and
 antenna are owner-confirmed. The T1000-E's US/915 MHz model and built-in antenna are
-owner-confirmed (November 17).
+owner-confirmed (November 17), and the RAK4631's US/915 MHz model and LoRa antenna (December 10).
+The RAK4631's Meshtastic flash is backed up in `build/backups/` (from its bootloader drive's
+`CURRENT.UF2`, `0x1000`–`0xea000`).
 
 ## Field qualification
 
@@ -99,7 +103,7 @@ New portal features are paused until these pass. Procedures are in the
 
 ## Automated checks
 
-`npm run check` passes all 515 tests on macOS (November 23): strict TypeScript, generated-schema
+`npm run check` passes all 517 tests on macOS (December 10): strict TypeScript, generated-schema
 and vendor checks, compiler-backed host tests and the web and installer builds. The standalone
 firmware CTest suite passes 144 tests. CI runs all of these plus formatting, shell lint and all
 three board builds, and passed on `main` at `31abc1b`, which the site deploys only after; see

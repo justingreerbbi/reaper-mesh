@@ -45,8 +45,9 @@ export const SUPPORTED: Record<string, { chip: string; flashSize: string; offset
     offsets: [0x0, 0x8000, 0x10000, 0x21a000],
   },
   'tbeam-v12': { chip: 'ESP32', flashSize: '4MB', offsets: [0x1000, 0x8000, 0x10000, 0x21a000] },
-  // One application image at 0x27000, after the SoftDevice; see nrf-dfu.ts (D57).
-  't1000-e': { chip: 'nRF52840', flashSize: '1MB', offsets: [0x27000] },
+  // One application image, right after the board's SoftDevice; see NRF_BOARDS in nrf-dfu.ts.
+  't1000-e': { chip: 'nRF52840', flashSize: '1MB', offsets: [0x27000] }, // S140 v7.3.0 (D57)
+  rak4631: { chip: 'nRF52840', flashSize: '1MB', offsets: [0x26000] }, // S140 v6.1.1 (D62)
 };
 
 function fail(message: string): never {
@@ -282,7 +283,7 @@ export function downloadReadme(board: BoardBuild, installerUrl: string, repo: st
   ].join('\n');
 }
 
-/** The T1000-E's README: one application image for its Adafruit nRF52 bootloader. */
+/** An nRF52840 board's README: one application image for its Adafruit nRF52 bootloader. */
 function nrfReadme(board: BoardBuild, installerUrl: string, repo: string): string {
   const image = board.images[0];
   return [
@@ -294,9 +295,9 @@ function nrfReadme(board: BoardBuild, installerUrl: string, repo: string): strin
     installerUrl,
     '',
     `${imageName(image)} is the application, written at 0x${image.offset.toString(16)} by the`,
-    "T1000-E's Adafruit nRF52 bootloader. To install it yourself, build UF2 files from the source",
-    'with tools/build-t1000e.sh and copy one onto the bootloader drive (see the flashing guide in',
-    'the repository). Never overwrite the bootloader or the SoftDevice.',
+    "board's Adafruit nRF52 bootloader. To install it yourself, build UF2 files from the source",
+    `with tools/build-zephyr.sh ${board.id} and copy one onto the bootloader drive (see the`,
+    'flashing guide in the repository). Never overwrite the bootloader or the SoftDevice.',
     '',
     "SHA256SUMS lists every file's SHA-256 hash. It detects corruption, not a malicious publisher:",
     'releases are not signed yet. This is prototype firmware, not an RF certification.',

@@ -1,5 +1,6 @@
-// T1000-E entry point (D57): the same session, host links and mesh service as the ESP boards,
-// on Zephyr. There is no screen; the LED, the button gestures and the portal show the state.
+// Entry point for the nRF52840 boards on Zephyr, the T1000-E (D57) and the RAK4631 (D62): the same
+// session, host links and mesh service as the ESP boards. There is no screen; the LED, the button
+// gestures and the portal show the state.
 #include "ble_link.hpp"
 #include "board_input.hpp"
 #include "board_led.hpp"
