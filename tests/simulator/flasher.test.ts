@@ -12,6 +12,7 @@ import {
   downloadReadme,
   md5Hex,
   parseIndex,
+  readEsp32Security,
   verifyImage,
   versionOf,
   zip,
@@ -145,6 +146,31 @@ test('secured ESP32 boards are refused', () => {
   ]) {
     assert.ok(checkEsp32Efuses(word0, word6, secureVersion), `${word0} ${word6} ${secureVersion}`);
   }
+});
+
+test('ESP32 eFuses are read one command at a time', async () => {
+  // esptool-js has one writer per port and no lock: overlapping reads failed every T-Beam install.
+  const fuses: Record<number, number> = { 0x3ff5a000: 0, 0x3ff5a018: 1 << 4, 0x3ff5a088: 0 };
+  const read = (values: Record<number, number>) => {
+    let busy = false;
+    const seen: number[] = [];
+    return {
+      seen,
+      async readReg(address: number) {
+        assert.equal(busy, false, 'a read started before the previous one finished');
+        busy = true;
+        await new Promise(resolve => setTimeout(resolve, 1));
+        busy = false;
+        seen.push(address);
+        return values[address];
+      },
+    };
+  };
+  const secured = read(fuses);
+  assert.ok(await readEsp32Security(address => secured.readReg(address)));
+  assert.deepEqual(secured.seen, [0x3ff5a000, 0x3ff5a018, 0x3ff5a088]);
+  const open = read({ ...fuses, 0x3ff5a018: 0b1000011 });
+  assert.equal(await readEsp32Security(address => open.readReg(address)), null);
 });
 
 test('the firmware index lists the notices a download carries', () => {

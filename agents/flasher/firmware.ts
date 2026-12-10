@@ -178,6 +178,20 @@ export function checkEsp32Efuses(
   return null;
 }
 
+/**
+ * Reads the ESP32 security eFuses and checks them. The reads run one at a time: esptool-js
+ * sends each command on the port's single writer and has no lock, so concurrent reads fail
+ * with "WritableStream is locked" and stopped every T-Beam install.
+ */
+export async function readEsp32Security(
+  readReg: (address: number) => Promise<number>,
+): Promise<string | null> {
+  const values: number[] = [];
+  for (const word of ESP32_EFUSE.words) values.push(await readReg(ESP32_EFUSE.base + 4 * word));
+  const [word0, word6, secureVersion] = values;
+  return checkEsp32Efuses(word0, word6, secureVersion);
+}
+
 function popcount(value: number): number {
   let count = 0;
   for (let v = value >>> 0; v; v &= v - 1) count++;

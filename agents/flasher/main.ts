@@ -10,13 +10,12 @@ import { ESPLoader, Transport, UnsupportedCommandError } from 'esptool-js';
 import {
   type BoardBuild,
   type FirmwareIndex,
-  ESP32_EFUSE,
   checkChip,
-  checkEsp32Efuses,
   checkSecurityInfo,
   downloadFiles,
   md5Hex,
   parseIndex,
+  readEsp32Security,
   verifyImage,
   versionOf,
   zip,
@@ -175,10 +174,7 @@ async function checkDevice(loader: ESPLoader, board: BoardBuild) {
   let security: string | null;
   if (chip === 'ESP32') {
     // The original ESP32's ROM has no security report, so read the eFuses directly.
-    const [word0, word6, secureVersion] = await Promise.all(
-      ESP32_EFUSE.words.map(word => loader.readReg(ESP32_EFUSE.base + 4 * word)),
-    );
-    security = checkEsp32Efuses(word0, word6, secureVersion);
+    security = await readEsp32Security(address => loader.readReg(address));
   } else {
     try {
       security = checkSecurityInfo(await loader.getSecurityInfo());
