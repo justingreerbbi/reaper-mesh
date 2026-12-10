@@ -22,6 +22,27 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Fixed:** following this browser's location is chosen for each board. **Position → This
+  browser** was one setting for the whole browser, so after choosing it on one board, connecting any
+  other board wrote this browser's location to that board and turned its position sharing on,
+  without anyone choosing that for it. The choice is now kept in this browser per board, and starts
+  only when that board confirms the save. A browser that chose **This browser** before this change
+  follows no board until it is chosen again on the board that should follow. No firmware or protocol
+  change. Verified by host tests and in a browser against the simulated device, with a stand-in
+  location: a board that was never chosen is not written to, with the old setting still stored; the
+  chosen board follows again after a reload; saving a fixed point stops it. Not verified: on a real
+  board or with two real boards, with a real browser location or USB GPS, over Bluetooth, or in the
+  desktop app.
+- **Changed:** the portal's device settings are on one page (D63). **Device → General** now holds
+  every setting stored on the board in five sections: Identity, Radio, Position, Discovery, and
+  Screen and light. The separate Radio, Position, Discovery and Screen pages are gone. General has
+  one **Save**, which writes every section together, so a new board can be set to US and Mesh in one
+  save. A bar shows what is not saved yet and what the last save did, and unsaved changes are kept
+  when you leave the page. The Device list is grouped into On the device, This app and Tools, and a
+  **Finish setting up** card lists a new board's steps. No firmware or protocol change. Verified in
+  a browser against the simulated device: a new-board setup in one save, a save of each section
+  read back from the device, a bad coordinate, Discard, a lost reply, and leaving the page with
+  changes waiting. Not verified: on a real board, over Bluetooth, or in the desktop app.
 - **Added:** the RAKwireless WisBlock RAK4631 (nRF52840 with an SX1262) as an experimental board,
   `rak4631-reaper-mesh-v…` (D62). It is built with Zephyr and reuses the T1000-E's adapters, and the
   browser installer installs it through its own bootloader's serial DFU, like the T1000-E. The

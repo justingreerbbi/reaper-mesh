@@ -65,7 +65,7 @@ most of it, so larger savings need the sleep modes planned later in Phase 4.
 
 ## Screen settings
 
-The portal's **Device → Screen** page sets these values, which are stored in the device
+The **Screen and light** section of the portal's **Device → General** page sets these values, which are stored in the device
 configuration and work with no agent connected. There is no settings page on the device itself.
 
 | Setting | Values | Default |

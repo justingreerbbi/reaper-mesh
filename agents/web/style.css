@@ -1907,6 +1907,85 @@ a.setting-row {
   overflow-y: auto;
   padding-bottom: 8px;
 }
+/* General: labelled sections of one draft, and a bar that says what is saved and what is pending. */
+.settings-form {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.edited-mark {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--warn) 16%, var(--surface));
+  color: var(--warn);
+  font-size: 13px;
+  font-weight: 600;
+}
+.section-jump {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.section-jump button {
+  flex-shrink: 0;
+  gap: 8px;
+  min-height: var(--touch-compact);
+  padding: 0 16px;
+  background: var(--surface);
+  font-size: 14px;
+}
+.section-jump button.is-edited::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.save-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+.save-bar .notice {
+  background: var(--surface);
+}
+.setting-row.inset {
+  background: var(--surface-raised);
+}
+.setting-row.inset .setting-icon {
+  background: var(--surface);
+}
+/* A new device's steps, in order. Each one opens the place it is set. */
+.setup-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setup-step {
+  width: 100%;
+  padding-block: 8px;
+}
+.setup-step .setting-icon {
+  font-weight: 600;
+}
+.setup-step[data-done='true'] .setting-icon {
+  color: var(--good);
+}
+.setup-step .setting-text small {
+  white-space: normal;
+}
 .channel-rows {
   display: flex;
   flex-direction: column;

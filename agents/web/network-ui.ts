@@ -20,6 +20,7 @@ import {
   type TeamKeys,
 } from './team.ts';
 import { confirmSheet, setNotice } from './ui.ts';
+import type { NetworkChoice } from './settings-draft.ts';
 import {
   EPOCH_LOOK_AHEAD,
   epochsAheadOfSchedule,
@@ -487,12 +488,20 @@ export function closeTeamSecrets() {
   if (currentPage() === 'team-share' && isShowing('team-share')) backPage();
 }
 
+/** Whether this radio's network was chosen, and its short name, for the setup steps. */
+export function networkChoice(): NetworkChoice | undefined {
+  const row = summary();
+  const status = connection().supportsNetwork ? connection().network : undefined;
+  return row && status ? { chosen: status.networkMode !== 0, name: row.short } : undefined;
+}
+
 export function renderNetwork() {
   if (mode.value === 'demo') demo.network.fingerprint = chainFingerprint;
   rotate();
   loadTeamKey();
   const row = summary();
   text('row-network', row?.short ?? '');
+  text('general-network', row?.short ?? 'Not available');
   if (isShowing('network')) renderPage();
   if (isShowing('team-share')) renderShare();
 }

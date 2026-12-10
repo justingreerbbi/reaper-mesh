@@ -1,6 +1,7 @@
 // Saving device settings and settling the commands that carry them. No DOM, so tests can drive it.
 import type { Config } from '../../packages/agent-core/sync.ts';
 import type { ConfigModel } from './model.ts';
+import { setFollowsBrowser } from './position-feed.ts';
 
 export type SaveOutcome = 'committed' | 'conflict' | 'rejected' | 'unknown';
 
@@ -18,14 +19,39 @@ const queried = new Set<string>();
  * as publishing a channel's key status, sees what the device now holds.
  */
 export async function saveConfig(model: ConfigModel, config: Config) {
-  const id = model.adapter.configure(config);
-  const outcome = await new Promise<SaveOutcome>(resolve => waiting.set(id, resolve));
+  const outcome = await saveOutcome(model.adapter.configure(config));
   if (outcome === 'committed' || outcome === 'conflict')
     await new Promise<void>((resolve, reject) => refreshing.add({ model, resolve, reject }));
   return outcome;
 }
 
-const settledMessage = {
+/**
+ * Resolves with what the device did with a save already sent. Whoever waits here reports the
+ * outcome, so it isn't also shown as a general error.
+ */
+export function saveOutcome(id: string) {
+  return new Promise<SaveOutcome>(resolve => waiting.set(id, resolve));
+}
+
+/**
+ * Saves the General page's draft. Whether a board follows this browser's location is this browser's
+ * choice for that board alone, kept here and not on the device. Saving any other position choice
+ * stops following at once; following starts only when the device has taken the save, so a refused
+ * or lost save never leaves the portal writing positions to it.
+ */
+export function saveDraft(model: ConfigModel, store: Pick<Storage, 'getItem' | 'setItem'>) {
+  const { device } = model.adapter.connection;
+  const choice = model.draft.position?.choice;
+  const id = model.save();
+  if (device && choice && choice !== 'browser') setFollowsBrowser(store, device, false);
+  return saveOutcome(id).then(outcome => {
+    if (device && choice === 'browser' && outcome === 'committed')
+      setFollowsBrowser(store, device, true);
+    return outcome;
+  });
+}
+
+export const settledMessage = {
   conflict: 'The device settings changed before your save arrived. The latest settings are shown.',
   rejected: 'The device rejected the settings change. Nothing was changed.',
   unknown:

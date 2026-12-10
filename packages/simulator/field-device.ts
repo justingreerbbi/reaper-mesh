@@ -122,7 +122,11 @@ export class FieldDevice {
   /** How quickly scripted traffic arrives. Tests pass 0 to run it on the next tick. */
   readonly #pace: number;
 
-  constructor(options: { pace?: number; scenario?: boolean } = {}) {
+  /** This board's device ID. Tests that need two boards give the second its own. */
+  readonly id: string;
+
+  constructor(options: { pace?: number; scenario?: boolean; id?: string } = {}) {
+    this.id = options.id ?? FIELD_DEVICE_ID;
     this.#pace = options.pace ?? 1;
     if (options.scenario === false) this.#scenarioStarted = true;
     this.#walking = options.scenario !== false;
@@ -200,7 +204,7 @@ export class FieldDevice {
       () =>
         this.receiveRadio({
           origin: 'node-00000000bb01e7f2',
-          destination: FIELD_DEVICE_ID,
+          destination: this.id,
           text: 'Can you confirm your position?',
         }),
       11000,
@@ -262,7 +266,7 @@ export class FieldDevice {
       case 'hello':
         send({
           type: 'welcome',
-          device: FIELD_DEVICE_ID,
+          device: this.id,
           boot,
           minVersion: 1,
           maxVersion: 1,

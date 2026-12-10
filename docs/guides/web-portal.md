@@ -108,7 +108,7 @@ Satellite services; if they fail offline, nodes and messages keep working.
   conversation with **Add to map** and **Dismiss**; nothing changes your map until you accept.
 
 Your location is asked for only when you follow your position, record a track or choose **This
-browser** in **Device → Position**, and stays on this computer otherwise. Plugins can add new item types; see
+browser** in **Device → General → Position**, and stays on this computer otherwise. Plugins can add new item types; see
 [Plugins](plugins.md). The sharing format is in [Shared map items](../reference/map-sharing.md).
 
 ### Following, trails and tracks
@@ -137,7 +137,7 @@ vehicle, plug in a USB GPS receiver that sends NMEA (nearly all do), then in **T
 location** choose **USB GPS** and **Connect GPS receiver**. Pick the receiver's port, which is not
 the radio's. The portal finds its speed (4800 to 115200 baud), remembers it, reconnects on the next
 visit, and picks it up again if the cable is pulled and replugged. The GPS then feeds following,
-tracks and **Device → Position → This browser**. It needs Chrome, Edge or the desktop app.
+tracks and **Device → General → Position → This browser**. It needs Chrome, Edge or the desktop app.
 
 ## Nodes
 
@@ -368,27 +368,84 @@ drone is drawn with its operator and the track it has flown.
 
 ## Device settings
 
-The Device tab shows the board's link state, radio, power, nodes heard, packet counts and
-memory, then its settings:
+The Device tab shows the board's link state, radio, power, nodes heard, packet counts and memory,
+then a list in three groups. The groups say where a setting lives:
 
-| Page | What it sets |
+| Group | Page | What it holds |
+| --- | --- | --- |
+| **On the device** | **General** | Every setting stored on the board, in sections (below) |
+| | **Radio network** | Open mode or a team, adding this radio as a member or relay, and key rotation. See [Security and privacy](security.md#team-networks) |
+| | **Channels** | See [Channels](#channels) |
+| | **Bluetooth** | Start pairing over USB, see the passkey, pair this browser |
+| **This app** | **This app** | Theme, units, coordinate format, bearings in degrees or mils, true or magnetic heading, keeping the screen on, message notifications, your location source (this browser or a USB GPS), Rejoin on load, your devices, PIN lock and erasing local data |
+| | **Plugins** | JSON plugins |
+| **Tools** | **Diagnostics**, **Storage** | Technical status, history export and recovery tools |
+| | **Install or update firmware** | Opens the [firmware installer](flashing-firmware.md#install-from-your-browser) in this tab. Flashing needs the USB port, so the portal disconnects |
+
+One rule covers saving. **General is the only page with a Save button.** Everything on it waits for
+Save, and one save writes all of it. Every other page acts at once: a button there does its job when
+you press it, and a preference in This app is kept as soon as you change it.
+
+### General
+
+General holds the board's settings in five sections, in the order a new board needs them. The row
+of buttons at the top jumps to a section.
+
+| Section | Settings |
 | --- | --- |
-| **General** | Device name and region. Only US is implemented; any other region turns the radio off |
-| **Radio** | Mode (Off, Listen, Mesh), transmit power, boost (on boards that have it) and relay |
-| **Radio network** | Open mode or a team, adding this radio as a member or relay, and key rotation. See [Security and privacy](security.md#team-networks) |
-| **Channels** | See [Channels](#channels) |
+| **Identity** | Device name and region. Only US is implemented; any other region turns the radio off |
+| **Radio** | Mode (Off, Listen, Mesh), transmit power, boost (on boards that have it) and relay. It also shows the radio profile, which the firmware fixes, and links to **Radio network** |
 | **Position** | Off, a fixed point, or this browser's location, and whether to share it |
 | **Discovery** | Automatic announcements and replies, each off by default, every 1, 5 or 15 minutes or hourly |
-| **Screen** | Screen timeout, wake on message, and the status light |
-| **Bluetooth** | Start pairing over USB, see the passkey, pair this browser |
-| **Diagnostics, Plugins, Storage** | Technical status, JSON plugins, history export and recovery tools |
-| **This app** | Theme, units, coordinate format, bearings in degrees or mils, true or magnetic heading, keeping the screen on, message notifications, your location source (this browser or a USB GPS), Rejoin on load, your devices, PIN lock and erasing local data |
-| **Install or update firmware** | Opens the [firmware installer](flashing-firmware.md#install-from-your-browser) in this tab. Flashing needs the USB port, so the portal disconnects |
+| **Screen and light** | Screen timeout, wake on message, and the status light |
 
-**Position → This browser** saves your browser's location to the board as its fixed position.
-To spare the board's flash, it updates only after you move 25 m, no more often than once per
-beacon interval, and ignores fixes worse than 100 m. Positions are sent unencrypted, even on
-encrypted channels.
+Nothing changes on the board until you select **Save**. The bar at the bottom of the page always
+says where things stand:
+
+- **Everything on this page is saved on the device** when there is nothing to save.
+- **Not saved yet**, with the sections you changed. Each of those sections is also marked
+  **Edited**. Putting a value back removes the mark.
+- **Saving to the device**, then **Saved to the device** once the board confirms it, or the reason
+  it did not save.
+
+**Discard** puts every section back to what the board holds. Unsaved changes stay if you leave the
+page or the tab, and the Device list shows **Unsaved changes** on General until you save or discard
+them. They also survive a change made elsewhere, such as adding a channel, unless that change
+touched a section you are editing; then the bar asks you to discard. While a Position change is
+waiting, the portal stops sending this browser's location to the board.
+
+Region and radio mode are in one draft, so a new board can go to US and Mesh in a single save.
+Mesh and Listen need the US region; choosing any other region sets the mode to Off as you choose
+it.
+
+### Setting up a new board
+
+A board that has no region, or whose radio is not in Mesh, cannot take part in the mesh yet. While
+that is so, the Device tab shows a **Finish setting up** card with the steps in order, a tick on
+each one that is done, and the place to do it one click away:
+
+1. **Region** (General, Identity).
+2. **Radio mode** (General, Radio). Choose **Mesh**, and turn **Relay** on for a board that should
+   forward other nodes' messages, such as a repeater.
+3. **Radio network** (its own page). A board sends nothing until one is chosen.
+4. **Device name** (General, Identity).
+
+Steps 1, 2 and 4 are one save. The card goes away when the board has a region and is in Mesh.
+**Hide** removes it for a board you mean to leave in Listen; that is remembered in this browser for
+that board.
+
+### Following this browser
+
+**Position → This browser** saves your browser's location to the board as its fixed position,
+turns sharing on, and keeps updating it while the page is open. To spare the board's flash, it
+updates only after you move 25 m, no more often than once per beacon interval, and ignores fixes
+worse than 100 m. Positions are sent unencrypted, even on encrypted channels.
+
+The choice is for that board only. This browser remembers it for each board, and following starts
+when the board confirms the save. Connecting another board, such as a new repeater, writes nothing
+to it and leaves its sharing as it was, until you choose **This browser** on that board too. Saving
+**Off** or **Fixed point** stops it for that board, and erasing local data forgets it for every
+board.
 
 ## Notifications
 
@@ -414,9 +471,11 @@ Web Bluetooth needs HTTPS or localhost. Chrome and Edge include it; Brave may ne
 
 For technical readers: how the portal keeps state correct.
 
-- **Saves are revision-checked.** If the board's settings change while you are editing, saving
-  is blocked until you discard your edits. A save is only confirmed once the board reports it
-  committed. An unknown save is queried once per connection and never resubmitted.
+- **Saves are revision-checked.** General keeps one draft of the board's settings and writes it
+  as one configuration, so a save is all or nothing. If the board's settings change while you are
+  editing, sections you have not touched follow the board, and a change to a section you are
+  editing blocks saving until you discard your edits. A save is only confirmed once the board
+  reports it committed. An unknown save is queried once per connection and never resubmitted.
 - **Messages are journaled before they are sent.** The USB identity, request counters and
   bounded history are saved to browser storage before each command, so a reload restores
   unfinished work as unknown and never resumes a partial send.
@@ -438,6 +497,7 @@ For technical readers: how the portal keeps state correct.
   `reaper-mesh.message-ui.v1` and `reaper-mesh.nodes.v1.*`.
 
 The code lives in `agents/web/`: `main.ts` wires the UI modules and runs the render loop,
-`app-state.ts` holds shared state, and each area has a `*-ui.ts` module. Protocol and recovery
-logic is in `packages/agent-core/`, not the UI. The simulated device is
+`app-state.ts` holds shared state, and each area has a `*-ui.ts` module. The General page's
+draft (what is pending, and what a save writes) is in `settings-draft.ts` and `model.ts`, which
+have no interface code. Protocol and recovery logic is in `packages/agent-core/`, not the UI. The simulated device is
 `packages/simulator/field-device.ts`.

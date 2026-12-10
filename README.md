@@ -150,8 +150,8 @@ recover. The [Getting started guide](docs/guides/getting-started.md) walks you t
 2. **Install the firmware** from your browser with the
    **[firmware installer](https://reapermesh.com/flash/)**: pick your board, plug it in, click Install.
    Prefer to build it yourself? See [Flashing firmware](docs/guides/flashing-firmware.md).
-3. **Connect** each board in the **[web app](https://reapermesh.com/web/)** over USB, and choose a
-   radio network in **Device → Radio network**.
+3. **Connect** each board in the **[web app](https://reapermesh.com/web/)** over USB, and follow
+   **Finish setting up** on the **Device** tab: region, Mesh mode and a radio network.
 4. **Say hello.** Messages show as delivered when the other radio confirms them.
 
 > [!WARNING]

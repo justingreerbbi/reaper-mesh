@@ -18,8 +18,6 @@ export type Preferences = {
   /** What a message notification shows: the sender only, the full text, or nothing. */
   notifications: 'sender' | 'full' | 'off';
   basemap: 'dark' | 'topo' | 'imagery';
-  /** Whether the device's saved position is its own, or follows this browser's location. */
-  positionMode: 'fixed' | 'browser';
   /** Rejoin the last device when the page opens. */
   connectOnLoad: boolean;
 };
@@ -34,7 +32,6 @@ export const DEFAULT_PREFERENCES: Readonly<Preferences> = Object.freeze({
   locationSource: 'browser',
   notifications: 'sender',
   basemap: 'dark',
-  positionMode: 'fixed',
   connectOnLoad: true,
 });
 
@@ -48,7 +45,6 @@ const ALLOWED: { [K in keyof Preferences]: readonly Preferences[K][] } = {
   locationSource: ['browser', 'gps'],
   notifications: ['sender', 'full', 'off'],
   basemap: ['dark', 'topo', 'imagery'],
-  positionMode: ['fixed', 'browser'],
   connectOnLoad: [true, false],
 };
 

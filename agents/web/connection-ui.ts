@@ -1,7 +1,6 @@
-// The connect screen, the session (including rejoining and reconnecting), and General settings.
+// The connect screen and the session, including rejoining and reconnecting.
 import type { SerialPortLike } from '../../packages/agent-core/serial.ts';
 import { BlePort, chooseBleDevice, type BleDevice } from '../../packages/agent-core/ble.ts';
-import type { FieldDevice } from '../../packages/simulator/field-device.ts';
 import type { ConfigModel } from './model.ts';
 import {
   app,
@@ -19,7 +18,6 @@ import {
   recovery,
   render,
   showError,
-  writableConfig,
 } from './app-state.ts';
 import { element, text } from './dom.ts';
 import { drawDeviceArt } from './device-art.ts';
@@ -56,12 +54,7 @@ type Target =
 
 const RECONNECT_DELAYS_MS = [2000, 4000, 8000, 15000, 30000];
 
-const label = element<HTMLInputElement>('label');
-const region = element<HTMLSelectElement>('region');
-const fault = element<HTMLSelectElement>('fault');
 const readOnly = element<HTMLInputElement>('read-only');
-const save = element<HTMLButtonElement>('save');
-const reset = element<HTMLButtonElement>('reset');
 const sheet = element<HTMLDialogElement>('connecting-sheet');
 
 let wanted: Target | undefined;
@@ -417,9 +410,7 @@ function renderConnectingSheet(state: LinkState) {
 
 export function renderConnection(model: ConfigModel, active: boolean, cleanupError?: string) {
   const { connection } = model.adapter;
-  const { sync, capabilities } = connection;
-  const ready = sync.state === 'ready';
-  const writable = ready && !connection.writeBlockReason;
+  const ready = connection.sync.state === 'ready';
 
   if (wanted && ready) {
     if (!everReady) {
@@ -443,48 +434,6 @@ export function renderConnection(model: ConfigModel, active: boolean, cleanupErr
   renderConnectingSheet(state);
   renderConnectScreen();
   renderDevices();
-
-  // General settings.
-  setNotice(
-    'write-reason',
-    ready
-      ? (connection.writeBlockReason ?? undefined)
-      : 'Connect and synchronize to edit settings.',
-    'warn',
-  );
-  const gaps: string[] = [];
-  if (ready) {
-    if (connection.messageBlockReason) gaps.push('messaging');
-    if (connection.radioBlockReason) gaps.push('radio');
-    if (!connection.supportsDiscovery) gaps.push('discovery');
-    if (!connection.supportsPosition) gaps.push('position');
-  }
-  setNotice(
-    'capability-note',
-    gaps.length ? `This firmware does not expose: ${gaps.join(', ')}.` : undefined,
-    'warn',
-  );
-  if (document.activeElement !== label && label.value !== model.draft.label)
-    label.value = model.draft.label;
-  region.value = model.draft.region;
-  label.disabled = !writable || model.pending;
-  region.disabled = !writable || model.pending;
-  for (const option of region.options) {
-    const mask = { UNSET: 1, US: 2, EU: 4 }[option.value];
-    option.disabled = !mask || !((capabilities?.regions ?? 0) & mask);
-  }
-  const bytes = new TextEncoder().encode(model.draft.label).length;
-  const max = capabilities?.maxLabelBytes ?? 64;
-  text('byte-count', `Shown to other nodes. ${bytes} of ${max} bytes.`);
-  save.disabled = !writable || !model.dirty || model.stale || model.pending || bytes > max;
-  reset.disabled = !ready || model.pending || !model.dirty;
-  element<HTMLButtonElement>('export-settings').disabled = !ready;
-  element('draft-warning').hidden = !ready || !model.dirty || !model.stale;
-  element('region-warning').hidden =
-    !ready ||
-    model.draft.region === 'US' ||
-    !sync.config?.radio ||
-    sync.config.radio.mode === 'off';
 
   // A cleanup problem matters only while it holds the port; a lost link is shown by the banner.
   const message = (active ? cleanupError : '') || currentError();
@@ -554,45 +503,6 @@ export function initConnection() {
     ++attempt;
     clearTimeout(reconnectTimer);
     wanted = undefined;
-  });
-  const edit = () => {
-    current().edit({ ...current().draft, label: label.value, region: region.value });
-    render();
-  };
-  label.addEventListener('input', edit);
-  region.addEventListener('change', edit);
-  element('configuration').addEventListener('submit', event => {
-    event.preventDefault();
-    try {
-      clearError();
-      const model = current();
-      if (mode.value === 'demo') demo.nextFault = fault.value as FieldDevice['nextFault'];
-      const base = {
-        ...writableConfig(model.adapter.connection),
-        label: model.draft.label,
-        region: model.draft.region,
-      };
-      // Radio is only allowed in the US profile, so the radio turns off with any other region.
-      model.edit(
-        base.region !== 'US' && base.radio
-          ? { ...base, radio: { ...base.radio, mode: 'off' } }
-          : base,
-      );
-      model.save();
-      fault.value = 'none';
-      render();
-    } catch (e) {
-      showError(e);
-    }
-  });
-  reset.addEventListener('click', () => {
-    try {
-      current().reset();
-      clearError();
-      render();
-    } catch (e) {
-      showError(e);
-    }
   });
   element('reboot').addEventListener('click', () => {
     demo.reboot();
