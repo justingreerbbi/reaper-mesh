@@ -2,7 +2,6 @@
 // encryption stores, preferences, the current error message and the render hook.
 import type { BleBluetooth } from '../../packages/agent-core/ble.ts';
 import { SerialAdapter } from '../../packages/agent-core/serial.ts';
-import type { Connection } from '../../packages/agent-core/connection.ts';
 import type { Config } from '../../packages/agent-core/sync.ts';
 import { FieldDevice } from '../../packages/simulator/field-device.ts';
 import { ConfigModel } from './model.ts';
@@ -97,18 +96,7 @@ export function knownConfig() {
   return lastConfig?.source === mode.value ? lastConfig.config : undefined;
 }
 
-/** What can be written back. Sections the firmware can't accept are left out, which keeps them. */
-export function writableConfig(connection: Connection): Config {
-  const { region, label, radio, position, discovery, screen } = connection.sync.config!;
-  return {
-    region,
-    label,
-    ...(radio && !connection.radioBlockReason ? { radio } : {}),
-    ...(position && connection.supportsPosition ? { position } : {}),
-    ...(discovery && connection.supportsDiscovery ? { discovery } : {}),
-    ...(screen && connection.supportsScreen ? { screen } : {}),
-  };
-}
+export { writableConfig } from './settings-draft.ts';
 
 export function setMessageStateError(message: string) {
   messageStateError = message;

@@ -21,7 +21,18 @@ import {
   DEFAULT_CHANNELS,
   channelList,
 } from '../../packages/protocol/radio-config.ts';
-import { setNotice } from './ui.ts';
+import { icon, setNotice } from './ui.ts';
+import { openPage } from './nav.ts';
+import { networkChoice } from './network-ui.ts';
+import { openSection } from './settings-ui.ts';
+import {
+  hiddenSetups,
+  hideSetup,
+  needsSetup,
+  settingsSummary,
+  setupSteps,
+  type SetupStepId,
+} from './settings-draft.ts';
 import type { Preferences } from './preferences.ts';
 import { canKeepAwake } from './keep-awake.ts';
 import {
@@ -134,33 +145,14 @@ export function renderDevice() {
   text('stat-traffic', r ? `${r.transmitted} · ${r.received}` : '—');
   text('stat-memory', formatKb(r?.heapFree));
 
-  text('row-general', config ? `Region ${config.region}` : '');
-  text(
-    'row-radio',
-    radio ? `${MODE_LABELS[radio.mode]}, ${LEVEL_LABELS[radio.level]}` : 'Not available',
-  );
+  // Edits on General wait for Save, and stay if you leave the page, so say so here.
+  text('row-general', current().dirty ? 'Unsaved changes' : config ? settingsSummary(config) : '');
+  renderSetup();
   const channels = channelList({
     channels: radio?.channels ?? DEFAULT_CHANNELS,
     channelIds: radio?.channelIds ?? DEFAULT_CHANNEL_IDS,
   });
   text('row-channels', `${channels.length} in use`);
-  text(
-    'row-position',
-    preferences.positionMode === 'browser'
-      ? 'Following this browser'
-      : config?.position?.share
-        ? 'Sharing a fixed point'
-        : 'Not sharing',
-  );
-  text('row-discovery', config?.discovery?.beacon ? 'Announcing' : 'Quiet');
-  text(
-    'row-screen',
-    config?.screen
-      ? config.screen.timeout
-        ? `Off after ${config.screen.timeout}s`
-        : 'Always on'
-      : '',
-  );
 
   renderFacts('diagnostics-device', [
     ['Node ID', connection.device ?? device],
@@ -219,6 +211,58 @@ export function renderDevice() {
   renderLocationSettings();
 }
 
+/** Devices whose setup card was hidden, read once and kept in step with storage. */
+let hiddenSetup: string[] | undefined;
+let setupSignature = '';
+const SETUP_TARGETS: Record<SetupStepId, () => void> = {
+  region: () => openSection('identity'),
+  mode: () => openSection('radio'),
+  network: () => openPage('network'),
+  name: () => openSection('identity'),
+};
+
+/** The steps left on a device that can't take part in the mesh yet, each opening where it is set. */
+function renderSetup() {
+  const { connection } = current().adapter;
+  const config = connection.sync.state === 'ready' ? connection.sync.config : undefined;
+  hiddenSetup ??= hiddenSetups(localStorage);
+  const show =
+    !!config &&
+    needsSetup(config) &&
+    !(connection.device && hiddenSetup.includes(connection.device));
+  element('setup-card').hidden = !show;
+  if (!show) return;
+  const steps = setupSteps(config, networkChoice());
+  const signature = JSON.stringify(steps);
+  if (signature === setupSignature) return;
+  setupSignature = signature;
+  element('setup-steps').replaceChildren(
+    ...steps.map((step, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'setting-row inset setup-step';
+      button.dataset.done = String(step.done);
+      const mark = document.createElement('span');
+      mark.className = 'setting-icon';
+      if (step.done) mark.append(icon('check', { label: 'Done' }));
+      else mark.textContent = String(index + 1);
+      const words = document.createElement('span');
+      words.className = 'setting-text';
+      const title = document.createElement('span');
+      title.textContent = step.title;
+      const detail = document.createElement('small');
+      detail.className = 'muted';
+      detail.textContent = step.detail;
+      words.append(title, detail);
+      button.append(mark, words, icon('chevron-right', { className: 'faint' }));
+      button.addEventListener('click', SETUP_TARGETS[step.id]);
+      const item = document.createElement('li');
+      item.append(button);
+      return item;
+    }),
+  );
+}
+
 function notificationText() {
   const permission = notificationPermission();
   if (preferences.notifications === 'off')
@@ -270,6 +314,17 @@ export function initDevice() {
     render();
   });
   element('device-disconnect').addEventListener('click', () => void endSession());
+  element('setup-hide').addEventListener('click', () => {
+    const { device } = current().adapter.connection;
+    if (!device) return;
+    try {
+      hideSetup(localStorage, device);
+    } catch {
+      // Still hidden for this visit.
+    }
+    hiddenSetup = [...(hiddenSetup ?? []), device];
+    render();
+  });
   const bind = <K extends 'theme' | 'units' | 'coordinates' | 'angles' | 'north'>(
     id: string,
     key: K,

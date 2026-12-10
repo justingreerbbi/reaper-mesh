@@ -664,6 +664,16 @@
             </div>
             <div class="device-stats">
               <p id="device-block" class="notice" data-tone="warn" hidden></p>
+              <article id="setup-card" class="card field-card setup-card" hidden>
+                <div class="inline">
+                  <h2 class="grow">Finish setting up</h2>
+                  <button id="setup-hide" class="compact" type="button">Hide</button>
+                </div>
+                <small class="muted"
+                  >This device can't take part in the mesh yet. Work down the list.</small
+                >
+                <ol id="setup-steps" class="setup-steps"></ol>
+              </article>
               <div class="stat-row">
                 <article class="card stat">
                   <small class="muted stat-label"><i data-icon="radio"></i>Radio</small>
@@ -702,17 +712,11 @@
               </div>
             </div>
             <nav class="device-settings" aria-label="Device settings">
+              <h2 class="list-label">On the device</h2>
               <button class="setting-row" data-page-target="general" type="button">
-                <span class="setting-icon"><i data-icon="tag"></i></span>
-                <span class="setting-text"
-                  ><span>General</span><small id="row-general" class="muted"></small
-                ></span>
-                <i data-icon="chevron-right" class="faint"></i>
-              </button>
-              <button class="setting-row" data-page-target="radio" type="button">
                 <span class="setting-icon"><i data-icon="sliders-horizontal"></i></span>
                 <span class="setting-text"
-                  ><span>Radio</span><small id="row-radio" class="muted"></small
+                  ><span>General</span><small id="row-general" class="muted"></small
                 ></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
@@ -730,27 +734,6 @@
                 ></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
-              <button class="setting-row" data-page-target="position" type="button">
-                <span class="setting-icon"><i data-icon="locate-fixed"></i></span>
-                <span class="setting-text"
-                  ><span>Position</span><small id="row-position" class="muted"></small
-                ></span>
-                <i data-icon="chevron-right" class="faint"></i>
-              </button>
-              <button class="setting-row" data-page-target="discovery" type="button">
-                <span class="setting-icon"><i data-icon="radar"></i></span>
-                <span class="setting-text"
-                  ><span>Discovery</span><small id="row-discovery" class="muted"></small
-                ></span>
-                <i data-icon="chevron-right" class="faint"></i>
-              </button>
-              <button class="setting-row" data-page-target="screen" type="button">
-                <span class="setting-icon"><i data-icon="monitor"></i></span>
-                <span class="setting-text"
-                  ><span>Screen</span><small id="row-screen" class="muted"></small
-                ></span>
-                <i data-icon="chevron-right" class="faint"></i>
-              </button>
               <button class="setting-row" data-page-target="bluetooth" type="button">
                 <span class="setting-icon"><i data-icon="bluetooth"></i></span>
                 <span class="setting-text"
@@ -758,9 +741,12 @@
                 >
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
-              <button class="setting-row" data-page-target="diagnostics" type="button">
-                <span class="setting-icon"><i data-icon="activity"></i></span>
-                <span class="setting-text"><span>Diagnostics</span></span>
+              <h2 class="list-label">This app</h2>
+              <button class="setting-row" data-page-target="app" type="button">
+                <span class="setting-icon"><i data-icon="app-window"></i></span>
+                <span class="setting-text"
+                  ><span>This app</span><small class="muted">Saved in this browser</small></span
+                >
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
               <button class="setting-row" data-page-target="plugins" type="button">
@@ -768,14 +754,15 @@
                 <span class="setting-text"><span>Plugins</span></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
+              <h2 class="list-label">Tools</h2>
+              <button class="setting-row" data-page-target="diagnostics" type="button">
+                <span class="setting-icon"><i data-icon="activity"></i></span>
+                <span class="setting-text"><span>Diagnostics</span></span>
+                <i data-icon="chevron-right" class="faint"></i>
+              </button>
               <button class="setting-row" data-page-target="storage" type="button">
                 <span class="setting-icon"><i data-icon="database"></i></span>
                 <span class="setting-text"><span>Storage</span></span>
-                <i data-icon="chevron-right" class="faint"></i>
-              </button>
-              <button class="setting-row" data-page-target="app" type="button">
-                <span class="setting-icon"><i data-icon="app-window"></i></span>
-                <span class="setting-text"><span>This app</span></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
               <!-- The installer is its own page: flashing takes over the USB port. -->
@@ -796,42 +783,285 @@
                 <i data-icon="chevron-left"></i>
               </button>
               <h1 class="grow">General</h1>
-              <button id="reset" class="compact" type="button" disabled>Discard</button>
-              <button id="save" class="primary" type="submit" form="configuration" disabled>
-                Save
-              </button>
             </header>
+            <nav class="section-jump" aria-label="Sections on this page">
+              <button type="button" data-section-target="identity">Identity</button>
+              <button type="button" data-section-target="radio">Radio</button>
+              <button type="button" data-section-target="position">Position</button>
+              <button type="button" data-section-target="discovery">Discovery</button>
+              <button type="button" data-section-target="screen">Screen and light</button>
+            </nav>
             <div class="page-body">
               <p id="write-reason" class="notice" data-tone="warn" role="status" hidden></p>
               <p id="capability-note" class="notice" data-tone="warn" hidden></p>
-              <p id="draft-warning" class="notice" data-tone="warn" hidden>
-                The device's settings changed while you were editing. Discard to load the latest.
-              </p>
-              <form id="configuration" class="card field-card">
-                <div class="field">
-                  <label for="label">Device name</label>
-                  <small id="byte-count" class="muted">Shown to other nodes.</small>
-                  <input
-                    id="label"
-                    type="text"
-                    autocomplete="off"
-                    disabled
-                    placeholder="Name your node"
-                  />
+              <form id="configuration" class="settings-form">
+                <div
+                  id="section-identity"
+                  class="card field-card settings-section"
+                  role="group"
+                  aria-labelledby="section-identity-title"
+                >
+                  <div class="section-head">
+                    <h2 id="section-identity-title" class="grow">Identity</h2>
+                    <small class="edited-mark" data-edited="identity" hidden>Edited</small>
+                  </div>
+                  <div class="field">
+                    <label for="label">Device name</label>
+                    <small id="byte-count" class="muted">Shown to other nodes.</small>
+                    <input
+                      id="label"
+                      type="text"
+                      autocomplete="off"
+                      disabled
+                      placeholder="Name your node"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="region">Region</label>
+                    <small class="muted">Sets which radio rules apply.</small>
+                    <select id="region" data-segmented disabled>
+                      <option value="UNSET">Not set</option>
+                      <option value="US">US</option>
+                      <option value="EU">EU</option>
+                    </select>
+                  </div>
+                  <p id="region-warning" class="notice" data-tone="warn" hidden>
+                    Only the US radio profile is implemented. Saving another region turns the radio
+                    off.
+                  </p>
                 </div>
-                <div class="field">
-                  <label for="region">Region</label>
-                  <small class="muted">Sets which radio rules apply.</small>
-                  <select id="region" data-segmented disabled>
-                    <option value="UNSET">Not set</option>
-                    <option value="US">US</option>
-                    <option value="EU">EU</option>
-                  </select>
+                <div
+                  id="section-radio"
+                  class="card field-card settings-section"
+                  role="group"
+                  aria-labelledby="section-radio-title"
+                >
+                  <div class="section-head">
+                    <h2 id="section-radio-title" class="grow">Radio</h2>
+                    <small class="edited-mark" data-edited="radio" hidden>Edited</small>
+                  </div>
+                  <p id="radio-support" class="notice" data-tone="warn" hidden></p>
+                  <div class="field">
+                    <label for="radio-mode">Mode</label>
+                    <small class="muted">Listen never transmits. Mesh sends and receives.</small>
+                    <select id="radio-mode" data-segmented>
+                      <option value="off">Off</option>
+                      <option value="receive">Listen</option>
+                      <option value="mesh">Mesh</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="radio-power">Transmit power</label>
+                    <small class="muted">Actual power depends on the board.</small>
+                    <select id="radio-power" data-segmented>
+                      <option value="low">Low</option>
+                      <option value="medium" selected>Medium</option>
+                      <option value="high">High</option>
+                    </select>
+                  </div>
+                  <label class="toggle-row" id="radio-boost-row" hidden>
+                    <span
+                      ><span>Boost</span
+                      ><small class="muted"
+                        >About 3 dB more. Limited to a 1% duty cycle.</small
+                      ></span
+                    >
+                    <input id="radio-boost" type="checkbox" />
+                  </label>
+                  <label class="toggle-row">
+                    <span
+                      ><span>Relay</span
+                      ><small class="muted">Forward other nodes' messages.</small></span
+                    >
+                    <input id="radio-relay" type="checkbox" />
+                  </label>
+                  <div class="toggle-row">
+                    <span
+                      ><span>Radio profile</span
+                      ><small class="muted">Fixed by the firmware.</small></span
+                    >
+                    <span id="radio-preset" class="muted">US915_LAB1</span>
+                  </div>
+                  <button class="setting-row inset" data-page-target="network" type="button">
+                    <span class="setting-icon"><i data-icon="lock"></i></span>
+                    <span class="setting-text"
+                      ><span>Radio network</span><small id="general-network" class="muted"></small
+                    ></span>
+                    <i data-icon="chevron-right" class="faint"></i>
+                  </button>
+                  <small class="faint"
+                    >Who can read and relay this radio's traffic. It has its own page because its
+                    buttons act at once, without Save.</small
+                  >
                 </div>
-                <p id="region-warning" class="notice" data-tone="warn" hidden>
-                  Only the US radio profile is implemented. Saving another region turns the radio
-                  off.
-                </p>
+                <div
+                  id="section-position"
+                  class="card field-card settings-section"
+                  role="group"
+                  aria-labelledby="section-position-title"
+                >
+                  <div class="section-head">
+                    <h2 id="section-position-title" class="grow">Position</h2>
+                    <small class="edited-mark" data-edited="position" hidden>Edited</small>
+                  </div>
+                  <p id="position-support" class="notice" data-tone="warn" role="status" hidden></p>
+                  <p id="position-error" class="notice" data-tone="bad" role="alert" hidden></p>
+                  <div class="field">
+                    <label for="position-mode">Device location</label>
+                    <small class="muted">What this device reports to other nodes.</small>
+                    <select id="position-mode" data-segmented>
+                      <option value="off">Off</option>
+                      <option value="fixed">Fixed point</option>
+                      <option value="browser">This browser</option>
+                    </select>
+                  </div>
+                  <div id="position-browser" class="field-stack" hidden>
+                    <small class="muted">
+                      The device announces this browser's location while this page is open, so
+                      others see you move on their map. It updates after you move about 25 m, as
+                      often as the beacon timer allows. With a USB GPS chosen in This app, the GPS
+                      position is used. This choice is for this device only: another device is not
+                      followed until you choose it there.
+                    </small>
+                    <small id="position-last-sent" class="muted"></small>
+                    <p id="position-beacon-off" class="notice" data-tone="warn" hidden>
+                      Announcing is off in Discovery below, so others won't see updates until they
+                      ask. Turn it on to update their maps.
+                    </p>
+                    <small id="position-beacon-slow" class="faint"></small>
+                    <small class="faint">
+                      Stops when this page closes, and keeps the last location.
+                    </small>
+                  </div>
+                  <div id="fixed-position-fields" class="field-stack" hidden>
+                    <label class="toggle-row">
+                      <span
+                        ><span>Share position</span
+                        ><small class="muted">Includes this point when announcing.</small></span
+                      >
+                      <input id="position-share" type="checkbox" />
+                    </label>
+                    <div class="field">
+                      <span class="field-label">Saved position</span>
+                      <small class="muted"
+                        >A fixed point on the device. It does not follow you.</small
+                      >
+                      <div class="inline wrap">
+                        <input
+                          id="position-latitude"
+                          class="grow"
+                          type="number"
+                          min="-90"
+                          max="90"
+                          step="0.0000001"
+                          aria-label="Latitude"
+                          placeholder="Latitude"
+                        />
+                        <input
+                          id="position-longitude"
+                          class="grow"
+                          type="number"
+                          min="-180"
+                          max="180"
+                          step="0.0000001"
+                          aria-label="Longitude"
+                          placeholder="Longitude"
+                        />
+                        <button id="position-fill" class="compact" type="button">
+                          <i data-icon="locate-fixed"></i>Fill from browser
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <p id="position-warning" class="notice" data-tone="warn" hidden>
+                    Locations go over the radio unencrypted, even on encrypted channels. Anyone in
+                    range can see them, and may keep them after you stop.
+                  </p>
+                </div>
+                <div
+                  id="section-discovery"
+                  class="card field-card settings-section"
+                  role="group"
+                  aria-labelledby="section-discovery-title"
+                >
+                  <div class="section-head">
+                    <h2 id="section-discovery-title" class="grow">Discovery</h2>
+                    <small class="edited-mark" data-edited="discovery" hidden>Edited</small>
+                  </div>
+                  <p id="discovery-panel-support" class="notice" data-tone="warn" hidden></p>
+                  <label class="toggle-row">
+                    <span
+                      ><span>Announce this device</span
+                      ><small class="muted"
+                        >Sends its name on a timer. Unencrypted and anyone can hear it.</small
+                      ></span
+                    >
+                    <input id="beacon-enabled" type="checkbox" />
+                  </label>
+                  <label class="toggle-row">
+                    <span
+                      ><span>Reply to discovery</span
+                      ><small class="muted"
+                        >Answers when another node asks who is in range.</small
+                      ></span
+                    >
+                    <input id="respond-enabled" type="checkbox" />
+                  </label>
+                  <div class="field">
+                    <label for="beacon-interval">Announce every</label>
+                    <select id="beacon-interval" data-segmented>
+                      <option value="60">1 min</option>
+                      <option value="300" selected>5 min</option>
+                      <option value="900">15 min</option>
+                      <option value="3600">1 hour</option>
+                    </select>
+                  </div>
+                </div>
+                <div
+                  id="section-screen"
+                  class="card field-card settings-section"
+                  role="group"
+                  aria-labelledby="section-screen-title"
+                >
+                  <div class="section-head">
+                    <h2 id="section-screen-title" class="grow">Screen and light</h2>
+                    <small class="edited-mark" data-edited="screen" hidden>Edited</small>
+                  </div>
+                  <p id="screen-support" class="notice" data-tone="warn" role="status" hidden></p>
+                  <div class="field">
+                    <label for="screen-timeout">Turn off after</label>
+                    <select id="screen-timeout" data-segmented>
+                      <option value="0">Never</option>
+                      <option value="10">10 s</option>
+                      <option value="30">30 s</option>
+                      <option value="60">1 min</option>
+                      <option value="300">5 min</option>
+                    </select>
+                  </div>
+                  <label class="toggle-row">
+                    <span
+                      ><span>Wake on message</span
+                      ><small class="muted"
+                        >Lights the device's screen when a message arrives.</small
+                      ></span
+                    >
+                    <input id="screen-wake" type="checkbox" />
+                  </label>
+                  <label id="screen-led-row" class="toggle-row">
+                    <span
+                      ><span>Status light</span
+                      ><small class="muted"
+                        >Blinks for radio activity and waiting messages. Lights wired to the charger
+                        or GPS stay on, because the device can't control them.</small
+                      ></span
+                    >
+                    <input id="screen-led" type="checkbox" />
+                  </label>
+                  <small class="faint"
+                    >A button press always wakes the screen. These settings never change what the
+                    device sends over the radio.</small
+                  >
+                </div>
               </form>
               <div class="card field-card">
                 <button id="export-settings" class="compact" type="button" disabled>
@@ -839,63 +1069,13 @@
                 </button>
               </div>
             </div>
-          </section>
-
-          <section class="device-page" data-page="radio" hidden>
-            <header class="page-head">
-              <button class="round" data-page-back type="button" aria-label="Back">
-                <i data-icon="chevron-left"></i>
-              </button>
-              <h1 class="grow">Radio</h1>
-              <button id="radio-reset" class="compact" type="button">Discard</button>
-              <button id="radio-save" class="primary" type="submit" form="radio-form" disabled>
+            <footer class="save-bar">
+              <p id="save-status" class="notice grow" data-tone="good" role="status"></p>
+              <button id="reset" class="compact" type="button" disabled>Discard</button>
+              <button id="save" class="primary" type="submit" form="configuration" disabled>
                 Save
               </button>
-            </header>
-            <div class="page-body">
-              <p id="radio-support" class="notice" data-tone="warn" hidden></p>
-              <form id="radio-form" class="card field-card">
-                <div class="field">
-                  <label for="radio-mode">Mode</label>
-                  <small class="muted">Listen never transmits. Mesh sends and receives.</small>
-                  <select id="radio-mode" data-segmented>
-                    <option value="off">Off</option>
-                    <option value="receive">Listen</option>
-                    <option value="mesh">Mesh</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="radio-power">Transmit power</label>
-                  <small class="muted">Actual power depends on the board.</small>
-                  <select id="radio-power" data-segmented>
-                    <option value="low">Low</option>
-                    <option value="medium" selected>Medium</option>
-                    <option value="high">High</option>
-                  </select>
-                </div>
-                <label class="toggle-row" id="radio-boost-row" hidden>
-                  <span
-                    ><span>Boost</span
-                    ><small class="muted">About 3 dB more. Limited to a 1% duty cycle.</small></span
-                  >
-                  <input id="radio-boost" type="checkbox" />
-                </label>
-                <label class="toggle-row">
-                  <span
-                    ><span>Relay</span
-                    ><small class="muted">Forward other nodes' messages.</small></span
-                  >
-                  <input id="radio-relay" type="checkbox" />
-                </label>
-                <div class="toggle-row">
-                  <span
-                    ><span>Radio profile</span
-                    ><small class="muted">Fixed by the firmware.</small></span
-                  >
-                  <span id="radio-preset" class="muted">US915_LAB1</span>
-                </div>
-              </form>
-            </div>
+            </footer>
           </section>
 
           <section class="device-page" data-page="network" hidden>
@@ -1249,191 +1429,6 @@
                   </form>
                 </div>
               </div>
-            </div>
-          </section>
-
-          <section class="device-page" data-page="position" hidden>
-            <header class="page-head">
-              <button class="round" data-page-back type="button" aria-label="Back">
-                <i data-icon="chevron-left"></i>
-              </button>
-              <h1 class="grow">Position</h1>
-              <button id="position-reset" class="compact" type="button">Discard</button>
-              <button id="position-save" class="primary" type="submit" form="position-form">
-                Save
-              </button>
-            </header>
-            <div class="page-body">
-              <p id="position-support" class="notice" data-tone="warn" role="status" hidden></p>
-              <p id="position-error" class="notice" data-tone="bad" role="alert" hidden></p>
-              <form id="position-form" class="card field-card">
-                <div class="field">
-                  <label for="position-mode">Device location</label>
-                  <small class="muted">What this device reports to other nodes.</small>
-                  <select id="position-mode" data-segmented>
-                    <option value="off">Off</option>
-                    <option value="fixed">Fixed point</option>
-                    <option value="browser">This browser</option>
-                  </select>
-                </div>
-                <div id="position-browser" class="field-stack" hidden>
-                  <small class="muted">
-                    The device announces this browser's location while this page is open, so others
-                    see you move on their map. It updates after you move about 25 m, as often as the
-                    beacon timer allows. With a USB GPS chosen in This app, the GPS position is
-                    used.
-                  </small>
-                  <small id="position-last-sent" class="muted"></small>
-                  <p id="position-beacon-off" class="notice" data-tone="warn" hidden>
-                    Announcing is off in Discovery, so others won't see updates until they ask. Turn
-                    it on to update their maps.
-                  </p>
-                  <small id="position-beacon-slow" class="faint"></small>
-                  <small class="faint">
-                    Stops when this page closes, and keeps the last location.
-                  </small>
-                </div>
-                <div id="fixed-position-fields" class="field-stack" hidden>
-                  <label class="toggle-row">
-                    <span
-                      ><span>Share position</span
-                      ><small class="muted">Includes this point when announcing.</small></span
-                    >
-                    <input id="position-share" type="checkbox" />
-                  </label>
-                  <div class="field">
-                    <span class="field-label">Saved position</span>
-                    <small class="muted"
-                      >A fixed point on the device. It does not follow you.</small
-                    >
-                    <div class="inline wrap">
-                      <input
-                        id="position-latitude"
-                        class="grow"
-                        type="number"
-                        min="-90"
-                        max="90"
-                        step="0.0000001"
-                        aria-label="Latitude"
-                        placeholder="Latitude"
-                      />
-                      <input
-                        id="position-longitude"
-                        class="grow"
-                        type="number"
-                        min="-180"
-                        max="180"
-                        step="0.0000001"
-                        aria-label="Longitude"
-                        placeholder="Longitude"
-                      />
-                      <button id="position-fill" class="compact" type="button">
-                        <i data-icon="locate-fixed"></i>Fill from browser
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                <p id="position-warning" class="notice" data-tone="warn" hidden>
-                  Locations go over the radio unencrypted, even on encrypted channels. Anyone in
-                  range can see them, and may keep them after you stop.
-                </p>
-              </form>
-            </div>
-          </section>
-
-          <section class="device-page" data-page="discovery" hidden>
-            <header class="page-head">
-              <button class="round" data-page-back type="button" aria-label="Back">
-                <i data-icon="chevron-left"></i>
-              </button>
-              <h1 class="grow">Discovery</h1>
-              <button id="discovery-reset" class="compact" type="button">Discard</button>
-              <button id="discovery-save" class="primary" type="submit" form="discovery-form">
-                Save
-              </button>
-            </header>
-            <div class="page-body">
-              <p id="discovery-panel-support" class="notice" data-tone="warn" hidden></p>
-              <form id="discovery-form" class="card field-card">
-                <label class="toggle-row">
-                  <span
-                    ><span>Announce this device</span
-                    ><small class="muted"
-                      >Sends its name on a timer. Unencrypted and anyone can hear it.</small
-                    ></span
-                  >
-                  <input id="beacon-enabled" type="checkbox" />
-                </label>
-                <label class="toggle-row">
-                  <span
-                    ><span>Reply to discovery</span
-                    ><small class="muted"
-                      >Answers when another node asks who is in range.</small
-                    ></span
-                  >
-                  <input id="respond-enabled" type="checkbox" />
-                </label>
-                <div class="field">
-                  <label for="beacon-interval">Announce every</label>
-                  <select id="beacon-interval" data-segmented>
-                    <option value="60">1 min</option>
-                    <option value="300" selected>5 min</option>
-                    <option value="900">15 min</option>
-                    <option value="3600">1 hour</option>
-                  </select>
-                </div>
-              </form>
-            </div>
-          </section>
-
-          <section class="device-page" data-page="screen" hidden>
-            <header class="page-head">
-              <button class="round" data-page-back type="button" aria-label="Back">
-                <i data-icon="chevron-left"></i>
-              </button>
-              <h1 class="grow">Device screen</h1>
-              <button id="screen-reset" class="compact" type="button">Discard</button>
-              <button id="screen-save" class="primary" type="submit" form="screen-form">
-                Save
-              </button>
-            </header>
-            <div class="page-body">
-              <p id="screen-support" class="notice" data-tone="warn" role="status" hidden></p>
-              <form id="screen-form" class="card field-card">
-                <div class="field">
-                  <label for="screen-timeout">Turn off after</label>
-                  <select id="screen-timeout" data-segmented>
-                    <option value="0">Never</option>
-                    <option value="10">10 s</option>
-                    <option value="30">30 s</option>
-                    <option value="60">1 min</option>
-                    <option value="300">5 min</option>
-                  </select>
-                </div>
-                <label class="toggle-row">
-                  <span
-                    ><span>Wake on message</span
-                    ><small class="muted"
-                      >Lights the device's screen when a message arrives.</small
-                    ></span
-                  >
-                  <input id="screen-wake" type="checkbox" />
-                </label>
-                <label id="screen-led-row" class="toggle-row">
-                  <span
-                    ><span>Status light</span
-                    ><small class="muted"
-                      >Blinks for radio activity and waiting messages. Lights wired to the charger
-                      or GPS stay on, because the device can't control them.</small
-                    ></span
-                  >
-                  <input id="screen-led" type="checkbox" />
-                </label>
-                <small class="faint"
-                  >A button press always wakes the screen. These settings never change what the
-                  device sends over the radio.</small
-                >
-              </form>
             </div>
           </section>
 

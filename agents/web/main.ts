@@ -25,15 +25,9 @@ import {
 import { initMessages, renderInbox, renderMessages } from './messages-ui.ts';
 import { initChannels, renderChannels } from './channels-ui.ts';
 import { initNetwork, renderNetwork } from './network-ui.ts';
-import {
-  initSettings,
-  renderDiscovery,
-  renderPosition,
-  renderScreen,
-  renderBluetooth,
-  renderRadio,
-} from './settings-ui.ts';
+import { initSettings, renderBluetooth, renderGeneral } from './settings-ui.ts';
 import { settleCommands } from './config-save.ts';
+import { followsBrowser } from './position-feed.ts';
 import { fieldMap, initMap, mapWorkspace, renderMap } from './map-ui.ts';
 import { connectOnLoad, initConnection, renderConnection } from './connection-ui.ts';
 import { initNodes, renderNodes } from './nodes-ui.ts';
@@ -60,6 +54,8 @@ initDevice();
 function renderApp() {
   if (isAppStopped()) return;
   const model = current();
+  // Following this browser is kept here for each board, and the draft shows it as a position choice.
+  model.followsBrowser = followsBrowser(localStorage, model.adapter.connection.device);
   model.refresh();
   const { connection, active, cleanupError } = model.adapter;
   if (renderAccess(active)) {
@@ -69,11 +65,8 @@ function renderApp() {
   const ready = connection.sync.state === 'ready';
   renderConnection(model, active, cleanupError);
   renderPinSettings();
-  renderPosition();
-  renderScreen();
+  renderGeneral();
   renderBluetooth();
-  renderDiscovery();
-  renderRadio();
   renderNetwork();
   renderMessages();
   renderInbox();

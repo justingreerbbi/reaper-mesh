@@ -1,7 +1,7 @@
-// Device settings pages: radio, position (including following this browser), discovery, screen,
-// Bluetooth pairing and storage.
-import { degrees, coordinate } from '../../packages/protocol/position-config.ts';
-import { validRadio, type RadioConfig } from '../../packages/protocol/radio-config.ts';
+// The General page: one draft of every setting stored on the device (identity, radio, position,
+// discovery, screen), saved together. Also following this browser's position, Bluetooth pairing
+// and storage.
+import type { FieldDevice } from '../../packages/simulator/field-device.ts';
 import { SerialAdapter } from '../../packages/agent-core/serial.ts';
 import { chooseBleDevice, pairBleDevice } from '../../packages/agent-core/ble.ts';
 import { ConfigModel } from './model.ts';
@@ -11,96 +11,72 @@ import {
   bluetoothProblem,
   clearError,
   current,
+  demo,
   mode,
   models,
   openLink,
   preferences,
   recovery,
   render,
-  setPreference,
   showError,
   writableConfig,
 } from './app-state.ts';
+import { saveDraft, settledMessage } from './config-save.ts';
 import { element, text } from './dom.ts';
 import { invalidateThread } from './messages-ui.ts';
 import { formatAgo } from './geo.ts';
 import { currentFix, wantLocation } from './location.ts';
-import { isShowing, onPageChange } from './nav.ts';
+import { isShowing, onPageChange, openPage } from './nav.ts';
 import { confirmSheet, downloadBlob, setNotice } from './ui.ts';
 import {
   MAX_ACCURACY_METERS,
   MAX_FIX_AGE_MS,
   POSITION_SENT_KEY,
-  shouldSendPosition,
+  followUpdate,
+  followsBrowser,
   type Fix,
 } from './position-feed.ts';
 import { onLocalAppStop } from './access-ui.ts';
+import {
+  SECTION_LABELS,
+  draftProblem,
+  type PositionChoice,
+  type RadioDraft,
+  type Section,
+  type SettingsDraft,
+} from './settings-draft.ts';
 
-let positionDirty = false,
-  positionBase = '';
-let discoveryDirty = false,
-  discoveryBase = '';
-let screenDirty = false,
-  screenBase = '';
-let radioDirty = false;
-let radioBase = '';
+const input = (id: string) => element<HTMLInputElement>(id);
+const select = (id: string) => element<HTMLSelectElement>(id);
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** What the last save did, shown in the save bar until the next edit. Good news fades. */
+let saveResult: { tone: 'good' | 'bad'; text: string; until: number } | undefined;
+const SAVED_NOTE_MS = 8000;
 
 /** Keeps a value the device has that this portal doesn't offer selectable, not silently replaced. */
-function keepCustomOption(select: HTMLSelectElement, value: string, label: string) {
-  select.querySelector('option[data-custom]')?.remove();
-  if (![...select.options].some(option => option.value === value)) {
+function keepCustomOption(control: HTMLSelectElement, value: string, label: string) {
+  control.querySelector('option[data-custom]')?.remove();
+  if (![...control.options].some(option => option.value === value)) {
     const option = new Option(label, value);
     option.dataset.custom = '';
-    select.add(option);
+    control.add(option);
   }
-  select.value = value;
+  control.value = value;
+}
+/** A text field follows the draft, except while it is being typed in. */
+function showText(id: string, value: string) {
+  const control = input(id);
+  if (document.activeElement !== control && control.value !== value) control.value = value;
 }
 
-export function renderRadio() {
-  const model = current();
-  const { connection } = model.adapter;
-  const { sync } = connection;
-  const context = `${mode.value}:${connection.device}:${sync.boot}:${sync.revision}`;
-  const controls: (HTMLInputElement | HTMLSelectElement)[] = [
-    element('radio-mode'),
-    element('radio-power'),
-    element('radio-boost'),
-    element('radio-relay'),
-  ];
-  const ready = sync.state === 'ready';
-  const supported = ready && !connection.radioBlockReason && !!sync.config?.radio;
-  if (!radioDirty && supported) {
-    const radio = sync.config!.radio!;
-    radioBase = context;
-    element<HTMLSelectElement>('radio-mode').value = radio.mode;
-    element<HTMLSelectElement>('radio-power').value = radio.level;
-    element<HTMLInputElement>('radio-boost').checked = radio.boost;
-    element<HTMLInputElement>('radio-relay').checked = radio.relay;
-    text('radio-preset', radio.preset);
-  }
-  element('radio-boost-row').hidden = !connection.supportsTxBoost;
-  const stale = radioDirty && radioBase !== context;
-  setNotice(
-    'radio-support',
-    !ready
-      ? 'Connect a device to configure its radio.'
-      : (connection.radioBlockReason ??
-          (stale
-            ? "The device's settings changed while you were editing. Discard to load the latest."
-            : sync.config?.region !== 'US'
-              ? 'The radio can only run with the region set to US. Change it in General.'
-              : undefined)),
-    'warn',
-  );
-  for (const control of controls) control.disabled = !supported || model.pending;
-  element<HTMLSelectElement>('radio-mode').disabled =
-    !supported || model.pending || sync.config?.region !== 'US';
-  element<HTMLButtonElement>('radio-save').disabled =
-    !supported || !radioDirty || stale || model.pending || model.history.length >= 32;
-  element<HTMLButtonElement>('radio-reset').disabled = !supported || model.pending || !radioDirty;
+/** Opens General at one of its sections. */
+export function openSection(section: Section) {
+  openPage('general');
+  element(`section-${section}`).scrollIntoView({ block: 'start' });
 }
 
-// ---- Position, including following this browser's location ----
+// ---- Following this browser's location ----
 
 let lastSentAt = 0;
 let lastPosition = '';
@@ -138,12 +114,12 @@ function browserFix() {
   });
 }
 
-/** Writes the browser's location to the device when the rules allow it. */
+/** Writes the browser's location to the connected device, if that device was chosen to follow it. */
 function publishPosition() {
   const model = current();
   const { connection } = model.adapter;
   const { sync } = connection;
-  const following = preferences.positionMode === 'browser';
+  const following = followsBrowser(localStorage, connection.device);
   const ready = sync.state === 'ready';
   // The location source runs only while something needs it; this is one.
   wantLocation('device', following && ready);
@@ -164,136 +140,267 @@ function publishPosition() {
     lastPosition = signature;
   }
 
-  if (
-    !following ||
-    !ready ||
-    positionDirty ||
-    connection.writeBlockReason ||
-    !connection.supportsPosition ||
-    model.pending ||
-    // The re-sync after a save would interrupt an upload, and a change cancels discovery.
-    connection.messaging.history.some(m => m.state === 'receiving') ||
-    connection.discovery.last?.state === 'collecting'
-  )
-    return;
-  if (
-    !shouldSendPosition({
-      fix,
-      now: Date.now(),
-      lastSentAt,
-      saved,
-      intervalSeconds: sync.config?.discovery?.interval,
-    })
-  )
-    return;
-  const [longitude, latitude] = fix!.lngLat;
+  const update = followUpdate({ model, store: localStorage, fix, now: Date.now(), lastSentAt });
+  if (!update) return;
   try {
-    model.adapter.configure({
-      ...writableConfig(connection),
-      position: {
-        share: true,
-        source: 1,
-        latitude: Math.round((latitude + 90) * 1e7),
-        longitude: Math.round((longitude + 180) * 1e7),
-      },
-    });
+    model.adapter.configure(update);
     recordPositionChange();
   } catch {
     // Tries again on a later pass.
   }
 }
 
-export function renderPosition() {
+// ---- The General page ----
+
+/** The draft as the form now shows it. Sections the device doesn't report stay out of it. */
+function readForm(): SettingsDraft {
+  const model = current();
+  const { draft } = model;
+  return {
+    label: input('label').value,
+    region: select('region').value,
+    ...(draft.radio
+      ? {
+          radio: {
+            mode: select('radio-mode').value as RadioDraft['mode'],
+            level: select('radio-power').value as RadioDraft['level'],
+            boost: input('radio-boost').checked,
+            relay: input('radio-relay').checked,
+          },
+        }
+      : {}),
+    ...(draft.position
+      ? {
+          position: {
+            choice: select('position-mode').value as PositionChoice,
+            share: input('position-share').checked,
+            latitude: input('position-latitude').value,
+            longitude: input('position-longitude').value,
+          },
+        }
+      : {}),
+    ...(draft.discovery
+      ? {
+          discovery: {
+            beacon: input('beacon-enabled').checked,
+            respond: input('respond-enabled').checked,
+            interval: Number(select('beacon-interval').value),
+          },
+        }
+      : {}),
+    ...(draft.screen
+      ? {
+          screen: {
+            timeout: Number(select('screen-timeout').value),
+            wake: input('screen-wake').checked,
+          },
+        }
+      : {}),
+    ...(model.adapter.connection.supportsLed ? { led: input('screen-led').checked } : {}),
+  };
+}
+
+function enable(ids: string[], enabled: boolean) {
+  for (const id of ids) input(id).disabled = !enabled;
+}
+
+export function renderGeneral() {
   publishPosition();
-  const model = current(),
-    connection = model.adapter.connection,
-    { sync } = connection;
-  const ready = connection.supportsPosition && sync.state === 'ready';
-  const writable = ready && !connection.writeBlockReason && !!sync.config?.position;
-  const context = `${mode.value}:${connection.device}:${sync.boot}:${sync.revision}`;
-  const position = sync.config?.position;
-  const select = element<HTMLSelectElement>('position-mode');
-  if (!positionDirty && position) {
-    select.value =
-      preferences.positionMode === 'browser' ? 'browser' : position.source === 1 ? 'fixed' : 'off';
-    element<HTMLInputElement>('position-share').checked = position.share;
-    element<HTMLInputElement>('position-latitude').value = degrees(position.latitude, 90);
-    element<HTMLInputElement>('position-longitude').value = degrees(position.longitude, 180);
-    positionBase = context;
+  const model = current();
+  const { connection } = model.adapter;
+  const { sync, capabilities } = connection;
+  const ready = sync.state === 'ready';
+  const blocked = connection.writeBlockReason;
+  const editable = ready && !blocked && !model.pending;
+  const { draft } = model;
+  const changed = model.changed;
+
+  setNotice('write-reason', ready ? (blocked ?? undefined) : undefined, 'warn');
+  const gaps: string[] = [];
+  if (ready) {
+    if (connection.messageBlockReason) gaps.push('messaging');
+    if (connection.radioBlockReason) gaps.push('radio');
+    if (!connection.supportsDiscovery) gaps.push('discovery');
+    if (!connection.supportsPosition) gaps.push('position');
   }
-  const chosen = select.value;
-  const stale = positionDirty && positionBase !== context;
   setNotice(
-    'position-support',
-    !connection.supportsPosition
-      ? "This firmware doesn't support saved positions."
-      : stale
-        ? "The device's settings changed while you were editing. Discard to load the latest."
-        : (connection.writeBlockReason ?? undefined),
+    'capability-note',
+    gaps.length ? `This firmware does not expose: ${gaps.join(', ')}.` : undefined,
     'warn',
   );
-  element('position-browser').hidden = chosen !== 'browser';
-  element('fixed-position-fields').hidden = chosen !== 'fixed';
-  element('position-warning').hidden = chosen === 'off';
+
+  // Identity.
+  const region = select('region');
+  showText('label', draft.label);
+  region.value = draft.region;
+  for (const option of region.options) {
+    const mask = { UNSET: 1, US: 2, EU: 4 }[option.value];
+    option.disabled = !mask || !((capabilities?.regions ?? 0) & mask);
+  }
+  enable(['label', 'region'], editable);
+  const bytes = new TextEncoder().encode(draft.label).length;
+  const maxBytes = capabilities?.maxLabelBytes ?? 64;
+  text('byte-count', `Shown to other nodes. ${bytes} of ${maxBytes} bytes.`);
+  element('region-warning').hidden =
+    !ready || !draft.radio || draft.region === 'US' || draft.region === 'UNSET';
+
+  // Radio. The mode needs the US region, and both are in this draft, so one save can set both.
+  const radioBlock = connection.radioBlockReason;
+  const radioEditable = editable && !radioBlock && !!draft.radio;
+  if (draft.radio) {
+    select('radio-mode').value = draft.radio.mode;
+    select('radio-power').value = draft.radio.level;
+    input('radio-boost').checked = draft.radio.boost;
+    input('radio-relay').checked = draft.radio.relay;
+  }
+  text('radio-preset', sync.config?.radio?.preset ?? '—');
+  element('radio-boost-row').hidden = !connection.supportsTxBoost;
+  setNotice(
+    'radio-support',
+    !ready
+      ? undefined
+      : radioBlock && radioBlock !== blocked
+        ? radioBlock
+        : draft.radio && draft.region !== 'US'
+          ? 'The radio only runs in the US region. Choose US in Identity above, then a mode here.'
+          : undefined,
+    'warn',
+  );
+  enable(['radio-power', 'radio-boost', 'radio-relay'], radioEditable);
+  enable(['radio-mode'], radioEditable && draft.region === 'US');
+
+  // Position.
+  const position = draft.position;
+  const positionEditable = editable && connection.supportsPosition && !!position;
+  if (position) {
+    select('position-mode').value = position.choice;
+    input('position-share').checked = position.share;
+    showText('position-latitude', position.latitude);
+    showText('position-longitude', position.longitude);
+  }
+  setNotice(
+    'position-support',
+    ready && !connection.supportsPosition
+      ? "This firmware doesn't support saved positions."
+      : undefined,
+    'warn',
+  );
+  const choice = position?.choice ?? 'off';
+  element('position-browser').hidden = choice !== 'browser';
+  element('fixed-position-fields').hidden = choice !== 'fixed';
+  element('position-warning').hidden = choice === 'off';
   text(
     'position-last-sent',
-    preferences.positionMode === 'browser' && lastSentAt
-      ? `Last sent to the device ${formatAgo(lastSentAt)}.`
-      : '',
+    model.followsBrowser && lastSentAt ? `Last sent to the device ${formatAgo(lastSentAt)}.` : '',
   );
-  const discovery = sync.config?.discovery;
+  const discovery = draft.discovery;
   element('position-beacon-off').hidden = !discovery || discovery.beacon;
   text(
     'position-beacon-slow',
     discovery?.beacon && discovery.interval > 60
-      ? `Announcing every ${Math.round(discovery.interval / 60)} min. Set Discovery to 1 min for the closest tracking.`
+      ? `Announcing every ${Math.round(discovery.interval / 60)} min. Set Discovery below to 1 min for the closest tracking.`
       : '',
   );
-  for (const id of [
-    'position-mode',
-    'position-share',
-    'position-latitude',
-    'position-longitude',
-    'position-fill',
-  ])
-    element<HTMLInputElement>(id).disabled = !writable || model.pending;
-  element<HTMLButtonElement>('position-save').disabled =
-    !writable || !positionDirty || stale || model.pending;
-  element<HTMLButtonElement>('position-reset').disabled = !ready || !positionDirty;
-}
+  enable(
+    ['position-mode', 'position-share', 'position-latitude', 'position-longitude', 'position-fill'],
+    positionEditable,
+  );
 
-export function renderScreen() {
-  const model = current(),
-    connection = model.adapter.connection,
-    { sync } = connection;
-  const ready = connection.supportsScreen && sync.state === 'ready';
-  const screen = sync.config?.screen;
-  const writable = ready && !connection.writeBlockReason && !!screen;
-  const context = `${mode.value}:${connection.device}:${sync.boot}:${sync.revision}`;
-  const select = element<HTMLSelectElement>('screen-timeout');
-  if (!screenDirty && screen) {
-    keepCustomOption(select, String(screen.timeout), `${screen.timeout} s`);
-    element<HTMLInputElement>('screen-wake').checked = screen.wake;
-    element<HTMLInputElement>('screen-led').checked = sync.config?.led ?? false;
-    screenBase = context;
+  // Discovery.
+  if (discovery) {
+    input('beacon-enabled').checked = discovery.beacon;
+    input('respond-enabled').checked = discovery.respond;
+    keepCustomOption(
+      select('beacon-interval'),
+      String(discovery.interval),
+      `${discovery.interval} s`,
+    );
   }
-  element('screen-led-row').hidden = !connection.supportsLed;
-  const stale = screenDirty && screenBase !== context;
   setNotice(
-    'screen-support',
-    !connection.supportsScreen
-      ? "This firmware doesn't support screen settings."
-      : stale
-        ? "The device's settings changed while you were editing. Discard to load the latest."
-        : (connection.writeBlockReason ?? undefined),
+    'discovery-panel-support',
+    ready && !connection.supportsDiscovery ? "This firmware doesn't support discovery." : undefined,
     'warn',
   );
-  for (const id of ['screen-timeout', 'screen-wake', 'screen-led'])
-    element<HTMLInputElement>(id).disabled = !writable || model.pending;
-  element<HTMLButtonElement>('screen-save').disabled =
-    !writable || !screenDirty || stale || model.pending;
-  element<HTMLButtonElement>('screen-reset').disabled = !ready || !screenDirty;
+  enable(
+    ['beacon-enabled', 'respond-enabled', 'beacon-interval'],
+    editable && connection.supportsDiscovery && !!discovery,
+  );
+
+  // Screen and light.
+  const screen = draft.screen;
+  if (screen) {
+    keepCustomOption(select('screen-timeout'), String(screen.timeout), `${screen.timeout} s`);
+    input('screen-wake').checked = screen.wake;
+  }
+  input('screen-led').checked = draft.led ?? false;
+  element('screen-led-row').hidden = !connection.supportsLed;
+  setNotice(
+    'screen-support',
+    ready && !connection.supportsScreen
+      ? "This firmware doesn't support screen settings."
+      : undefined,
+    'warn',
+  );
+  const screenEditable = editable && connection.supportsScreen && !!screen;
+  enable(['screen-timeout', 'screen-wake'], screenEditable);
+  enable(['screen-led'], editable && connection.supportsLed);
+
+  // What is pending, and what the last save did.
+  for (const mark of document.querySelectorAll<HTMLElement>('[data-edited]'))
+    mark.hidden = !changed.includes(mark.dataset.edited as Section);
+  for (const jump of document.querySelectorAll<HTMLElement>('[data-section-target]'))
+    jump.classList.toggle('is-edited', changed.includes(jump.dataset.sectionTarget as Section));
+  const stale = model.dirty && model.stale;
+  const problem = model.dirty ? draftProblem(draft, maxBytes) : undefined;
+  if (saveResult?.tone === 'good' && Date.now() > saveResult.until) saveResult = undefined;
+  const [status, tone]: [string, 'good' | 'warn' | 'bad'] = !ready
+    ? ['Connect a device to change its settings.', 'warn']
+    : model.pending
+      ? ['Saving to the device…', 'warn']
+      : stale
+        ? [
+            "The device's settings changed while you were editing. Discard to load the latest.",
+            'warn',
+          ]
+        : problem
+          ? [problem, 'bad']
+          : model.dirty
+            ? [
+                `Not saved yet: ${changed.map(section => SECTION_LABELS[section]).join(', ')}.`,
+                'warn',
+              ]
+            : saveResult
+              ? [saveResult.text, saveResult.tone]
+              : ['Everything on this page is saved on the device.', 'good'];
+  setNotice('save-status', status, tone);
+  element<HTMLButtonElement>('save').disabled = !editable || !model.dirty || stale || !!problem;
+  element<HTMLButtonElement>('reset').disabled = !ready || model.pending || !model.dirty;
+  element<HTMLButtonElement>('export-settings').disabled = !ready;
 }
+
+async function saveGeneral() {
+  const model = current();
+  const fault = select('fault');
+  saveResult = undefined;
+  setNotice('position-error', undefined);
+  try {
+    clearError();
+    if (mode.value === 'demo') demo.nextFault = fault.value as FieldDevice['nextFault'];
+    const saving = saveDraft(model, localStorage);
+    fault.value = 'none';
+    render();
+    const outcome = await saving;
+    saveResult =
+      outcome === 'committed'
+        ? { tone: 'good', text: 'Saved to the device.', until: Date.now() + SAVED_NOTE_MS }
+        : { tone: 'bad', text: settledMessage[outcome], until: 0 };
+  } catch (error) {
+    saveResult = { tone: 'bad', text: message(error), until: 0 };
+  }
+  render();
+}
+
+// ---- Bluetooth pairing ----
 
 const PAIRING_MESSAGES: Record<string, string> = {
   open: 'Pairing is open.',
@@ -324,9 +431,9 @@ export function renderBluetooth() {
           : undefined,
     'warn',
   );
-  const message = pairing ? PAIRING_MESSAGES[pairing.state] : undefined;
-  element('pairing-state').hidden = !message;
-  text('pairing-message', message ?? '');
+  const state = pairing ? PAIRING_MESSAGES[pairing.state] : undefined;
+  element('pairing-state').hidden = !state;
+  text('pairing-message', state ?? '');
   const passkey = element('pairing-passkey');
   passkey.hidden = pairing?.passkey === undefined;
   passkey.textContent =
@@ -363,89 +470,83 @@ async function pairThisBrowser() {
   }
 }
 
-export function renderDiscovery() {
-  const model = current(),
-    connection = model.adapter.connection,
-    { sync } = connection;
-  const supported = connection.supportsDiscovery;
-  const ready = supported && sync.state === 'ready',
-    writable = ready && !connection.writeBlockReason && !!sync.config?.discovery;
-  const context = `${mode.value}:${connection.device}:${sync.boot}:${sync.revision}`;
-  const settings = sync.config?.discovery;
-  if (!discoveryDirty && settings) {
-    element<HTMLInputElement>('beacon-enabled').checked = settings.beacon;
-    element<HTMLInputElement>('respond-enabled').checked = settings.respond;
-    keepCustomOption(
-      element<HTMLSelectElement>('beacon-interval'),
-      String(settings.interval),
-      `${settings.interval} s`,
-    );
-    discoveryBase = context;
-  }
-  const stale = discoveryDirty && discoveryBase !== context;
-  setNotice(
-    'discovery-panel-support',
-    !supported
-      ? "This firmware doesn't support discovery."
-      : stale
-        ? "The device's settings changed while you were editing. Discard to load the latest."
-        : (connection.writeBlockReason ?? undefined),
-    'warn',
-  );
-  element<HTMLButtonElement>('discovery-save').disabled =
-    !writable || !discoveryDirty || stale || model.pending;
-  element<HTMLButtonElement>('discovery-reset').disabled = !ready || !discoveryDirty;
-  for (const id of ['beacon-enabled', 'respond-enabled', 'beacon-interval'])
-    element<HTMLInputElement>(id).disabled = !writable || model.pending;
-}
-
 export function initSettings() {
   onLocalAppStop(() => wantLocation('device', false));
+  // Unsaved edits stay when you leave General; only a passing problem is cleared.
   onPageChange(left => {
-    // A page's unsaved edits don't follow you away from it.
-    if (left === 'radio') radioDirty = false;
-    if (left === 'position') {
-      positionDirty = false;
-      setNotice('position-error', undefined);
-    }
-    if (left === 'discovery') discoveryDirty = false;
-    if (left === 'screen') screenDirty = false;
+    if (left === 'general') setNotice('position-error', undefined);
   });
-  element('radio-form').addEventListener('input', () => {
-    radioDirty = true;
+
+  const form = element<HTMLFormElement>('configuration');
+  const edit = () => {
+    current().edit(readForm());
+    saveResult = undefined;
     render();
-  });
-  element('radio-reset').addEventListener('click', () => {
-    radioDirty = false;
-    render();
-  });
-  element('radio-form').addEventListener('submit', event => {
+  };
+  form.addEventListener('input', edit);
+  form.addEventListener('submit', event => {
     event.preventDefault();
-    try {
-      const model = current();
-      const currentConfig = model.adapter.connection.sync.config!;
-      const radio: RadioConfig = {
-        mode: element<HTMLSelectElement>('radio-mode').value as RadioConfig['mode'],
-        level: element<HTMLSelectElement>('radio-power').value as RadioConfig['level'],
-        boost:
-          model.adapter.connection.supportsTxBoost &&
-          element<HTMLInputElement>('radio-boost').checked,
-        relay: element<HTMLInputElement>('radio-relay').checked,
-        // Channels are edited on their own page; keep the device's current table here.
-        channels: currentConfig.radio!.channels,
-        channelIds: currentConfig.radio!.channelIds,
-        preset: 'US915_LAB1',
-      };
-      if (!validRadio(radio, currentConfig.region))
-        throw new Error('Use the US region to turn the radio on.');
-      model.adapter.configure({ ...writableConfig(model.adapter.connection), radio });
-      radioDirty = false;
-      clearError();
-      render();
-    } catch (e) {
-      showError(e);
-    }
+    void saveGeneral();
   });
+  element('reset').addEventListener('click', () => {
+    saveResult = undefined;
+    setNotice('position-error', undefined);
+    try {
+      current().reset();
+      clearError();
+    } catch (error) {
+      showError(error);
+    }
+    render();
+  });
+  for (const jump of document.querySelectorAll<HTMLElement>('[data-section-target]'))
+    jump.addEventListener('click', () =>
+      element(`section-${jump.dataset.sectionTarget}`).scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      }),
+    );
+
+  const positionChoice = select('position-mode');
+  const fillFromBrowser = async () => {
+    setNotice('position-error', undefined);
+    try {
+      const position = await browserFix();
+      input('position-latitude').value = position.latitude.toFixed(7);
+      input('position-longitude').value = position.longitude.toFixed(7);
+      edit();
+      return true;
+    } catch (error) {
+      setNotice('position-error', message(error), 'bad');
+      return false;
+    }
+  };
+  positionChoice.addEventListener('change', async () => {
+    setNotice('position-error', undefined);
+    if (positionChoice.value !== 'browser' || (await fillFromBrowser())) return;
+    // Without a location there is nothing to follow, so the section goes back to the device's.
+    const model = current();
+    if (model.saved.position) model.edit({ ...model.draft, position: model.saved.position });
+    render();
+  });
+  element('position-fill').addEventListener('click', () => void fillFromBrowser());
+
+  element('export-settings').addEventListener('click', () => {
+    const { connection } = current().adapter;
+    if (connection.sync.state !== 'ready') return;
+    const snapshot = {
+      format: 'reaper-mesh-settings-1',
+      device: connection.device,
+      boot: connection.sync.boot,
+      revision: connection.sync.revision,
+      config: connection.sync.config,
+    };
+    downloadBlob(
+      'reaper-mesh-settings.json',
+      new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }),
+    );
+  });
+
   element('recovery-retry').addEventListener('click', () => {
     recovery.retry();
     render();
@@ -475,82 +576,6 @@ export function initSettings() {
     }
   });
 
-  element('export-settings').addEventListener('click', () => {
-    const { connection } = current().adapter;
-    if (connection.sync.state !== 'ready') return;
-    const snapshot = {
-      format: 'reaper-mesh-settings-1',
-      device: connection.device,
-      boot: connection.sync.boot,
-      revision: connection.sync.revision,
-      config: connection.sync.config,
-    };
-    downloadBlob(
-      'reaper-mesh-settings.json',
-      new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }),
-    );
-  });
-
-  const positionSelect = element<HTMLSelectElement>('position-mode');
-  const fillFromBrowser = async () => {
-    setNotice('position-error', undefined);
-    try {
-      const position = await browserFix();
-      element<HTMLInputElement>('position-latitude').value = position.latitude.toFixed(7);
-      element<HTMLInputElement>('position-longitude').value = position.longitude.toFixed(7);
-      positionDirty = true;
-      render();
-      return true;
-    } catch (error) {
-      setNotice('position-error', error instanceof Error ? error.message : String(error), 'bad');
-      return false;
-    }
-  };
-  element('position-form').addEventListener('input', () => {
-    positionDirty = true;
-    render();
-  });
-  positionSelect.addEventListener('change', async () => {
-    setNotice('position-error', undefined);
-    if (positionSelect.value === 'browser' && !(await fillFromBrowser())) {
-      positionDirty = false;
-      render();
-    }
-  });
-  element('position-fill').addEventListener('click', () => void fillFromBrowser());
-  element('position-reset').addEventListener('click', () => {
-    positionDirty = false;
-    setNotice('position-error', undefined);
-    render();
-  });
-  element('position-form').addEventListener('submit', event => {
-    event.preventDefault();
-    try {
-      const { connection } = current().adapter;
-      const chosen = positionSelect.value;
-      const saved = connection.sync.config!.position!;
-      const latitude = element<HTMLInputElement>('position-latitude').value;
-      const longitude = element<HTMLInputElement>('position-longitude').value;
-      const position =
-        chosen === 'off'
-          ? { ...saved, source: 0 as const, share: false }
-          : {
-              source: 1 as const,
-              share: chosen === 'browser' || element<HTMLInputElement>('position-share').checked,
-              latitude: coordinate(latitude, 90),
-              longitude: coordinate(longitude, 180),
-            };
-      current().adapter.configure({ ...writableConfig(connection), position });
-      setPreference('positionMode', chosen === 'browser' ? 'browser' : 'fixed');
-      positionDirty = false;
-      clearError();
-      setNotice('position-error', undefined);
-      render();
-    } catch (error) {
-      setNotice('position-error', error instanceof Error ? error.message : String(error), 'bad');
-    }
-  });
-
   element('pairing-start').addEventListener('click', () => {
     try {
       clearError();
@@ -561,58 +586,4 @@ export function initSettings() {
     render();
   });
   element('pairing-browser').addEventListener('click', () => void pairThisBrowser());
-  element('screen-form').addEventListener('input', () => {
-    screenDirty = true;
-    render();
-  });
-  element('screen-reset').addEventListener('click', () => {
-    screenDirty = false;
-    render();
-  });
-  element('screen-form').addEventListener('submit', event => {
-    event.preventDefault();
-    try {
-      const { connection } = current().adapter;
-      current().adapter.configure({
-        ...writableConfig(connection),
-        screen: {
-          timeout: Number(element<HTMLSelectElement>('screen-timeout').value),
-          wake: element<HTMLInputElement>('screen-wake').checked,
-        },
-        ...(connection.supportsLed ? { led: element<HTMLInputElement>('screen-led').checked } : {}),
-      });
-      screenDirty = false;
-      clearError();
-      render();
-    } catch (error) {
-      showError(error);
-    }
-  });
-  element('discovery-form').addEventListener('input', () => {
-    discoveryDirty = true;
-    render();
-  });
-  element('discovery-reset').addEventListener('click', () => {
-    discoveryDirty = false;
-    render();
-  });
-  element('discovery-form').addEventListener('submit', event => {
-    event.preventDefault();
-    try {
-      const { connection } = current().adapter;
-      current().adapter.configure({
-        ...writableConfig(connection),
-        discovery: {
-          beacon: element<HTMLInputElement>('beacon-enabled').checked,
-          respond: element<HTMLInputElement>('respond-enabled').checked,
-          interval: Number(element<HTMLSelectElement>('beacon-interval').value),
-        },
-      });
-      discoveryDirty = false;
-      clearError();
-      render();
-    } catch (error) {
-      showError(error);
-    }
-  });
 }

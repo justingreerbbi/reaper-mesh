@@ -149,7 +149,7 @@ page and a debug page. There is no message page and no message text on the devic
 turns off after 30 seconds by default.
 
 Nov 3 update (steps 3 and 5): the screen timeout and wake-on-message are device settings, set
-from the portal's Screen tab; there is no settings page on the device. They are stored in the
+from the portal's General page; there is no settings page on the device. They are stored in the
 device configuration (record 5, `screenVersion` 1) because the device must apply them with no
 agent connected, which an agent or plugin cannot do (D41). The top-right corner of the main page
 shows the battery percent and a bolt when plugged in, or the bolt and `USB` with no battery
@@ -530,6 +530,17 @@ Nov 20 · **Confirmed**. Owner direction: keep the portal and desktop app in ste
 - **Desktop app.** Two Rust crates: `keepawake`, which keeps the display and computer awake (system web views do not all offer the Screen Wake Lock API, and it would not stop sleep), and `tauri-plugin-notification`, which provides the standard Notification API in the web view. The page gains only the plugin's permission check, permission request and notify commands. Clicking a desktop notification does not open the conversation.
 
 See the [web portal guide](../guides/web-portal.md#following-trails-and-tracks) and [Desktop app](../guides/desktop-app.md).
+
+### D63. One General page for the settings stored on a board
+Dec 10 · **Confirmed**. Owner direction, after setting up a new board showed that settings were hard to find and were saved in four different ways. It is an owner-directed exception to the pause on portal features (D37), like D49. It changes only how the portal lays settings out and saves them: no firmware, radio, USB or storage change (D41).
+
+- **One rule for saving.** General is the only page with Save. It holds every setting stored on the board, and one save writes them all as one revision-checked configuration. Every other page acts at once.
+- **Sections in setup order.** General has Identity (name, region), Radio (mode, power, boost, relay), Position, Discovery, and Screen and light. The separate Radio, Position, Discovery and Screen pages are gone. Region and radio mode are in one draft, so a new board reaches US and Mesh in a single save.
+- **Pending is always shown.** Edited sections are marked, a bar names what is not saved yet and what the last save did, and unsaved changes are kept when the page is left instead of being dropped.
+- **Radio network stays a page**, linked from the Radio section, because its buttons act at once on keys and need a cable or the device button.
+- **The Device list is grouped** by where a setting lives: On the device, This app, Tools.
+- **A Finish setting up card** on the Device tab lists a new board's steps in order (region, radio mode, radio network, name) until it has a region and is in Mesh.
+- **The mobile app follows this layout** (D49). It is built in another repository (D48), so the layout it should match is written in the [web portal guide](../guides/web-portal.md#device-settings).
 
 ### D48. Mobile apps are built outside this repository
 Nov 4 · **Confirmed**. Owner direction. This repository holds firmware, the protocol and the web

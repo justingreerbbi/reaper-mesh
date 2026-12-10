@@ -5,16 +5,12 @@ export type View = 'comms' | 'map' | 'nodes' | 'signals' | 'device';
 export type Page =
   | 'home'
   | 'general'
-  | 'radio'
   | 'network'
   | 'team-share'
   | 'channels'
   | 'channel'
   | 'channel-share'
   | 'channel-scan'
-  | 'position'
-  | 'discovery'
-  | 'screen'
   | 'bluetooth'
   | 'diagnostics'
   | 'plugins'
@@ -30,6 +26,8 @@ const PARENT: Partial<Record<Page, Page>> = {
 };
 
 let page: Page = 'home';
+/** The page a link inside another page was followed from, so Back returns there. */
+const cameFrom = new Map<Page, Page>();
 const viewHooks: (() => void)[] = [];
 const pageHooks: ((left: Page, entered: Page) => void)[] = [];
 export const currentPage = () => page;
@@ -60,6 +58,7 @@ export function setView(view: View) {
 export function openPage(target: Page) {
   const left = page;
   page = target;
+  if (left === 'home') cameFrom.delete(target);
   for (const section of document.querySelectorAll<HTMLElement>('[data-page]'))
     section.hidden = section.dataset.page !== target;
   document.querySelector<HTMLElement>(`[data-page="${target}"] .page-body`)?.scrollTo({ top: 0 });
@@ -68,7 +67,7 @@ export function openPage(target: Page) {
 }
 
 export function backPage() {
-  openPage(PARENT[page] ?? 'home');
+  openPage(PARENT[page] ?? cameFrom.get(page) ?? 'home');
 }
 
 export function initNavigation() {
@@ -84,7 +83,11 @@ export function initNavigation() {
       setView(view);
     });
   for (const button of document.querySelectorAll<HTMLElement>('[data-page-target]'))
-    button.addEventListener('click', () => openPage(button.dataset.pageTarget as Page));
+    button.addEventListener('click', () => {
+      const target = button.dataset.pageTarget as Page;
+      if (page !== 'home') cameFrom.set(target, page);
+      openPage(target);
+    });
   for (const button of document.querySelectorAll<HTMLElement>('[data-page-back]'))
     button.addEventListener('click', backPage);
   setView('comms');

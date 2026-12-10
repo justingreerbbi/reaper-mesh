@@ -111,8 +111,9 @@ Open the web portal, connect over USB, and check on the **Device** tab that:
 - your settings (name, region, radio) are still there, and
 - the radio status reads **ready** (or tells you what it is waiting for, such as a network).
 
-A freshly flashed board is silent until you choose a radio network in
-**Device → Radio network**.
+A freshly flashed board is silent until it has a region, its radio is in Mesh and you have
+chosen a radio network. The **Device** tab lists those steps under **Finish setting up**; see
+[Setting up a new board](web-portal.md#setting-up-a-new-board).
 
 ## Seeed SenseCAP T1000-E
 

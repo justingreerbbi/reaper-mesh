@@ -1,10 +1,24 @@
 import { SerialAdapter } from '../../packages/agent-core/serial.ts';
-import type { Config } from '../../packages/agent-core/sync.ts';
+import {
+  changedSections,
+  configFrom,
+  draftFrom,
+  normalizeDraft,
+  rebaseDraft,
+  writableConfig,
+  type Section,
+  type SettingsDraft,
+} from './settings-draft.ts';
 
 /** UI drafts/history only. The shared core owns all connection and protocol state. */
 export class ConfigModel {
   readonly adapter: SerialAdapter;
-  draft: Config = { region: 'UNSET', label: '' };
+  /** One draft of every setting on the General page. A save writes it as one configuration. */
+  draft: SettingsDraft = { region: 'UNSET', label: '' };
+  /** What the device held when the draft was last loaded from it. */
+  saved: SettingsDraft = this.draft;
+  /** Whether this device was chosen to follow this browser: kept per device, and set by the app. */
+  followsBrowser = false;
   baseRevision = -1;
   #baseDevice: string | undefined;
   #baseBoot: string | undefined;
@@ -33,18 +47,36 @@ export class ConfigModel {
       entry => this.adapter.connection.commands.status(entry.id).outcome === 'pending',
     );
   }
-  refresh() {
-    if (!this.dirty && !this.pending && this.adapter.connection.sync.state === 'ready')
-      this.reset();
+  /** The sections with unsaved edits, in page order. */
+  get changed(): Section[] {
+    return this.dirty ? changedSections(this.draft, this.saved) : [];
   }
-  edit(config: Config) {
-    this.draft = { ...config };
-    this.dirty = true;
+  refresh() {
+    const { sync, device } = this.adapter.connection;
+    if (this.pending || sync.state !== 'ready' || !sync.config) return;
+    if (!this.dirty) {
+      this.reset();
+      return;
+    }
+    // The same device moved on, by a save from another page or another app. Edits that it didn't
+    // touch carry over; ones it did stay stale until they are discarded.
+    if (!this.stale || device !== this.#baseDevice || sync.boot !== this.#baseBoot) return;
+    const latest = draftFrom(sync.config, this.followsBrowser);
+    const rebased = rebaseDraft(this.draft, this.saved, latest);
+    if (!rebased) return;
+    this.saved = latest;
+    this.baseRevision = sync.revision;
+    this.edit(rebased);
+  }
+  /** Replaces the draft. Putting every value back to the device's leaves nothing to save. */
+  edit(draft: SettingsDraft) {
+    this.draft = normalizeDraft({ ...draft });
+    this.dirty = changedSections(this.draft, this.saved).length > 0;
   }
   reset() {
     const { sync, device } = this.adapter.connection;
     if (sync.state !== 'ready' || !sync.config) throw new Error('connect and synchronize first');
-    this.draft = { ...sync.config };
+    this.draft = this.saved = draftFrom(sync.config, this.followsBrowser);
     this.baseRevision = sync.revision;
     this.#baseBoot = sync.boot;
     this.#baseDevice = device;
@@ -54,7 +86,13 @@ export class ConfigModel {
     if (!this.dirty) throw new Error('no configuration changes');
     if (this.stale) throw new Error('device changed; load its latest configuration before saving');
     if (this.pending) throw new Error('wait for the pending command');
-    const id = this.adapter.configure(this.draft);
+    const { connection } = this.adapter;
+    const id = this.adapter.configure(
+      configFrom(this.draft, writableConfig(connection), {
+        boost: connection.supportsTxBoost,
+        led: connection.supportsLed,
+      }),
+    );
     this.dirty = false;
     return id;
   }
