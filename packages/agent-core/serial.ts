@@ -34,6 +34,8 @@ type Options = {
 export class SerialAdapter {
   readonly connection: Connection;
   cleanupError: string | undefined;
+  /** Called after each arrival. Unlike a timer, this is not held back in a hidden browser tab. */
+  onReceive: (() => void) | undefined;
   #run: Run | undefined;
   #now: () => number;
   #schedule: (tick: () => void) => () => void;
@@ -219,8 +221,12 @@ export class SerialAdapter {
           if (!(value instanceof Uint8Array) || value.length > 65536)
             throw new Error('invalid serial chunk');
           this.connection.receive(run.session, value, this.#now());
+          // Work the reply leads to, such as reading the next part of a message, starts now. The
+          // timer alone would take minutes over it in a hidden tab.
+          this.connection.tick(this.#now());
           this.#check(run);
           this.#flush(run);
+          this.onReceive?.();
         }
       }
     } catch {
