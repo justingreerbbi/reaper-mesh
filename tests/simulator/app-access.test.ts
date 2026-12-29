@@ -103,6 +103,28 @@ test('connection, manual lock and reconnect gate the entire session', () => {
   access.unlock('0123');
   assert.equal(keys.hasKey(0), true);
 });
+test('saved messages need the PIN without a device too, and Disconnect does not get past it', () => {
+  const storage = new MemoryStorage(),
+    keys = new EncryptionVault(storage),
+    access = new AppAccess(keys, storage);
+  access.unlock('0123', '0123');
+  keys.generate(0);
+  access.lock();
+  // Connect screen, then opened without a device.
+  assert.equal(access.requiresUnlock(false, false), false);
+  assert.equal(access.requiresUnlock(false, true), true);
+  access.unlock('0123');
+  assert.equal(access.requiresUnlock(false, true), false);
+  assert.equal(keys.hasKey(0), true);
+  // Losing the device locks, and unlocking lasts through its return.
+  assert.equal(access.requiresUnlock(true, true), false);
+  assert.equal(access.requiresUnlock(false, true), true);
+  access.unlock('0123');
+  assert.equal(access.requiresUnlock(true, true), false);
+  // Back to the connect screen and in again.
+  assert.equal(access.requiresUnlock(false, false), false);
+  assert.equal(access.requiresUnlock(false, true), true);
+});
 test('malformed cooldown storage fails closed', () => {
   const storage = new MemoryStorage(),
     keys = new EncryptionVault(storage),

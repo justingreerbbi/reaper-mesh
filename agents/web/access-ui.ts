@@ -1,10 +1,10 @@
 // App PIN lock, PIN settings and the emergency local data wipe.
-import { clearLocalAppData, WIPE_SIGNAL, RECOVERY_LOCK } from './local-data.ts';
+import { clearLocalAppData, eraseLocalData, WIPE_SIGNAL } from './local-data.ts';
 import { deleteSignalHistory } from './signals-db.ts';
 import { access, app, encryption, encryptionError, models, recovery, render } from './app-state.ts';
 import { element, text } from './dom.ts';
 import { invalidateThread } from './messages-ui.ts';
-import { endSession } from './connection-ui.ts';
+import { endSession, inSession } from './connection-ui.ts';
 import { closeSecrets } from './channels-ui.ts';
 import { closeTeamSecrets } from './network-ui.ts';
 import { onPageChange } from './nav.ts';
@@ -18,10 +18,11 @@ export function onLocalAppStop(hook: () => void) {
 }
 export const accessDialog = element<HTMLDialogElement>('app-unlock');
 export function renderAccess(active: boolean): boolean {
-  const locked = access ? access.requiresUnlock(active) : active;
+  const open = active || inSession();
+  const locked = access ? access.requiresUnlock(active, open) : open;
   if (wipeDialog.open) return true;
   app.inert = locked;
-  element('lock-app').hidden = !active || locked || !access?.protected;
+  element('lock-app').hidden = !open || locked || !access?.protected;
   if (locked) {
     for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]'))
       if (dialog !== accessDialog) dialog.close();
@@ -110,6 +111,26 @@ export async function disconnectLocalApp() {
   } finally {
     clearTimeout(timeout);
   }
+}
+const eraseAll = () =>
+  eraseLocalData({
+    local: localStorage,
+    session: sessionStorage,
+    locks: navigator.locks,
+    deleteSignals: deleteSignalHistory,
+  });
+/** Finishes a wipe that was cut short, for example by closing the page while it ran. */
+export async function resumeWipe() {
+  stopLocalApp();
+  await disconnectLocalApp();
+  let wiped = false;
+  try {
+    await eraseAll();
+    wiped = true;
+  } catch {
+    // Another tab still holds the data. The marker stays, so the next load tries again.
+  }
+  resetLanding(wiped);
 }
 export function resetLanding(wiped = false) {
   location.replace(
@@ -230,19 +251,7 @@ export function initAccess() {
       stopLocalApp();
       text('wipe-result', 'Disconnecting and clearing local data…');
       await disconnectLocalApp();
-      const erase = () => {
-        clearLocalAppData(sessionStorage);
-        clearLocalAppData(localStorage, true);
-        localStorage.removeItem(WIPE_SIGNAL);
-      };
-      if (navigator.locks)
-        await navigator.locks.request(
-          RECOVERY_LOCK,
-          { mode: 'exclusive', signal: AbortSignal.timeout(5000) },
-          erase,
-        );
-      else erase(); // Without Web Locks, BrowserRecovery never admits any writer.
-      await deleteSignalHistory();
+      await eraseAll();
       resetLanding(true);
     } catch {
       text(

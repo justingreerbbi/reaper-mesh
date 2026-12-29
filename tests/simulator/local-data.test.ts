@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearLocalAppData, WIPE_SIGNAL } from '../../agents/web/local-data.ts';
+import { clearLocalAppData, eraseLocalData, WIPE_SIGNAL } from '../../agents/web/local-data.ts';
 class MemoryStorage {
   values = new Map<string, string>();
   get length() {
@@ -42,4 +42,32 @@ test('wipe reports deletion failures and never claims success', () => {
   assert.throws(() => clearLocalAppData(storage), /blocked/);
   storage.removeItem = () => {};
   assert.throws(() => clearLocalAppData(storage), /could not be removed/);
+});
+
+test('an interrupted wipe keeps its marker until everything is gone, so it can be finished', async () => {
+  const local = new MemoryStorage(),
+    session = new MemoryStorage();
+  local.values.set(WIPE_SIGNAL, 'signal');
+  local.values.set('reaper-mesh.crypto-vault.v1', 'private');
+  // Another tab still holds the lock: nothing is claimed, and the marker stays.
+  const held = { request: async () => Promise.reject(new Error('timed out')) };
+  const deleteSignals = async () => {};
+  await assert.rejects(
+    eraseLocalData({ local, session, locks: held as never, deleteSignals }),
+    /timed out/,
+  );
+  assert.equal(local.values.has(WIPE_SIGNAL), true);
+  // The signal history can't be deleted yet: the same.
+  await assert.rejects(
+    eraseLocalData({
+      local,
+      session,
+      deleteSignals: async () => Promise.reject(new Error('blocked')),
+    }),
+    /blocked/,
+  );
+  assert.deepEqual([...local.values.keys()], [WIPE_SIGNAL]);
+  // The next load finishes it.
+  await eraseLocalData({ local, session, deleteSignals });
+  assert.equal(local.values.size, 0);
 });
