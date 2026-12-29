@@ -63,7 +63,7 @@ privacy pages the store listings link to. HTTPS works, and `www`, plain `http` a
 `v0.13.0` for all six boards, built by CI from a clean `ef4d07e` (checked December 29). Long range, its
 default, answered field tests between the Heltec V4 and the T-Beam on December 29, at up to about 460 m.
 The signal was weaker than expected both ways. A comparison with Meshtastic found the V4 capped about
-6.5 dB low and SX1262 receive settings missing (D67); the fix is built but has not run on a board. Installing from the live
+6.5 dB low and SX1262 receive settings missing (D67); `v0.13.1` with the fix is on the owner's V4, and its range is not measured yet. Installing from the live
 installer onto a board has not been reported yet.
 
 The iOS app is live on the [App Store](https://apps.apple.com/us/app/reaper-mesh/id6832375918)
@@ -83,7 +83,7 @@ the current settings from the board rather than this table.
 | LILYGO T-Beam V1.2, second unit (ESP32, SX1276, AXP2101) | `tbeam-reaper-mesh-v0.13.0`, a local build of `125569f` (December 29) | `/dev/cu.wchusbserial57700003121` |
 | Heltec Wireless Stick V3 (ESP32-S3, SX1262, US/915) | `heltec-stick-reaper-mesh-v0.11.1` | `/dev/cu.usbserial-0001` (the same name the Heltec V3 gets) |
 | Seeed SenseCAP T1000-E (nRF52840, LR1110, US/915) | `t1000e-reaper-mesh-v0.11.1` (local development build) | `/dev/cu.usbmodem2101` |
-| Heltec WiFi LoRa 32 V4 (ESP32-S3R2, SX1262 with a front-end amplifier, US/915) | `heltec-v4-reaper-mesh-v0.13.0`, a local build of `125569f` (December 29), hardware 4.3; the factory test image's first 2.6 MB are backed up | `/dev/cu.usbmodem101` (the name the RAK4631 gets when it is plugged in instead) |
+| Heltec WiFi LoRa 32 V4 (ESP32-S3R2, SX1262 with a front-end amplifier, US/915) | `heltec-v4-reaper-mesh-v0.13.1`, a local build of `781e373` (December 29; settings kept, radio started). Before that `v0.13.0`, a local build of `125569f` (December 29), hardware 4.3; the factory test image's first 2.6 MB are backed up | `/dev/cu.usbmodem101` (the name the RAK4631 gets when it is plugged in instead) |
 | RAKwireless WisBlock RAK4631 (nRF52840, SX1262, US/915), base board not identified | `rak4631-reaper-mesh-v0.12.0`, a local build of the `feat/rak4631` branch (December 10, replacing Meshtastic 2.5.8) | `/dev/cu.usbmodem101` |
 
 The Heltec V3 and T-Beam run local development builds on `9e17ca9` with uncommitted changes

@@ -26,7 +26,8 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   (D67). The old cap assumed the amplifier would be overdriven, which its schematic shows is wrong. Medium rises too.
 - **Fixed:** SX1262 boards (both V3s, the V4 and the RAK4631) set the chip's receive-sensitivity patch, check that
   their radio settings reached the chip, and set the receiver up again after a minute of silence, in
-  case its gain is stuck. Firmware `v0.13.1` works with `v0.13.0` boards. Not run on hardware yet.
+  case its gain is stuck. Firmware `v0.13.1` works with `v0.13.0` boards. Installed on the owner's V4 on
+  December 29: its settings were kept and the radio started with every setting read back. Range is not measured yet.
 - **Fixed:** a field test with a board on Boost counted that board's silence as lost tests. On Long range
   such a board may answer only about every 35 seconds, and one missed answer showed as about seven
   losses in a row. The test now keeps that pause after a loss too, and says to turn Boost off. No

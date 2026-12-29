@@ -355,7 +355,7 @@ Details: [presets](../reference/radio-configuration.md#presets), [link tests](..
 [persistence](../reference/persistence.md#radio-preset-record-9).
 
 ### D67. Heltec V4 output and SX1262 reception
-Dec 29 · **Proposed**; the V4's higher output needs the owner's approval. The owner reported that Meshtastic
+Dec 29 · **Confirmed**; the owner approved the V4's higher output. The owner reported that Meshtastic
 reaches hundreds of meters farther on the same V4 and T-Beam, so each radio setting and pin was
 compared with Meshtastic's and RadioLib's current source and with Heltec's 4.3 schematic. No code was
 copied.
