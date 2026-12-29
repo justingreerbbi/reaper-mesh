@@ -34,7 +34,7 @@ import { MapStore, MAP_STORE_KEY } from '../../agents/web/map-store.ts';
 import { encodeMap } from '../../packages/protocol/map-item.ts';
 import { channelList, withChannel } from '../../packages/protocol/radio-config.ts';
 import { canDeleteConversation, deliveryOf } from '../../agents/web/conversations.ts';
-import { saveConfig, settleCommands } from '../../agents/web/config-save.ts';
+import { sameConfig, saveConfig, settleCommands } from '../../agents/web/config-save.ts';
 import { ConfigModel } from '../../agents/web/model.ts';
 import { SerialAdapter } from '../../packages/agent-core/serial.ts';
 import { FIELD_DEVICE_ID, FieldDevice } from '../../packages/simulator/field-device.ts';
@@ -97,6 +97,12 @@ test('channel codes cover unencrypted invites, keys on their own and bad input',
   });
   // Every device already has Public, so there's nothing to share until it has a key.
   assert.equal(shareCodeFor(PUBLIC), null);
+  // An encrypted channel whose key is locked away never gets an invite without its key.
+  const locked = new EncryptionVault(new MemoryStorage());
+  locked.setPin('1234', '1234');
+  locked.generate(TEAM.id);
+  locked.lock();
+  assert.equal(shareCodeFor(TEAM, locked), null);
   assert.equal(shareCodeFor(PUBLIC, new EncryptionVault(new MemoryStorage())), null);
   const vault = new EncryptionVault(new MemoryStorage());
   vault.generate(0);
@@ -499,7 +505,31 @@ test('a settings save reports a lost link instead of waiting for it to return', 
   assert.equal(await settleSave(model, saving), 'unknown');
   // The command is kept, so it can still be queried after reconnecting. It is never resent.
   assert.equal(model.history.length, 1);
+  // Back again, the outcome arrives with nobody waiting, for the page that said it was unsure.
+  await model.adapter.connect(device.createPort(), 'again');
+  const late: string[] = [];
+  for (let i = 0; i < 400 && !late.length; i++) {
+    settleCommands(
+      model,
+      connection.sync.state === 'ready',
+      () => {},
+      outcome => !!late.push(outcome),
+    );
+    await new Promise(resolve => setTimeout(resolve, 5));
+  }
+  assert.deepEqual(late, ['committed']);
+  assert.equal(model.history.length, 0);
   await model.adapter.disconnect();
+});
+
+test('settings are compared by value, so a restart can still show that a save applied', () => {
+  const config = { region: 'US', label: 'A', screen: { timeout: 30, wake: true }, led: undefined };
+  assert.equal(
+    sameConfig(config, { label: 'A', screen: { wake: true, timeout: 30 }, region: 'US' }),
+    true,
+  );
+  assert.equal(sameConfig(config, { ...config, screen: { timeout: 60, wake: true } }), false);
+  assert.equal(sameConfig(config, undefined), false);
 });
 
 test('a save fails rather than waits when the link goes before the new settings arrive', async () => {

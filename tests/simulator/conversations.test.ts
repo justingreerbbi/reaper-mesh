@@ -9,6 +9,7 @@ import {
   threadMessages,
   ConversationDrafts,
   deliveryLabel,
+  distinctLabel,
 } from '../../agents/web/conversations.ts';
 const out = {
   id: 'x:1',
@@ -122,4 +123,43 @@ test('undiscovered senders are named by short ID, never by the legacy heltec- pr
   assert.equal(nodeLabel(undefined, 'heltec-16de9ef217e2'), 'Node 17E2');
   assert.equal(nodeLabel('SENSECAP', 'heltec-16de9ef217e2'), 'SENSECAP');
   assert.equal(shortNode('broadcast'), 'broadcast');
+});
+
+test('a thread and its preview follow the order messages were first seen in', () => {
+  const later = { ...incoming, messageId: 'remote-2', text: 'after' };
+  const seen = ['remote-1', 'x:1', 'remote-2'];
+  const order = (m: { received?: { messageId: string }; entry?: { id: string } }) => {
+    const at = seen.indexOf(m.received?.messageId ?? m.entry!.id);
+    return at < 0 ? undefined : at;
+  };
+  const thread = threadMessages('device-A', out.destination, 0, [out], [incoming, later], order);
+  assert.deepEqual(
+    thread.map(m => m.text),
+    ['reply', 'hello', 'after'],
+  );
+  const [, row] = conversations(
+    'device-A',
+    [{ id: 0, name: 'Public' }],
+    [],
+    [out],
+    [incoming, later],
+    order,
+  );
+  assert.match(row.preview, /after/);
+});
+
+test('nodes that show the same name also show their IDs, whatever the name hides', () => {
+  const peers = [
+    { node: 'node-0000000000000001', name: 'Alpha 1' },
+    { node: 'node-0000000000000002', name: 'Alpha\u200b 1' },
+    { node: 'node-0000000000000003', name: 'Bravo' },
+  ];
+  assert.equal(nodeLabel(peers[1].name, peers[1].node), 'Alpha 1');
+  assert.notEqual(
+    distinctLabel(peers[0].name, peers[0].node, peers),
+    distinctLabel(peers[1].name, peers[1].node, peers),
+  );
+  assert.ok(distinctLabel('Alpha 1', peers[0].node, peers).includes(shortNode(peers[0].node)));
+  assert.equal(distinctLabel('Bravo', peers[2].node, peers), 'Bravo');
+  assert.equal(nodeLabel('\u202e\u200b', peers[2].node), `Node ${shortNode(peers[2].node)}`);
 });

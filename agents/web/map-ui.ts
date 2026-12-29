@@ -20,12 +20,11 @@ import { compassReading, startCompass, stopCompass } from './compass.ts';
 import { declination, decimalYear, turnHeading } from './declination.ts';
 import { keepAwake, setKeepAwakeAllowed } from './keep-awake.ts';
 import { initTrack, renderTrack, trackLinesToDraw } from './track-ui.ts';
-import { canonicalNode } from './conversations.ts';
+import { canonicalNode, distinctLabel } from './conversations.ts';
 import {
   app,
   current,
   encryption,
-  encryptionError,
   knownConfig,
   mode,
   nodeCache,
@@ -36,8 +35,9 @@ import {
 } from './app-state.ts';
 import { element, text } from './dom.ts';
 import { isAppStopped, onLocalAppStop } from './access-ui.ts';
+import { channelSendBlock, sendOver } from './outgoing.ts';
 import { hexBytes } from './message-state.ts';
-import { chooseConversation, lastDeviceId, shareTargets, shortNode } from './messages-ui.ts';
+import { chooseConversation, lastDeviceId, shareTargets } from './messages-ui.ts';
 import { STALE_NODE_MS } from './node-cache.ts';
 import {
   bearingDegrees,
@@ -56,6 +56,11 @@ import { setIcon } from './ui.ts';
 
 let selectedNode = '';
 let me: LngLat | undefined;
+/** When this computer was last known to be there. */
+let meAt = 0;
+/** Without a fix for this long, the position is where this computer was, not where it is. */
+const ME_STALE_MS = 2 * 60 * 1000;
+const meStale = () => Math.abs(Date.now() - meAt) > ME_STALE_MS;
 /** The map keeps this computer in the middle until the user drags it or turns it off. */
 let following = false;
 /** Following is on but no fix has arrived yet; the first one centres and zooms in. */
@@ -71,8 +76,8 @@ function devicePosition(): LngLat | undefined {
     ? [fromWire(position.longitude, 180), fromWire(position.latitude, 90)]
     : undefined;
 }
-/** Where distances are measured from: this browser if known, otherwise the device's position. */
-export const distanceOrigin = () => me ?? devicePosition();
+/** Where distances are measured from: this browser if known now, otherwise the device's position. */
+export const distanceOrigin = () => (me && !meStale() ? me : devicePosition());
 export function rangeTo(target: LngLat) {
   const origin = distanceOrigin();
   return origin
@@ -118,17 +123,8 @@ export const mapWorkspace = new MapWorkspace(fieldMap, {
     return encryption?.isRequired(payload.channel) ? undefined : payload.text;
   },
   budget: channel => (encryption?.isRequired(channel) ? 950 : 1024),
-  send: (body, destination, channel) => {
-    if (encryptionError) throw Error(encryptionError);
-    const adapter = current().adapter;
-    return encryption?.isRequired(channel)
-      ? adapter.sendMessagePayload(
-          encryption.encrypt(body, channel, adapter.connection.device!, destination),
-          destination,
-          channel,
-        )
-      : adapter.sendMessage(body, destination, channel);
-  },
+  send: sendOver,
+  sendBlock: channelSendBlock,
   shareTargets: () => {
     const device = lastDeviceId();
     return shareTargets().filter(
@@ -179,7 +175,7 @@ export function renderMap() {
       ? [selected.position.longitude, selected.position.latitude]
       : undefined;
     const range = at && rangeTo(at);
-    text('asset-name', selected.name || `Node ${shortNode(selected.node)}`);
+    text('asset-name', distinctLabel(selected.name, selected.node, nodes));
     text(
       'asset-detail',
       `Reported ${formatAgo(selected.heardAt, now)}${range ? ` · ${range}` : ''}`,
@@ -203,7 +199,7 @@ export function renderMap() {
     if (!node.position || canonicalNode(node.node) === canonicalNode(device ?? '')) continue;
     points.push({
       id: node.node,
-      name: node.name || `Node ${shortNode(node.node)}`,
+      name: distinctLabel(node.name, node.node, nodes),
       latitude: node.position.latitude,
       longitude: node.position.longitude,
       kind: 'peer',
@@ -221,8 +217,15 @@ export function renderMap() {
   fieldMap.select(selectedNode || undefined);
   fieldMap.setBasemap(preferences.basemap);
   const fix = currentFix(60000);
-  me = fix?.lngLat ?? me;
-  fieldMap.setMe(me, fix ? heading(currentFix())?.trueDegrees : undefined);
+  if (fix) {
+    me = fix.lngLat;
+    meAt = fix.at;
+  }
+  fieldMap.setMe(
+    me,
+    fix ? heading(currentFix())?.trueDegrees : undefined,
+    me && meStale() ? `You, ${formatAgo(meAt, now)}` : undefined,
+  );
   const showDevices = element<HTMLInputElement>('map-show-devices').checked;
   const steps: TrailStep[] = showDevices
     ? nodes
@@ -345,6 +348,7 @@ function setFollowing(on: boolean) {
 /** Each fix moves the dot, and the map with it while following. */
 function onLocation(fix: Fix) {
   me = fix.lngLat;
+  meAt = fix.at;
   if (!following) return;
   fieldMap.followTo(fix.lngLat, awaitingFirst);
   if (awaitingFirst) {

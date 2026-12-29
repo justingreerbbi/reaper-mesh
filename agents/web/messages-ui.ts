@@ -25,17 +25,20 @@ import {
   threadMessages,
   conversationKey,
   canonicalNode,
-  nodeLabel,
+  distinctLabel,
+  shortNode,
   ConversationDrafts,
   channelLabel,
   deliveryOf,
   type Conversation,
+  type Order,
   type Incoming,
   type Outgoing,
 } from './conversations.ts';
 import {
   app,
   clearError,
+  clearText,
   current,
   currentError,
   disposeMessageState,
@@ -58,6 +61,7 @@ import { accessDialog, onLocalAppStop } from './access-ui.ts';
 import { channelBlockReason, openChannel, removeChannelFromDevice } from './channels-ui.ts';
 import { mapWorkspace, selectNode, setSelectedNode } from './map-ui.ts';
 import { currentView, setView } from './nav.ts';
+import { channelSendBlock, sendOver } from './outgoing.ts';
 import { confirmSheet, icon } from './ui.ts';
 import { alertFor, Announcer, away, show as showAlerts, type Alert } from './notifications.ts';
 
@@ -90,13 +94,15 @@ let lastDevice: string | undefined =
   recovery.connection.messaging.history.at(-1)?.device ??
   recovery.connection.inbox.history.at(-1)?.device;
 let lastScope = '';
-const observedOrder = new Map<string, number>();
-let nextOrder = 0;
 let conversationFilter: 'all' | 'channel' | 'direct' = 'all';
 let conversationRows: Conversation[] = [];
 /** Sent messages with their delivery details open. */
 const openDelivery = new Set<string>();
 let armedPhrase: string | undefined;
+/** The next redraw goes to the newest message, because the person just sent it. */
+let scrollToNewest = false;
+/** What the device answered when asked about a message it no longer knows. */
+const checkResults = new Map<string, string>();
 let armTimer: ReturnType<typeof setTimeout> | undefined;
 let connectAction = () => {};
 /** The last failed send. It belongs to its conversation, so it goes when another is opened. */
@@ -120,6 +126,18 @@ export function setConnectAction(action: () => void) {
   connectAction = action;
 }
 export const lastDeviceId = () => lastDevice;
+/** Quick phrases need two taps in one conversation, so changing it starts over. */
+function disarmPhrase() {
+  clearTimeout(armTimer);
+  armedPhrase = undefined;
+}
+/** The order this browser first saw messages in, which a reload keeps. */
+const seenOrder: Order = m =>
+  messageState?.rank(
+    m.received
+      ? receivedKey(mode.value, m.received)
+      : sentKey(mode.value, m.entry.device, m.entry.id),
+  );
 /** The conversations on show, for choosing where to share something. */
 export const shareTargets = () => conversationRows;
 export { shortNode } from './conversations.ts';
@@ -327,6 +345,7 @@ export function chooseConversation(destination: string, channel = 0) {
   const kind = destination === 'broadcast' ? 'channel' : 'direct';
   if (sendError && currentError() === sendError) clearError();
   sendError = '';
+  disarmPhrase();
   if (conversationFilter !== 'all' && conversationFilter !== kind) conversationFilter = kind;
   try {
     if (lastDevice)
@@ -360,6 +379,7 @@ export function renderMessages() {
   const unboundDraft =
     lastScope === `${mode.value}:` ? element<HTMLTextAreaElement>('message-body').value : '';
   if (scope !== lastScope) {
+    disarmPhrase();
     if (draftKey) drafts.save(draftKey, element<HTMLTextAreaElement>('message-body').value);
     lastScope = scope;
     setSelectedNode('');
@@ -444,44 +464,47 @@ export function renderMessages() {
         encryptionState: result?.state ?? 'locked',
       };
     });
-  const incoming = connection.inbox.history
-    .filter(m => !messageState?.deleted(receivedKey(mode.value, m)))
-    .map(m => {
-      if (m.payloadHex) {
-        const identity = `${mode.value}:${m.device}:${canonicalNode(m.origin)}:${m.messageId}`;
-        const result = encryption?.decrypt(
-          hexBytes(m.payloadHex),
-          m.channel,
-          m.origin,
-          m.destination ?? 'broadcast',
-          identity,
-        );
-        return {
-          ...m,
-          mapWire:
-            result?.state === 'decrypted' && result.text?.startsWith(MAP_PREFIX)
-              ? result.text
-              : undefined,
-          text: result?.text?.startsWith(MAP_PREFIX)
-            ? 'Shared map item'
-            : result?.state === 'decrypted'
-              ? result.text
-              : 'Encrypted message',
-          encryptionState: result?.state ?? 'locked',
-        };
-      }
-      if (encryption?.isRequired(m.channel))
-        return {
-          ...m,
-          text: 'Unencrypted message rejected',
-          encryptionState: 'plaintext-rejected',
-        };
+  const received = connection.inbox.history.filter(
+    m => !messageState?.deleted(receivedKey(mode.value, m)),
+  );
+  for (const id of new Set(received.map(m => m.channel)))
+    if (!encryption?.hasKey(id) && hasEncryptedTraffic(received, id)) clearText.sawEncrypted(id);
+  const incoming = received.map(m => {
+    if (m.payloadHex) {
+      const identity = `${mode.value}:${m.device}:${canonicalNode(m.origin)}:${m.messageId}`;
+      const result = encryption?.decrypt(
+        hexBytes(m.payloadHex),
+        m.channel,
+        m.origin,
+        m.destination ?? 'broadcast',
+        identity,
+      );
       return {
         ...m,
-        mapWire: m.text.startsWith(MAP_PREFIX) ? m.text : undefined,
-        text: m.text.startsWith(MAP_PREFIX) ? 'Shared map item' : m.text,
+        mapWire:
+          result?.state === 'decrypted' && result.text?.startsWith(MAP_PREFIX)
+            ? result.text
+            : undefined,
+        text: result?.text?.startsWith(MAP_PREFIX)
+          ? 'Shared map item'
+          : result?.state === 'decrypted'
+            ? result.text
+            : 'Encrypted message',
+        encryptionState: result?.state ?? 'locked',
       };
-    });
+    }
+    if (encryption?.isRequired(m.channel))
+      return {
+        ...m,
+        text: 'Unencrypted message rejected',
+        encryptionState: 'plaintext-rejected',
+      };
+    return {
+      ...m,
+      mapWire: m.text.startsWith(MAP_PREFIX) ? m.text : undefined,
+      text: m.text.startsWith(MAP_PREFIX) ? 'Shared map item' : m.text,
+    };
+  });
   const knownRadio = knownConfig()?.radio;
   const names = deviceChannels({
     channels: knownRadio?.channels ?? DEFAULT_CHANNELS,
@@ -513,9 +536,9 @@ export function renderMessages() {
   element('jump-new-messages').hidden = !threadUnread;
   text('message-management-status', messageStateError);
   element('message-management-status').hidden = !messageStateError;
+  // The box stays open while the device takes a message, so the next one can be typed. Only sending
+  // waits.
   const uploading = history.some(entry => entry.state === 'receiving');
-  // Read-only rather than disabled, so the box keeps focus while the device takes the message.
-  body.readOnly = uploading;
   destination.disabled = channel.disabled = uploading;
   const selectedChannel = Number(channel.value),
     encryptedRequired = encryption?.isRequired(selectedChannel) ?? false;
@@ -539,10 +562,7 @@ export function renderMessages() {
     return;
   }
   const key = conversationKey(destination.value, selectedChannel);
-  // Traffic here is encrypted and there's no key, so sending would go out in the clear.
-  const needsKey =
-    !encryption?.hasKey(selectedChannel) &&
-    hasEncryptedTraffic(connection.inbox.history, selectedChannel);
+  const channelBlock = channelSendBlock(selectedChannel);
   const sendBlockReason = connection.messaging.sendBlockReason;
   const remoteBlocked =
     destination.value !== connection.device &&
@@ -550,30 +570,24 @@ export function renderMessages() {
     connection.radioInfo?.reason !== 'ready';
   text(
     'message-support',
-    encryptionError ||
-      (encryptedRequired && !encryption?.unlocked
-        ? 'Encryption required. Unlock the app before sending.'
-        : needsKey
-          ? "This channel is encrypted and this browser doesn't have the key. Sending is off so nothing goes out in the clear. Scan its QR code in Device, Channels."
-          : !ready
-            ? 'Connect a device to send'
-            : (connection.messageBlockReason ??
-              (uploading
-                ? 'Uploading message…'
-                : sendBlockReason
-                  ? sendBlockReason
-                  : remoteBlocked
-                    ? connection.radioInfo?.reason === 'network-not-chosen' ||
-                      connection.radioInfo?.reason === 'team-key-needed'
-                      ? 'This radio is not on a network yet. Check Device, Radio network.'
-                      : 'Radio unavailable. Check Device, Radio.'
-                    : ''))),
+    channelBlock ??
+      (!ready
+        ? 'Connect a device to send'
+        : (connection.messageBlockReason ??
+          (uploading
+            ? 'Uploading message…'
+            : sendBlockReason
+              ? sendBlockReason
+              : remoteBlocked
+                ? connection.radioInfo?.reason === 'network-not-chosen' ||
+                  connection.radioInfo?.reason === 'team-key-needed'
+                  ? 'This radio is not on a network yet. Check Device, Radio network.'
+                  : 'Radio unavailable. Check Device, Radio.'
+                : ''))),
   );
   const sendBlocked =
     !ready ||
-    !!encryptionError ||
-    needsKey ||
-    (encryptedRequired && !encryption?.unlocked) ||
+    !!channelBlock ||
     !!connection.messageBlockReason ||
     uploading ||
     !destination.value.trim() ||
@@ -603,12 +617,12 @@ export function renderMessages() {
     return true;
   };
   nodeCache.use(lastDevice);
-  const rows = conversations(lastDevice, names, nodeCache.nodes, history, incoming)
+  const rows = conversations(lastDevice, names, nodeCache.nodes, history, incoming, seenOrder)
     .filter(visibleThread)
     .filter(row => onDevice(row.channel))
     .map(row =>
       row.kind === 'direct' && row.name === row.destination
-        ? { ...row, name: nodeLabel(undefined, row.destination) }
+        ? { ...row, name: distinctLabel(undefined, row.destination, nodeCache.nodes) }
         : row,
     );
   if (
@@ -658,12 +672,14 @@ export function renderMessages() {
   text(
     'conversation-subtitle',
     encryptedRequired
-      ? 'Encrypted'
+      ? isChannel || self
+        ? 'Encrypted'
+        : `Encrypted, to ${shortNode(destination.value)}`
       : isChannel
         ? 'Channel broadcast'
         : self
           ? 'This device'
-          : `Direct, on ${channelLabel(names, selectedChannel)}`,
+          : `Direct to ${shortNode(destination.value)}, on ${channelLabel(names, selectedChannel)}`,
   );
   text(
     'conversation-empty-text',
@@ -737,7 +753,7 @@ export function renderMessages() {
       content.className = 'conversation-summary';
       const name = document.createElement('strong');
       name.textContent = row.name;
-      name.title = row.name;
+      name.title = row.kind === 'direct' ? `${row.name} (${row.destination})` : row.name;
       const preview = document.createElement('span');
       preview.textContent =
         row.kind === 'direct' && row.channel !== 0
@@ -781,6 +797,7 @@ export function renderMessages() {
     selectedChannel,
     history,
     incoming,
+    seenOrder,
   );
   element<HTMLButtonElement>('clear-conversation').disabled =
     !messageState ||
@@ -788,24 +805,20 @@ export function renderMessages() {
     !lastDevice ||
     messages.length === 0 ||
     messages.some(m => m.entry?.state === 'receiving');
-  const orderScope = scope + ':';
-  for (const m of messages)
-    if (!observedOrder.has(orderScope + m.key)) observedOrder.set(orderScope + m.key, ++nextOrder);
-  while (observedOrder.size > 256) observedOrder.delete(observedOrder.keys().next().value!);
-  messages.sort(
-    (a, b) => observedOrder.get(orderScope + a.key)! - observedOrder.get(orderScope + b.key)!,
-  );
   const signature =
     scope +
     key +
     ready +
     JSON.stringify(messages) +
     mapWorkspace.messageVersion +
-    [...openDelivery].join();
+    [...openDelivery].join() +
+    [...checkResults].join();
   element('conversation-empty').hidden = messages.length > 0;
   if (signature === messageSignature) return;
   messageSignature = signature;
-  const stick = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
+  const stick =
+    scrollToNewest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
+  scrollToNewest = false;
   const thread = element('message-history');
   thread.replaceChildren();
   for (const m of messages) {
@@ -814,9 +827,10 @@ export function renderMessages() {
     if (m.direction === 'incoming' && destination.value === 'broadcast') {
       const sender = document.createElement('span');
       sender.className = 'message-sender';
-      sender.textContent = nodeLabel(
+      sender.textContent = distinctLabel(
         nodeCache.nodes.find(n => canonicalNode(n.node) === canonicalNode(m.origin))?.name,
         m.origin,
+        nodeCache.nodes,
       );
       row.append(sender);
     }
@@ -895,12 +909,25 @@ export function renderMessages() {
         // This can only read: it asks the device about the message and never sends it again.
         check.addEventListener('click', () => {
           try {
-            current().adapter.recoverMessage(entry.id);
+            checkResults.set(
+              entry.id,
+              current().adapter.recoverMessage(entry.id)
+                ? 'Asked the device. This changes if it still knows the message.'
+                : "The device restarted since this was sent, so it can't say what happened to it.",
+            );
+            renderMessages();
           } catch (e) {
             showError(e);
           }
         });
         detail.append(check);
+        const answer = checkResults.get(entry.id);
+        if (answer) {
+          const line = document.createElement('span');
+          line.setAttribute('role', 'status');
+          line.textContent = answer;
+          detail.append(line);
+        }
       }
       const remove = document.createElement('button');
       remove.type = 'button';
@@ -927,14 +954,8 @@ function sendFailed(e: unknown) {
 function sendText(body: string) {
   const destination = element<HTMLInputElement>('message-destination').value,
     channel = Number(element<HTMLSelectElement>('message-channel').value);
-  if (encryptionError) throw new Error(encryptionError);
-  if (encryption?.isRequired(channel))
-    current().adapter.sendMessagePayload(
-      encryption.encrypt(body, channel, current().adapter.connection.device!, destination),
-      destination,
-      channel,
-    );
-  else current().adapter.sendMessage(body, destination, channel);
+  sendOver(body, destination, channel);
+  scrollToNewest = true;
 }
 
 let phrasesSignature = '';
@@ -1046,6 +1067,11 @@ export function initMessages() {
     } catch (e) {
       showError(e);
     }
+  });
+  // Taking focus from the message box would bring the rail back and move the button before the tap
+  // lands, so buttons beside the box leave its focus alone.
+  element('message-form').addEventListener('mousedown', event => {
+    if ((event.target as Element).closest('button')) event.preventDefault();
   });
   element('back-conversations').addEventListener('click', () =>
     app.classList.remove('has-conversation'),
