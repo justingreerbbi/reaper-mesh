@@ -78,6 +78,11 @@ bundle. Treat every code as a secret: anyone who sees it, even in a photo, can r
   plaintext on that channel. It is not shared over the radio, so each person turns it on.
 - **Rotate key** creates a new key generation (epoch). Older epochs are kept so earlier messages
   stay readable. Everyone must import the new code before they can read new messages.
+- **Without the key, sending stops.** Once an app has held a channel's key or heard encrypted
+  traffic on it, it will not send there unencrypted if the key is missing. In the web portal, only
+  **Send unencrypted anyway** on the channel's page changes that.
+- The web portal keeps up to 512 keys. Past that, the oldest replaced generation goes first, and
+  messages that used it can no longer be read there. A channel's current key is never dropped.
 - Removing a channel from a board keeps its key in the browser, so rejoining restores its
   history. Keys belong to the channel ID, not the slot.
 
@@ -85,12 +90,13 @@ bundle. Treat every code as a secret: anyone who sees it, even in a photo, can r
 
 - **PIN lock** is optional and off by default. Turn it on in **Device → This app** with 4–6
   digits. Then keys are encrypted at rest, and connecting, reloading or **Lock app** asks for the
-  PIN. Five wrong tries start a 30-second cooldown, growing to five minutes. There is no
+  PIN, and so does opening the web portal without a device. Five wrong tries start a 30-second cooldown, growing to five minutes. There is no
   recovery if you forget it.
 - **Erase everything in this browser** (type `WIPE` to confirm, also reachable from the lock
   screen) removes all Reaper Mesh keys, messages, settings and journals from this browser. It
   does not erase the board's settings or inbox, other browsers, or exported files. Messages
-  still on the board may download again on reconnect.
+  still on the board may download again on reconnect. If the page closes before the web portal has
+  finished, it finishes the next time it opens.
 
 ## Limits to know
 
