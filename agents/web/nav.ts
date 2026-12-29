@@ -1,21 +1,8 @@
 // Which tab is showing, and which page of the Device tab.
 import { app } from './app-state.ts';
+import type { Page, View } from './place.ts';
 
-export type View = 'comms' | 'map' | 'nodes' | 'signals' | 'device';
-export type Page =
-  | 'home'
-  | 'general'
-  | 'network'
-  | 'team-share'
-  | 'channels'
-  | 'channel'
-  | 'channel-share'
-  | 'channel-scan'
-  | 'bluetooth'
-  | 'diagnostics'
-  | 'plugins'
-  | 'storage'
-  | 'app';
+export type { Page, View };
 
 /** Where Back goes from each page. */
 const PARENT: Partial<Record<Page, Page>> = {

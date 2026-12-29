@@ -102,6 +102,11 @@ export function linkState(): LinkState {
 }
 export const inSession = () => browsing || (!!wanted && everReady);
 export const hasDevice = () => !!wanted;
+export const isBrowsing = () => browsing;
+/** Back in the app without a device, as before a reload. */
+export function resumeBrowsing() {
+  browsing = true;
+}
 
 function modelFor(target: Target): ConfigModel {
   return target.kind === 'demo' ? models.demo : models.usb;

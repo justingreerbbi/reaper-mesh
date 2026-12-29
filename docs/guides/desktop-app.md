@@ -32,6 +32,8 @@ Get it from the [download page](https://reapermesh.com/download/), which always 
 - **Go → Install Firmware** (⌘2 or Ctrl+2) opens the installer, and **Go → Web Portal** (⌘1 or
   Ctrl+1) returns. The installer installs every [supported board](../boards/README.md) as it does in a
   browser, including the T1000-E without any special mode.
+- The portal comes back to the tab, page and conversation you had open, after the installer and after
+  closing the app.
 - While the installer writes firmware, closing the app, quitting or opening another page asks first.
   Quitting from the Dock, or shutting the computer down, does not ask.
 - **Which version:** the connect screen, **Device → This app** and the app's About window say. The

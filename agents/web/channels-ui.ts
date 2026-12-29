@@ -42,6 +42,8 @@ const OUTCOME_ERRORS: Partial<Record<SaveOutcome, string>> = {
 };
 
 let selected: number | undefined;
+/** The channel page came back with a reload, so its name is filled in once the device reports it. */
+let nameDue = false;
 let listSignature = '';
 let qrCode = '';
 let found: ChannelCode | undefined;
@@ -125,8 +127,16 @@ export function closeSecrets() {
   }
 }
 
+/** The channel its page is about, for returning to it after a reload. */
+export const openChannelId = () => selected;
+export function returnToChannel(id: number) {
+  openChannel(id);
+  nameDue = true;
+}
+
 export function openChannel(id: number) {
   selected = id;
+  nameDue = false;
   setNotice('channel-error', undefined);
   text('channel-remove-status', '');
   element<HTMLInputElement>('channel-name').value = selectedChannel()?.name ?? '';
@@ -192,6 +202,10 @@ function renderDetail() {
   element('channel-gone').hidden = !!channel;
   element('channel-content').hidden = !channel;
   if (!channel) return;
+  if (nameDue) {
+    nameDue = false;
+    element<HTMLInputElement>('channel-name').value = channel.name;
+  }
   text('channel-title', channel.name);
   const required = !!encryption?.isRequired(channel.id);
   const hasKey = !!encryption?.hasKey(channel.id);

@@ -22,6 +22,10 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Added:** reloading the web app keeps your place: the tab, the Device page or channel, and the open
+  conversation. So does closing and reopening the desktop app, or going to its installer and back.
+  Pages that show a QR code with a key come back as the page before them. No firmware or protocol
+  change. Verified in a browser and in a macOS build of the desktop app, with the simulated device.
 - **Added:** the web app, installer and desktop app say which version they are. The connect screen,
   **Device → This app** (under About) and the installer's footer show the version, the commit it was
   built from and that commit's date. The commit is there because the website updates with every merge
