@@ -229,7 +229,9 @@
       "received": "u32",
       "revision": "u32",
       "heapFree": "u32",
-      "stackFree": "u32"
+      "stackFree": "u32",
+      "lastRssi": "u32?",
+      "lastSnr": "u32?"
     }
   },
   "inboxQuery": {
@@ -432,6 +434,32 @@
       "request": "u32",
       "epoch": "u32",
       "proof": "hex"
+    }
+  },
+  "linkTest": {
+    "tag": 35,
+    "fields": {
+      "link": "id",
+      "boot": "id",
+      "id": "commandId",
+      "action": "u32",
+      "destination": "id?"
+    }
+  },
+  "linkTestStatus": {
+    "tag": 36,
+    "fields": {
+      "link": "id",
+      "boot": "id",
+      "id": "commandId",
+      "state": "id",
+      "waitMs": "u32",
+      "reason": "id?",
+      "roundTripMs": "u32?",
+      "heardRssi": "u32?",
+      "heardSnr": "u32?",
+      "replyRssi": "u32?",
+      "replySnr": "u32?"
     }
   }
 }

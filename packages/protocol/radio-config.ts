@@ -3,6 +3,25 @@ export const TX_LEVELS = ['low', 'medium', 'high'] as const;
 export type TxLevel = (typeof TX_LEVELS)[number];
 export const DEFAULT_TX_LEVEL: TxLevel = 'medium';
 
+/**
+ * Radio settings a board can use. Boards hear each other only on the same one. LONG1 reaches much
+ * farther and is the default; LAB1 is about nine times faster.
+ */
+export const RADIO_PRESETS = ['US915_LONG1', 'US915_LAB1'] as const;
+export type RadioPreset = (typeof RADIO_PRESETS)[number];
+export const DEFAULT_PRESET: RadioPreset = 'US915_LONG1';
+export function isRadioPreset(value: unknown): value is RadioPreset {
+  return RADIO_PRESETS.includes(value as RadioPreset);
+}
+/**
+ * How long an agent follows a sent message before calling its outcome unknown: the board's own
+ * delivery deadline on that preset, plus 10 seconds to read the result.
+ */
+export const MESSAGE_FOLLOW_MS: Readonly<Record<RadioPreset, number>> = {
+  US915_LONG1: 190000,
+  US915_LAB1: 70000,
+};
+
 export type RadioConfig = Readonly<{
   mode: 'off' | 'receive' | 'mesh';
   level: TxLevel;
@@ -10,7 +29,7 @@ export type RadioConfig = Readonly<{
   relay: boolean;
   channels: string;
   channelIds: string;
-  preset: 'US915_LAB1';
+  preset: RadioPreset;
 }>;
 export const DEFAULT_CHANNELS = 'Public|||||||';
 export const PUBLIC_CHANNEL_ID = 0;
@@ -104,7 +123,7 @@ export function validRadio(radio: RadioConfig, region: string) {
     TX_LEVELS.includes(radio.level) &&
     typeof radio.boost === 'boolean' &&
     typeof radio.relay === 'boolean' &&
-    radio.preset === 'US915_LAB1' &&
+    isRadioPreset(radio.preset) &&
     validChannels(radio.channels, radio.channelIds) &&
     (radio.mode === 'off' || region === 'US')
   );

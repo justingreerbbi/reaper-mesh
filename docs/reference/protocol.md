@@ -285,3 +285,36 @@ These messages use tags 28–32 and 34, and their fixtures are appended to the f
 
 Tag 33 and the new hello form have fixtures appended to the frozen list.
 
+
+## Radio presets (D66)
+
+Welcome feature bit 18 (262144) means the device can use either radio preset, and `preset` in `snapshot`, `event` and `configure` is one of:
+
+| Preset | Name in the apps | Radio settings |
+| --- | --- | --- |
+| `US915_LONG1` | Long range (default) | 915 MHz, 500 kHz, SF11, CR4/5 |
+| `US915_LAB1` | Fast | 915 MHz, 500 kHz, SF7, CR4/5 |
+
+Boards hear each other only on the same preset. A device without the bit accepts only `US915_LAB1`, so an agent must not send it anything else. An agent that knows only `US915_LAB1` shows no radio settings for a board on Long range and cannot change them, so update the apps before the boards. Delivery takes longer on Long range: an agent follows a message for 190 seconds on it and 70 seconds on Fast before calling the outcome unknown.
+
+`radioStatus` appends optional `lastRssi` and `lastSnr` for the last valid frame the radio heard, encoded as below.
+
+## Link tests (D66)
+
+Welcome feature bit 19 (524288) means the device can send one test frame to one node, which answers with how well it heard it. The other board needs no app attached. Tests never enter an inbox or the message queue, and are never relayed or repeated.
+
+- `linkTest` (tag 35) carries `id`, `action` and `destination`. Action 1 starts a test to `destination` (`node-` and 16 hex digits). Action 0 reads the test with that `id` and needs no destination. The `id` belongs to the hello owner, like a command's. The device keeps only the latest test, and a repeated start with its `id` reads it instead of sending again.
+- `linkTestStatus` (tag 36) answers both. `waitMs` is how long until the device accepts another start, from the radio preset, its own airtime limit and the limit the other board reported. Agents pace themselves by it.
+
+| `state` | Meaning |
+| --- | --- |
+| `queued`, `sent` | In progress: waiting to transmit, or waiting for the answer |
+| `answered` | The answer arrived. `roundTripMs`, `heardRssi`, `heardSnr`, `replyRssi` and `replySnr` are all present |
+| `lost` | Sent, and no answer came in time (`no-answer`). It does not say which direction failed |
+| `failed` | This device did not transmit it (`send-failed`, `radio-config-changed`) |
+| `rejected` | Refused before sending: `too-soon`, `busy`, `blocked` (the radio is off, receive-only or has no keys) or `invalid-destination` |
+| `unknown` | The device does not hold this `id` |
+
+`heard…` is how the other board heard the test, and `reply…` is how this device heard the answer. RSSI is sent as dBm + 200 and SNR as quarter-decibels + 128, each 0 to 255. Agents poll about every 400 ms while a test is in progress and never start one again after a lost link: the outcome is then unknown. `packages/agent-core/link-test.ts` does this, and `field-test.ts` repeats tests and records where each was sent.
+
+Tags 35 and 36, the new preset and the appended `radioStatus` fields have fixtures appended to the frozen list. The radio frames are in [Radio protocol](radio-protocol.md#link-tests).

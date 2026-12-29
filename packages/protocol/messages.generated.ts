@@ -15,7 +15,7 @@ export type Message =
   | Readonly<{ type: 'messageStatus'; link: string; boot: string; id: string; state: 'receiving' | 'queued' | 'transmitted' | 'acknowledged' | 'failed' | 'rejected' | 'unknown'; received: number; messageId?: string; reason?: string }>
   | Readonly<{ type: 'messageQuery'; link: string; boot: string; id: string }>
   | Readonly<{ type: 'radioQuery'; link: string; boot: string; request: number }>
-  | Readonly<{ type: 'radioStatus'; link: string; boot: string; request: number; state: string; reason: string; probe: number; transmitted: number; received: number; revision: number; heapFree: number; stackFree: number }>
+  | Readonly<{ type: 'radioStatus'; link: string; boot: string; request: number; state: string; reason: string; probe: number; transmitted: number; received: number; revision: number; heapFree: number; stackFree: number; lastRssi?: number; lastSnr?: number }>
   | Readonly<{ type: 'inboxQuery'; link: string; boot: string; request: number }>
   | Readonly<{ type: 'inboxHead'; link: string; boot: string; request: number; oldest: number; latest: number }>
   | Readonly<{ type: 'inboxRead'; link: string; boot: string; request: number; sequence: number; part: number }>
@@ -33,4 +33,6 @@ export type Message =
   | Readonly<{ type: 'teamLoad'; link: string; boot: string; request: number; generation: number; epoch: number; teamChain: string }>
   | Readonly<{ type: 'networkErase'; link: string; boot: string; request: number }>
   | Readonly<{ type: 'inboxChanged'; link: string; boot: string; latest: number }>
-  | Readonly<{ type: 'networkAdvance'; link: string; boot: string; request: number; epoch: number; proof: string }>;
+  | Readonly<{ type: 'networkAdvance'; link: string; boot: string; request: number; epoch: number; proof: string }>
+  | Readonly<{ type: 'linkTest'; link: string; boot: string; id: string; action: number; destination?: string }>
+  | Readonly<{ type: 'linkTestStatus'; link: string; boot: string; id: string; state: string; waitMs: number; reason?: string; roundTripMs?: number; heardRssi?: number; heardSnr?: number; replyRssi?: number; replySnr?: number }>;
