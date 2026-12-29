@@ -32,8 +32,8 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   saves a CSV. The other board needs nobody at it. Both boards need `v0.13.0`.
 - **Fixed:** receiver settings that cost range: a T-Beam radio setting for 500 kHz, the Heltec V4's
   amplifier module held in transmit while receiving, and the more sensitive receive setting on the
-  SX1262 and LR1110 boards. Radios also listen before they send. Verified on a Heltec V4: the update
-  kept its settings, moved it to Long range and its radio started. Not verified: anything over the air,
+  SX1262 and LR1110 boards. Radios also listen before they send. Verified on a Heltec V4 and
+  a T-Beam V1.2: the update kept their settings, moved them to Long range and their radios started. Not verified: anything over the air,
   including range on either setting, and the other boards.
 - **Removed:** the Signals tab and the ESP32 scanner add-on behind it, with its firmware, protocol and
   WiGLE lookups (D65). Reaper Mesh is an off-grid messaging system, and scanning for nearby devices

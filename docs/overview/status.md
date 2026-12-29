@@ -77,7 +77,7 @@ the current settings from the board rather than this table.
 | --- | --- | --- |
 | Heltec WiFi LoRa 32 V3 (ESP32-S3, SX1262, US/915) | `heltec-reaper-mesh-v0.11.1` | `/dev/cu.usbserial-0001` |
 | LILYGO T-Beam V1.2 (ESP32, SX1276, AXP2101, US/915) | `tbeam-reaper-mesh-v0.11.1` | `/dev/cu.wchusbserial57700003341` |
-| LILYGO T-Beam V1.2, second unit (ESP32, SX1276, AXP2101) | `tbeam-reaper-mesh-v0.12.0`, the published CI build (December 10, replacing Meshtastic) | `/dev/cu.wchusbserial57700003121` |
+| LILYGO T-Beam V1.2, second unit (ESP32, SX1276, AXP2101) | `tbeam-reaper-mesh-v0.13.0`, a local build of `125569f` (December 29) | `/dev/cu.wchusbserial57700003121` |
 | Heltec Wireless Stick V3 (ESP32-S3, SX1262, US/915) | `heltec-stick-reaper-mesh-v0.11.1` | `/dev/cu.usbserial-0001` (the same name the Heltec V3 gets) |
 | Seeed SenseCAP T1000-E (nRF52840, LR1110, US/915) | `t1000e-reaper-mesh-v0.11.1` (local development build) | `/dev/cu.usbmodem2101` |
 | Heltec WiFi LoRa 32 V4 (ESP32-S3R2, SX1262 with a front-end amplifier, US/915) | `heltec-v4-reaper-mesh-v0.13.0`, a local build of `125569f` (December 29), hardware 4.3; the factory test image's first 2.6 MB are backed up | `/dev/cu.usbmodem101` (the name the RAK4631 gets when it is plugged in instead) |
