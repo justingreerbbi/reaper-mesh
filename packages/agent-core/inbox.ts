@@ -17,6 +17,32 @@ export type ReceivedMessage = Readonly<{
   text: string;
   payloadHex?: string;
 }>;
+/**
+ * Received messages kept, across every conversation. With 160 sent messages of the largest size this
+ * still fits the 1 MiB recovery journal.
+ */
+export const MAX_RECEIVED_HISTORY = 192;
+/** Who a message is shown with: one direct contact, or everyone on a channel. */
+function threadOf(m: ReceivedMessage) {
+  const direct = m.destination !== undefined && m.destination !== 'broadcast';
+  return JSON.stringify([m.device, m.channel, direct ? m.origin : '']);
+}
+/**
+ * The message to give up when the history is full: the oldest one of the conversation holding the
+ * most, so a busy channel makes room from its own messages and not from a quiet contact's.
+ */
+function oldestOfBusiest(history: readonly ReceivedMessage[]) {
+  const threads = new Map<string, { first: number; count: number }>();
+  for (const [index, message] of history.entries()) {
+    const key = threadOf(message);
+    const thread = threads.get(key);
+    if (thread) thread.count++;
+    else threads.set(key, { first: index, count: 1 });
+  }
+  let busiest = { first: 0, count: 0 };
+  for (const thread of threads.values()) if (thread.count > busiest.count) busiest = thread;
+  return busiest.first;
+}
 /** Separate inbox sequence; never shares configuration event counters or executes mutations. */
 /** The message as text, or undefined if its bytes are not readable text. */
 function readableText(bytes: Uint8Array, channel: number) {
@@ -77,7 +103,7 @@ export class InboxReader {
     if (this.#history.length || this.#context)
       throw new Error('restore requires a fresh inbox reader');
     const history: ReceivedMessage[] = [];
-    for (const raw of recovery.list(value)) {
+    for (const raw of recovery.list(value, MAX_RECEIVED_HISTORY)) {
       const item = recovery.object(raw);
       const channel = recovery.u32(item.channel);
       const payloadHex =
@@ -283,7 +309,8 @@ export class InboxReader {
           return;
         }
         if (!previous) {
-          if (this.#history.length === 32) this.#history.shift();
+          if (this.#history.length >= MAX_RECEIVED_HISTORY)
+            this.#history.splice(oldestOfBusiest(this.#history), 1);
           this.#history.push(
             Object.freeze({
               device: this.#context.device,

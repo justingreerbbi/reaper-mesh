@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { InboxReader } from '../../packages/agent-core/inbox.ts';
+import { InboxReader, MAX_RECEIVED_HISTORY } from '../../packages/agent-core/inbox.ts';
 import type { Message } from '../../packages/protocol/messages.ts';
 const context = { device: 'node-A', boot: 'boot-A', session: 1 };
 function head(reader: InboxReader, oldest: number, latest: number, now = 0) {
@@ -141,17 +141,34 @@ test('inbox rejects malformed heads and keeps reading past bytes that are not te
 });
 test('inbox history is bounded and same-boot counter rollback cannot overwrite it', () => {
   const reader = new InboxReader();
-  for (let sequence = 1; sequence <= 40; sequence++) {
+  const total = MAX_RECEIVED_HISTORY + 8;
+  for (let sequence = 1; sequence <= total; sequence++) {
     const now = sequence * 2000;
     head(reader, Math.max(1, sequence - 7), sequence, now);
     const read = reader.tick(now, context)!;
     reader.receive(1, item(read.request, sequence, 0, 1, '6869'), now);
   }
-  assert.equal(reader.history.length, 32);
+  assert.equal(reader.history.length, MAX_RECEIVED_HISTORY);
   assert.equal(reader.history[0].sequence, 9);
-  head(reader, 1, 1, 82000);
+  head(reader, 1, 1, (total + 1) * 2000);
   assert.match(reader.error!, /backwards/);
-  assert.equal(reader.history.length, 32);
+  assert.equal(reader.history.length, MAX_RECEIVED_HISTORY);
+});
+
+test('a busy channel makes room from its own messages, never from a quiet direct conversation', () => {
+  const reader = new InboxReader();
+  const total = MAX_RECEIVED_HISTORY + 40;
+  for (let sequence = 1; sequence <= total; sequence++) {
+    const now = sequence * 2000;
+    head(reader, Math.max(1, sequence - 7), sequence, now);
+    const read = reader.tick(now, context)!;
+    const to = sequence === 1 ? 'node-A' : 'broadcast';
+    reader.receive(1, item(read.request, sequence, 0, 1, '6869', undefined, to), now);
+  }
+  assert.equal(reader.history.length, MAX_RECEIVED_HISTORY);
+  assert.equal(reader.history[0].destination, 'node-A');
+  assert.equal(reader.history[1].sequence, 42);
+  assert.equal(reader.history.at(-1)!.sequence, total);
 });
 
 test('local received-message removal scopes device/origin/identity and leaves no wire work', () => {

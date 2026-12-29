@@ -14,7 +14,7 @@ board's inbox. What protects a message is in [Security and privacy](../guides/se
 | Pending uploads per app | 1 |
 | Board inbox | 8 complete messages in a ring |
 | App sent history | 160 rolling entries, of which up to 32 may be unresolved |
-| App received history | 32 entries |
+| App received history | 192 entries in the web portal; the oldest of the busiest conversation goes first |
 
 Configuration and message commands have separate request-ID namespaces.
 
