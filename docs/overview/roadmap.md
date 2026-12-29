@@ -69,6 +69,10 @@ When Google Play approves the Android app, replace its "Coming soon" button on t
   installed version and exports settings first, and a published support policy.
 - **More regions and boards:** EU support needs verified hardware, countries and settings
   before any transmission.
+- **A slower range setting (possible, not decided):** SF12 at the same 500 kHz would hear signals about
+  2.5 dB weaker than Long range, by calculation, for about 1.9 times the sending time: about 0.6 to 1.7
+  seconds a frame instead of 0.3 to 0.9. It needs new firmware on every board and app updates. Decide after
+  the outdoor range test with `v0.13.1` (D67).
 - **Desktop app (D58):** Bluetooth (a native bridge, with a BlueZ pairing agent on Linux), code
   signing for macOS and Windows, and automatic updates. The first release will be its first
   installs on Windows and Linux.
