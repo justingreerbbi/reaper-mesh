@@ -5,8 +5,8 @@ and 0.96-inch screen, and a front-end amplifier (FEM) between the radio and the 
 port is the ESP32-S3's own USB, with no serial bridge. Heltec sells one high-power version for 863–928 MHz;
 use it with a 915 MHz antenna.
 
-**Status:** experimental. It installs over USB and answers the portal's first requests; its radio
-has not transmitted. What has been tested on it is in [Status](../overview/status.md).
+**Status:** supported, by owner decision (D64). It installs over USB, passes its radio start-up check
+and keeps its settings; messages with other boards and Bluetooth have not been tested yet. What has been tested on it is in [Status](../overview/status.md).
 
 | | |
 | --- | --- |
@@ -51,10 +51,11 @@ The USB descriptor (`USB JTAG/serial debug unit`, Espressif) is the same on ever
 does not identify a V4, its hardware version or its band. The owner's unit was identified by its
 chip (ESP32-S3 with 2 MB embedded PSRAM, 16 MB flash) and the factory image's board name
 (`heltec_wifi_lora_32_V4`). Its hardware version, and so which amplifier it has, was not read.
-On December 10 it was installed with the command-line updater and, after reset, answered the
-portal's `hello` and `sync` over native USB. Nothing else has been tried on it yet: the browser
-installer, the screen, button, LED, battery, Bluetooth, the radio probe with the amplifier powered,
-and any transmission. That install had the radio gate closed; a build with it open has not been installed yet.
+On December 29 the build with the radio gate open was installed with the command-line updater. Its
+radio passed the start-up probe with the amplifier powered, receive mode ran, and settings survived a
+restart. Not tried yet: the browser installer, the screen, button, LED, battery, Bluetooth and any
+transmission. Its USB link stopped answering twice during repeated reconnects; see
+[known hardware quirks](../overview/status.md#known-hardware-quirks).
 
 Sources: Heltec's [V4 product page](https://heltec.org/project/wifi-lora-32-v4/), the
 [V4.2.0 and V4.3.1 datasheets, V4.2 and V4.3 schematics and GC1109 datasheet](https://resource.heltec.cn/download/WiFi_LoRa_32_V4/),
