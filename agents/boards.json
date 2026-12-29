@@ -27,7 +27,7 @@
       "id": "heltec-v4",
       "name": "Heltec WiFi LoRa 32 V4",
       "maker": "Heltec",
-      "status": "experimental",
+      "status": "supported",
       "processor": "ESP32-S3",
       "radio": "SX1262",
       "summary": "The V3's successor, with more flash, a front-end amplifier and a built-in screen.",

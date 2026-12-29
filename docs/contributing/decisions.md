@@ -299,8 +299,8 @@ Dec 10 · **Adopted**. Owner direction for the target. The engineering choices b
 review. The WiFi LoRa 32 V4 (ESP32-S3R2, 16 MB flash, SX1262) is a target, `heltec-v4`, with
 firmware name `heltec-v4-reaper-mesh-v{semver}` (D8). It keeps the V3's pins for the button, LED,
 battery sense, Vext and screen, so like the Wireless Stick (D55) it reuses the V3's board files and
-partition layout. It starts experimental. No protocol, storage format,
-mesh or radio-format change (D41). Three things differ from the V3, and each is selected by the
+partition layout. No protocol, storage format, mesh or
+radio-format change (D41). Three things differ from the V3, and each is selected by the
 board's build alone:
 
 - **Native USB.** The V4 has no serial bridge: its USB-C port is the ESP32-S3's USB Serial/JTAG.
@@ -325,7 +325,8 @@ The owner's unit (Dec 10) was identified read-only: an ESP32-S3 with 2 MB embedd
 flash running Heltec's `heltec_wifi_lora_32_V4` factory test. Its hardware version was not read.
 The same day it was installed with the updater and answered `hello` and `sync` over native USB. On
 Dec 29 the owner confirmed it is the 915 MHz model with its antenna attached, which opens its radio
-gate.
+gate, and decided to list the V4 as supported before the radio link and Bluetooth checks in
+[Adding a board](adding-a-board.md#4-qualify-it-on-hardware). Those checks stay open.
 See [Hardware](../boards/heltec-v4.md).
 
 ## Protocol and synchronization

@@ -121,7 +121,7 @@ chosen a radio network. The **Device** tab lists those steps under **Finish sett
 
 ## Heltec WiFi LoRa 32 V4
 
-The V4 (D64, experimental) installs like the other ESP32 boards, from the browser installer or
+The V4 (D64) installs like the other ESP32 boards, from the browser installer or
 the updater, with `--manifest build/heltec-v4/reaper-manifest.json`. The installer serves it once
 CI has built it from `main`.
 
