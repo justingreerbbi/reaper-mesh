@@ -1,7 +1,7 @@
 // Where the user is in the app, kept so that a reload or reopening the app returns there.
 export const PLACE_KEY = 'reaper-mesh.place.v1';
 
-export const VIEWS = ['comms', 'map', 'nodes', 'signals', 'device'] as const;
+export const VIEWS = ['comms', 'map', 'nodes', 'device'] as const;
 export const PAGES = [
   'home',
   'general',

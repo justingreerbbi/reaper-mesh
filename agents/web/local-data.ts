@@ -1,5 +1,16 @@
 export const WIPE_SIGNAL = 'reaper-mesh.wipe.v1';
 export const RECOVERY_LOCK = 'reaper-mesh-usb-recovery-v1';
+/** Left in some browsers by a feature that was removed (D65). Nothing reads or writes it now. */
+const RETIRED_DATABASE = 'reaper-mesh-signals';
+/** Deletes that database, so a wipe still leaves nothing behind. */
+export function deleteRetiredDatabase() {
+  return new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(RETIRED_DATABASE);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => resolve(); // Finishes once other tabs close their connections.
+  });
+}
 /**
  * Erases this browser's Reaper Mesh data, for a wipe just asked for and for one that a closed page
  * or a crash cut short. The marker goes last, so stopping anywhere leaves the wipe to be finished on
@@ -9,14 +20,14 @@ export async function eraseLocalData(options: {
   local: LocalStore;
   session: LocalStore;
   locks?: Pick<LockManager, 'request'>;
-  deleteSignals: () => Promise<void>;
+  deleteDatabase: () => Promise<void>;
   timeoutMs?: number;
 }) {
-  const { local, session, locks, deleteSignals, timeoutMs = 5000 } = options;
+  const { local, session, locks, deleteDatabase, timeoutMs = 5000 } = options;
   const erase = async () => {
     clearLocalAppData(session);
     clearLocalAppData(local, true);
-    await deleteSignals();
+    await deleteDatabase();
     local.removeItem(WIPE_SIGNAL);
   };
   // Without Web Locks, BrowserRecovery never admits any writer.

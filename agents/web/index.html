@@ -76,9 +76,6 @@
               <i data-icon="flask-conical"></i>Use simulated device
             </button>
             <button id="connect-browse" type="button">Open without a device</button>
-            <button id="connect-signals" type="button">
-              <i data-icon="antenna"></i>Connect signals add-on
-            </button>
           </div>
           <p id="connect-version" class="app-version small faint"></p>
         </div>
@@ -94,15 +91,6 @@
         </button>
         <button class="rail-item" data-view-target="nodes" type="button">
           <i data-icon="radio-tower"></i><span>Nodes</span>
-        </button>
-        <button class="rail-item" data-view-target="signals" type="button">
-          <i data-icon="antenna"></i><span>Signals</span>
-          <span
-            id="signals-badge"
-            class="badge rail-badge"
-            title="Drones heard in the last 2 minutes"
-            hidden
-          ></span>
         </button>
         <button class="rail-item" data-view-target="device" type="button">
           <i data-icon="cpu"></i><span>Device</span>
@@ -409,21 +397,6 @@
               Basemap unavailable. Reported positions still work.
             </div>
             <div id="map-workspace-error" class="notice" data-tone="bad" role="alert" hidden></div>
-            <div id="map-log" class="map-panel" hidden>
-              <div class="panel-text">
-                <strong id="map-log-title"></strong>
-                <small id="map-log-key" class="map-log-key muted"></small>
-              </div>
-              <button
-                id="map-log-close"
-                class="round compact"
-                type="button"
-                aria-label="Clear the log from the map"
-                title="Clear the log from the map"
-              >
-                <i data-icon="x"></i>
-              </button>
-            </div>
             <div id="map-message" class="notice map-floating" data-tone="warn" role="status" hidden>
               <span id="map-message-text"></span>
               <button
@@ -566,93 +539,6 @@
           <p id="discovery-support" class="notice" data-tone="warn" hidden></p>
           <p id="nodes-empty" class="empty"></p>
           <ul id="nodes" class="node-grid" aria-label="Nodes heard"></ul>
-        </section>
-
-        <section class="signals-view" aria-label="Signals">
-          <header class="signals-head">
-            <div class="grow">
-              <h1>Signals</h1>
-              <small id="signals-state" class="muted" role="status"></small>
-            </div>
-            <button id="signals-monitor" type="button" title="Log signals with your position">
-              <i data-icon="footprints"></i><span id="signals-monitor-label">Monitor</span>
-            </button>
-            <button id="signals-disconnect" type="button" hidden>
-              <i data-icon="unplug"></i><span>Disconnect</span>
-            </button>
-            <button id="signals-connect" class="primary" type="button">
-              <i data-icon="usb"></i><span>Connect</span>
-            </button>
-          </header>
-          <p id="signals-notice" class="notice" data-tone="warn" hidden></p>
-          <div id="signals-alert" class="signals-alert" role="alert" hidden>
-            <i data-icon="radar"></i>
-            <strong id="signals-alert-text" class="grow"></strong>
-            <button id="signals-alert-show" type="button" class="compact primary">Show</button>
-            <button
-              id="signals-alert-close"
-              type="button"
-              class="round compact"
-              aria-label="Dismiss"
-            >
-              <i data-icon="x"></i>
-            </button>
-          </div>
-          <div id="signals-chips" class="signals-chips" role="group" aria-label="Show"></div>
-          <div class="signals-tools">
-            <input
-              id="signals-search"
-              type="search"
-              placeholder="Search"
-              aria-label="Search names, addresses, makers, notes and tags"
-              autocomplete="off"
-            />
-            <button
-              id="signals-live"
-              type="button"
-              class="compact"
-              aria-pressed="true"
-              title="Only signals heard in the last 30 seconds"
-            >
-              <i data-icon="activity"></i><span>Live</span>
-            </button>
-            <button id="signals-filter" type="button" class="compact" aria-haspopup="dialog">
-              <i data-icon="sliders-horizontal"></i><span id="signals-filter-label">Filters</span>
-            </button>
-            <div class="segmented" role="group" aria-label="View">
-              <button type="button" data-signals-mode="radar" aria-pressed="true">
-                <i data-icon="radar"></i><span>Radar</span>
-              </button>
-              <button type="button" data-signals-mode="list" aria-pressed="false">
-                <i data-icon="list"></i><span>List</span>
-              </button>
-            </div>
-          </div>
-          <div class="signals-body">
-            <div class="signals-main">
-              <section
-                id="signals-hunt"
-                class="card signals-hunt"
-                aria-label="Hunt"
-                hidden
-              ></section>
-              <div id="signals-radar" class="signals-radar"></div>
-              <div id="signals-empty" class="empty signals-empty">
-                <p id="signals-empty-text"></p>
-                <button id="signals-simulate" type="button" class="compact">
-                  <i data-icon="flask-conical"></i>Try a simulated add-on
-                </button>
-              </div>
-              <ul id="signals-list" class="signal-list" aria-label="Signals" hidden></ul>
-              <small id="signals-limit" class="faint" hidden></small>
-            </div>
-            <aside
-              id="signals-panel"
-              class="card signals-panel"
-              aria-label="Selected signal"
-              hidden
-            ></aside>
-          </div>
         </section>
 
         <section class="device-view" aria-label="Device">
@@ -1673,43 +1559,6 @@
                     >
                   </div>
                   <div class="card field-card">
-                    <h2>Signals</h2>
-                    <small id="signals-reference-status" class="muted" role="status"></small>
-                    <div class="inline wrap">
-                      <button id="signals-reference-update" class="compact" type="button">
-                        <i data-icon="refresh-cw"></i>Check for a newer database
-                      </button>
-                      <button id="signals-forget-learned" class="compact" type="button">
-                        Forget corrections
-                      </button>
-                    </div>
-                    <small id="signals-learned-status" class="faint"></small>
-                    <details>
-                      <summary class="faint">Sources and licenses</summary>
-                      <small id="signals-reference-notice" class="faint"></small>
-                    </details>
-                    <label class="toggle-row">
-                      <span
-                        ><span>Look up Wi-Fi networks on WiGLE</span
-                        ><small class="muted"
-                          >Sends a network's address to WiGLE. 20 a day.</small
-                        ></span
-                      >
-                      <input id="wigle-enabled" type="checkbox" />
-                    </label>
-                    <div id="wigle-fields" class="field-stack" hidden>
-                      <div class="field">
-                        <label for="wigle-name">WiGLE API name</label>
-                        <input id="wigle-name" autocomplete="off" spellcheck="false" />
-                      </div>
-                      <div class="field">
-                        <label for="wigle-token">WiGLE API token</label>
-                        <input id="wigle-token" type="password" autocomplete="off" />
-                      </div>
-                    </div>
-                    <small id="wigle-status" class="muted" role="status"></small>
-                  </div>
-                  <div class="card field-card">
                     <h2>Your devices</h2>
                     <div id="app-devices" class="row-list"></div>
                     <small class="faint">
@@ -1822,80 +1671,6 @@
         </button>
       </div>
     </div>
-
-    <dialog id="signals-filter-sheet" class="sheet" aria-labelledby="signals-filter-title">
-      <h2 id="signals-filter-title">Filters</h2>
-      <div class="field">
-        <label for="signals-sort">List order</label>
-        <select id="signals-sort" data-segmented>
-          <option value="new" selected>Newest</option>
-          <option value="strong">Strongest</option>
-          <option value="name">Name</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="signals-min-rssi">Signal</label>
-        <select id="signals-min-rssi" data-segmented>
-          <option value="" selected>Any</option>
-          <option value="-80">Medium</option>
-          <option value="-65">Strong</option>
-        </select>
-      </div>
-      <label class="toggle-row">
-        <span>Hide changing addresses</span>
-        <input id="signals-hide-private" type="checkbox" checked />
-      </label>
-      <label class="toggle-row">
-        <span>Hide known signals</span>
-        <input id="signals-hide-known" type="checkbox" checked />
-      </label>
-      <label class="toggle-row">
-        <span>Alert sound</span>
-        <input id="signals-alert-sound" type="checkbox" checked />
-      </label>
-      <label class="toggle-row">
-        <span>With my notes</span>
-        <input id="signals-noted" type="checkbox" />
-      </label>
-      <label class="toggle-row">
-        <span>New today</span>
-        <input id="signals-today" type="checkbox" />
-      </label>
-      <div class="sheet-actions">
-        <button id="signals-export" type="button" class="grow">
-          <i data-icon="download"></i>Export shown
-        </button>
-        <button
-          id="signals-mark-known"
-          type="button"
-          class="grow"
-          title="Hide what is shown now, and stop alerts for it"
-        >
-          Mark shown as known
-        </button>
-        <button id="signals-filter-reset" type="button" class="grow">Reset</button>
-        <button id="signals-filter-close" type="button" class="primary grow">Done</button>
-      </div>
-    </dialog>
-
-    <dialog id="signals-monitor-sheet" class="sheet" aria-labelledby="signals-monitor-title">
-      <h2 id="signals-monitor-title">Monitoring</h2>
-      <p id="signals-monitor-status" class="muted" role="status"></p>
-      <small id="signals-monitor-location" class="muted" role="status"></small>
-      <p id="signals-monitor-rough" class="notice" data-tone="warn" hidden>
-        <span id="signals-monitor-rough-text"></span>
-        <button id="signals-monitor-gps" class="compact" type="button">Use a USB GPS</button>
-      </p>
-      <div class="sheet-actions">
-        <button id="signals-monitor-toggle" type="button" class="primary grow">
-          Start monitoring
-        </button>
-        <button id="signals-monitor-close" type="button" class="grow">Close</button>
-      </div>
-      <h3>Saved logs</h3>
-      <p id="signals-monitor-none" class="faint">No logs yet.</p>
-      <ul id="signals-monitor-logs" class="signals-logs" aria-label="Saved logs"></ul>
-    </dialog>
 
     <dialog id="connecting-sheet" class="sheet center-sheet" aria-labelledby="connecting-title">
       <span class="sheet-icon"><i data-icon="key-round"></i></span>

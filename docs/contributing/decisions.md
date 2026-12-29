@@ -28,7 +28,7 @@ These cannot be answered yet. Each waits on a specific trigger; revisit it then.
 | Q9 | EU countries and bands | When EU hardware or operation is planned (D3) |
 | Q10 | Signed releases, rollback and stable-release support policy. D50 sets the direction: signed dual-slot updates, flash encryption and Secure Boot V2 on release builds. The browser installer (D54) publishes unsigned prototype firmware meanwhile | Before the first public release |
 
-Resolved: Q2 → D6 (Apache-2.0), Q4 → D38 (keep TLV), Q6 → D40 (sandboxed code plugins), Q11 → D45 (channel IDs), Q12 → D50 (security architecture), Q13 → D52 (rotation and rekey design), Q14 → D60 (signals add-on).
+Resolved: Q2 → D6 (Apache-2.0), Q4 → D38 (keep TLV), Q6 → D40 (sandboxed code plugins), Q11 → D45 (channel IDs), Q12 → D50 (security architecture), Q13 → D52 (rotation and rekey design), Q14 → D60 (signals add-on, removed by D65).
 
 ## Product and scope
 
@@ -239,7 +239,7 @@ the website's download page links to. Releases are not code-signed yet. No firmw
 storage change (D41). See [Desktop app](../guides/desktop-app.md) and [Releases](releases.md).
 
 ### D60. Signals add-on with the XIAO ESP32-C5
-Nov 23 · **Confirmed** by the owner (closes Q14). Nothing is built yet. Owner request: a Seeed Studio XIAO ESP32-C5 that
+Nov 23 · **Superseded** by D65, which removed it. Confirmed by the owner at the time (closes Q14). Owner request: a Seeed Studio XIAO ESP32-C5 that
 listens to Wi-Fi (2.4 and 5 GHz), Bluetooth LE and drone Remote ID broadcasts and reports to the
 apps, either plugged into a computer's USB port or wired to a Heltec V3, which detects it and passes
 its reports through the node's USB or Bluetooth link. The add-on only listens, parses broadcast
@@ -251,10 +251,10 @@ query-based USB messages. No agent or plugin can read a UART on the board, so th
 or radio format. The owner approved the accessory port as a node firmware and USB protocol change,
 and the portal's Signals view as an exception to the pause on portal features (D37), like D49. The
 design's own open questions (battery power, image name, an off setting, other boards) stay open
-until the phase that needs them. See the [signals add-on design](signals-design.md).
+until the phase that needs them.
 
 ### D61. Signals intelligence in the agent
-Nov 23 · **Approved** by the owner. The Signals tab becomes a tool for tracking and identifying
+Nov 23 · **Superseded** by D65, which removed it. Approved by the owner at the time. The Signals tab becomes a tool for tracking and identifying
 nearby transmitters:
 
 - a radar around the user, with a detail panel;
@@ -269,8 +269,7 @@ Direction comes only from reported positions, the user's own movement, or a comp
 antenna measures no bearing, and the radar shows which kind each point is. Nothing is sent over the
 mesh. This satisfies AI.md's scope rule for telemetry and internet use. The owner also chose
 (November 23) to drop the portal's scan plan: the portal has the add-on listen to everything,
-including devices searching for networks, and the filters decide what is shown. See the
-[signals intelligence design](signals-intel-design.md).
+including devices searching for networks, and the filters decide what is shown.
 
 ### D62. RAKwireless WisBlock RAK4631 target on Zephyr
 Dec 10 · **Confirmed**. Owner direction. The WisBlock RAK4631 core (a RAK4630 module: nRF52840 with a
@@ -328,6 +327,15 @@ Dec 29 the owner confirmed it is the 915 MHz model with its antenna attached, wh
 gate, and decided to list the V4 as supported before the radio link and Bluetooth checks in
 [Adding a board](adding-a-board.md#4-qualify-it-on-hardware). Those checks stay open.
 See [Hardware](../boards/heltec-v4.md).
+
+### D65. Signals removed
+Dec 29 · **Confirmed**. Owner direction. The Signals tab and its ESP32 scanner add-on (D60, D61) are
+removed: Reaper Mesh is an off-grid messaging system, not a tool for finding and tracking nearby
+devices. The add-on's firmware, sensor protocol, simulated add-on, reference data and WiGLE lookups
+go with it, and the accessory port planned for the Heltec V3 is dropped. The USB codec returns to its
+form from before D60, with the same bytes, fixtures and storage. The local wipe still deletes the
+database the tab left in a browser. The code and its design documents are kept on the
+`feat/signals-addon` branch.
 
 ## Protocol and synchronization
 

@@ -54,35 +54,6 @@ function tag(kind: string, shape: string, label: string, size: number) {
 export const TRACK_COLOR = '#ff7a45';
 
 export type TrailStep = Readonly<{ from: LngLat; to: LngLat; fade: number }>;
-/** A drone heard by the signals add-on (D60), and its operator when Remote ID gives one. */
-export type DroneMark = Readonly<{
-  id: string;
-  label: string;
-  at: LngLat;
-  operator?: LngLat;
-  /** Where it has been, oldest first. */
-  track?: readonly LngLat[];
-  stale: boolean;
-}>;
-
-/** A point from a monitoring log, shown on the map until the user leaves it (D61). */
-export type LogMark = Readonly<{
-  at: LngLat;
-  color: string;
-  /** Drawn larger: a known device family such as a Flock camera. */
-  known: boolean;
-  /** 0 (faint) to 1 (strong): how solid the point is drawn. */
-  strength: number;
-  /** Lines shown when the point is tapped. */
-  lines: readonly string[];
-}>;
-
-/** A tooltip from untrusted text: a text node, never HTML. */
-function plainTooltip(value: string) {
-  const span = document.createElement('span');
-  span.textContent = value;
-  return span;
-}
 
 const nodeIcon = (point: MapPoint) =>
   tag(
@@ -107,10 +78,6 @@ export class FieldMap {
   #me: L.Marker | undefined;
   #trails: L.LayerGroup;
   #trailSignature = '';
-  #drones: L.LayerGroup;
-  #log: L.LayerGroup;
-  /** Many log points draw far faster on one canvas than as page elements. */
-  #logRenderer = L.canvas({ padding: 0.5 });
   /** Moving the map to follow this computer, which the user's own drag ends. */
   #following = false;
   #drawing = false;
@@ -141,8 +108,6 @@ export class FieldMap {
     this.setBasemap('dark');
     this.#trails = L.layerGroup().addTo(this.map);
     this.#layer = L.layerGroup().addTo(this.map);
-    this.#drones = L.layerGroup().addTo(this.map);
-    this.#log = L.layerGroup().addTo(this.map);
     this.#annotations = L.layerGroup().addTo(this.map);
     this.#tool = L.layerGroup().addTo(this.map);
     this.map.on('move', () => this.onMove?.());
@@ -270,103 +235,6 @@ export class FieldMap {
     this.#selectedItem = key;
     for (const [id, marker] of this.#annotationMarkers)
       marker.getElement()?.classList.toggle('is-selected', id === key);
-  }
-
-  /** Redraws the drones the signals add-on reports, each with a line to its operator. */
-  setDrones(drones: readonly DroneMark[]) {
-    this.#drones.clearLayers();
-    for (const drone of drones) {
-      const at = L.latLng(drone.at[1], drone.at[0]);
-      if (drone.track && drone.track.length > 1)
-        L.polyline(
-          drone.track.map(([lng, lat]) => L.latLng(lat, lng)),
-          { color: '#e5484d', weight: 2, opacity: 0.7, interactive: false },
-        ).addTo(this.#drones);
-      L.marker(at, {
-        keyboard: false,
-        icon: L.divIcon({
-          className: 'drone-marker',
-          html: `<div class="drone-dot${drone.stale ? ' is-stale' : ''}"></div>`,
-          iconSize: [22, 22],
-          iconAnchor: [11, 11],
-        }),
-      })
-        .bindTooltip(plainTooltip(drone.label))
-        .addTo(this.#drones);
-      if (!drone.operator) continue;
-      const operator = L.latLng(drone.operator[1], drone.operator[0]);
-      L.circleMarker(operator, { radius: 6, color: '#ebbb5f', weight: 2, fillOpacity: 0.5 })
-        .bindTooltip(plainTooltip(`Operator of ${drone.label}`))
-        .addTo(this.#drones);
-      L.polyline([at, operator], {
-        color: '#ebbb5f',
-        weight: 1.5,
-        dashArray: '4 4',
-        interactive: false,
-      }).addTo(this.#drones);
-    }
-  }
-
-  get hasLog() {
-    return this.#log.getLayers().length > 0;
-  }
-
-  /** Shows a monitoring log's route and points, framed; none clears them. */
-  setLog(marks: readonly LogMark[], route: readonly LngLat[]) {
-    this.#log.clearLayers();
-    if (!marks.length && route.length < 2) return;
-    // The route first, under the points; orange like this computer's own tracks.
-    if (route.length > 1)
-      L.polyline(
-        route.map(([lng, lat]) => L.latLng(lat, lng)),
-        {
-          renderer: this.#logRenderer,
-          color: TRACK_COLOR,
-          weight: 3,
-          opacity: 0.75,
-          interactive: false,
-        },
-      ).addTo(this.#log);
-    for (const mark of marks) {
-      const popup = document.createElement('div');
-      popup.className = 'log-popup';
-      for (const [i, value] of mark.lines.entries())
-        popup.append(
-          Object.assign(document.createElement(i ? 'div' : 'strong'), { textContent: value }),
-        );
-      L.circleMarker(L.latLng(mark.at[1], mark.at[0]), {
-        renderer: this.#logRenderer,
-        radius: mark.known ? 8 : 5,
-        color: mark.known ? '#fff' : mark.color,
-        weight: mark.known ? 2 : 1,
-        fillColor: mark.color,
-        fillOpacity: 0.3 + 0.65 * Math.min(1, Math.max(0, mark.strength)),
-        // A tap shows the point; it must not also count as a tap on the map.
-        bubblingMouseEvents: false,
-      })
-        .bindPopup(popup, { closeButton: false, autoPanPadding: [24, 24] })
-        .addTo(this.#log);
-    }
-    this.#userMoved = true;
-    // The map may have just been shown: its size must be right before framing.
-    this.map.invalidateSize({ animate: false });
-    const corners = [...marks.map(mark => mark.at), ...route];
-    const bounds = L.latLngBounds(corners.map(([lng, lat]) => L.latLng(lat, lng)));
-    if (corners.length === 1)
-      this.map.setView(bounds.getCenter(), Math.max(this.map.getZoom(), 16));
-    // Room at the top for the buttons, and at the bottom for the log's own panel.
-    else
-      this.map.fitBounds(bounds, {
-        paddingTopLeft: [56, 80],
-        paddingBottomRight: [56, 150],
-        maxZoom: 17,
-      });
-  }
-
-  /** Centres the map on a point, for "Show on map" from another view. */
-  showPoint([lng, lat]: LngLat) {
-    this.#userMoved = true;
-    this.map.setView([lat, lng], Math.max(this.map.getZoom(), 15));
   }
 
   focus(id: string) {

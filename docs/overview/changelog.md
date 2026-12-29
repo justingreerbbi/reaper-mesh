@@ -22,6 +22,12 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Removed:** the Signals tab and the ESP32 scanner add-on behind it, with its firmware, protocol and
+  WiGLE lookups (D65). Reaper Mesh is an off-grid messaging system, and scanning for nearby devices
+  is not part of that. It was never in a numbered release. The code is kept on the
+  `feat/signals-addon` branch. The code that frames USB messages is back to its form from before the
+  add-on; the bytes are the same, so boards need no update. Anything the tab saved stays in that
+  browser, unused, until local data is erased in **This app**. Not verified on a real board.
 - **Added:** reloading the web app keeps your place: the tab, the Device page or channel, and the open
   conversation. So does closing and reopening the desktop app, or going to its installer and back.
   Pages that show a QR code with a key come back as the page before them. No firmware or protocol
@@ -109,98 +115,6 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   installer's checks and write, run through esptool-js from a script, installed the published
   `v0.12.0` and the board answered with that version over USB. Not verified: the installer page
   itself in Chrome on an ESP32 board.
-- **Added:** **View on map** for a monitoring log: the route and one point per signal on the Map tab,
-  where it was strongest, cleared when the Map tab is left. Monitoring now logs your route, logs a
-  signal whenever it is the strongest it has been, and keeps using your last position for up to
-  2 minutes (a phone sends none while standing still), so far fewer rows lack coordinates. The CSV is
-  now one row per signal at its strongest spot; **All points** exports every row. Exports place each
-  row between the route points around it by time, and monitoring warns when the position comes from
-  Wi-Fi (a first drive on a laptop got one position a minute, to ±40–120 m). **Verified:** host
-  tests; in a browser with simulated GPS and Wi-Fi positions. **Not verified:** a real drive with a
-  phone or USB GPS.
-- **Added:** to the Signals screen, after a review of what was missing:
-  - **alerts** with a chirp, for a watched signal returning, a drone, a Flock or Ring device, and
-    anything **moving with you** (heard at several of your places);
-  - **known signals**, a baseline that is hidden and never alerts;
-  - every network name a searching device asks for;
-  - drone tracks on the map.
-
-  **Verified:** host tests; in a browser with the simulated add-on. **Not verified:** "moving with
-  you" with a real moving position, the chirp by ear.
-- **Changed:** the Signals list holds still. Rows keep their place, a new signal arrives at the top
-  with a mark that fades, watched signals stay first, and strengths are steadied (also on the
-  radar). **Filters → List order** adds Strongest and Name. **Verified:** host tests; in a browser
-  with the simulated add-on.
-- **Changed:** the Signals screen is rebuilt for phones: one row of chips, the rarer filters in a
-  sheet, a shorter panel that is a bottom sheet on a phone, a plain-row list, and far less text.
-  **Live** (on by default) drops a signal 30 seconds after it was last heard.
-- **Added:** **Monitor** logs every signal heard with the user's position and its strength, and
-  exports each log as CSV or GeoJSON for mapping. **Flock** and **Ring** chips pick out Flock Safety
-  and Ring devices by their published signatures. **Verified:** host tests; in a browser at desktop
-  and phone sizes with the simulated add-on, which now includes one of each. **Not verified:** a
-  real Flock or Ring device, monitoring while moving, a real phone.
-- **Changed:** the Signals tab has no scan plan. The portal has the add-on listen to everything,
-  including devices searching for networks (the owner's choice), and the filters decide what is
-  shown.
-- **Added:** radar zoom (buttons, wheel and pinch), and **Hunt**: beeps that get faster and higher as
-  a selected signal gets stronger, with a meter, warmer or colder, and the peak. The panel's buttons
-  no longer move under a click while reports stream in. **Verified:** host tests; in a browser with
-  the simulated add-on. **Not verified:** the beeps by ear, a hunt with the real add-on, pinch on a
-  touch screen.
-- **Added:** signals intelligence, step 2 (D61). Each signal gets a best guess of what it is and who
-  made it, with a confidence and the reasons. The guess uses:
-  - a maker database built from the IEEE registries and Nordic's Bluetooth numbers, served with the
-    portal and refreshed when online;
-  - Bluetooth data, services and names;
-  - the user's corrections, optionally applied by name.
-
-  Optional WiGLE lookups with the user's own key place Wi-Fi networks on the radar. New:
-  `tools/build-signals-reference.ts`, and a Signals card in This app. **Verified:** host tests; the
-  tab in a browser with the simulated add-on. **Not verified:** a real WiGLE lookup, the real
-  add-on, the desktop app.
-- **Added:** signals intelligence, step 1 (D61). The Signals tab gains:
-  - a radar around the user, where each point shows how it was placed (reported, estimated from
-    the user's movement, or distance only);
-  - a detail panel with history, places, telemetry, and the user's name, note, tags and watch flag;
-  - filters, and a history of every signal kept in IndexedDB (deleted by the local wipe);
-  - CSV export of the shown signals.
-
-  **Verified:** host tests; the tab in a browser with the simulated add-on, with notes surviving a
-  reload. **Not verified:** the movement estimate with a real moving position, the real add-on, the
-  desktop app, a phone layout.
-- **Added:** more of the Signals tab (D60): a remembered add-on reconnects on load and when plugged
-  back in; **Details** on each row (first and last heard, signal range, Bluetooth services, a drone's
-  positions); CSV **Export** of the list on screen; a count of recent drones on the **Signals**
-  button and a notification for a new drone while the portal is out of sight. **Verified:** host
-  tests; the tab in a browser with the simulated add-on. **Not verified:** reconnecting the real
-  add-on, drone notifications from a real transmitter, the desktop app.
-- **Added:** the signals add-on, phase 2 (D60):
-  - firmware for the XIAO ESP32-C5 (`xiaoc5-reaper-sensor-v0.1.0`), with its parsers, tables,
-    scheduler and session in a portable core (`firmware/components/reaper_sensor/`);
-  - the agent's sensor session and store;
-  - the portal's **Signals** tab (drones, Wi-Fi, Bluetooth and searching devices, a scan plan, and
-    drones and their operators on the map), a "Connect signals add-on" button on the connect screen,
-    and a simulated add-on.
-
-  Frames now start with a delimiter as well as ending with one. **Verified:** host tests; the
-  firmware on the owner's C5 over USB with a scripted host using the agent's codec (real Wi-Fi and
-  Bluetooth reports, a 60-second session with no gaps or drops); the Signals tab in a browser with
-  the simulated add-on. **Not verified:** the portal with the real add-on, Remote ID and long-range
-  Bluetooth from a real transmitter, the desktop app. No node firmware change.
-- **Added:** a listen-only Phase 0 bench spike for the XIAO ESP32-C5 signals add-on (D60), in
-  `firmware/spikes/xiao-c5-phase0/`. **Verified on the owner's board:** the pinned ESP-IDF v5.5.4
-  runs on the C5; Wi-Fi listening works on 2.4 and 5 GHz, including the radar band; Bluetooth LE 1M
-  scanning works; a full-duty Bluetooth scan stops Wi-Fi listening entirely; opening the USB port
-  resets the board; and a USB-only console hangs the boot, so the console stays on UART0, whose pins
-  clash with the planned link pins. **Not verified:** long-range Bluetooth, Remote ID, current draw
-  and the Heltec's 5V pin on battery. No node firmware or portal change.
-- **Added:** the signals add-on's [sensor protocol](../reference/sensor-protocol.md) (D60, phase 1):
-  `sensor-schema.json` with generated TypeScript and C++ bindings, the `RS` envelope with a
-  512-byte payload, `i32` and `bytes` field kinds, frozen fixtures, and a simulated add-on. The C++
-  codec is split so both protocols share its field and envelope code; node frames and fixtures are
-  unchanged. **Verified:** host tests only, including byte-for-byte agreement between the
-  TypeScript and C++ codecs. **Not verified:** anything on hardware; no add-on firmware exists yet,
-  and no node firmware or portal change ships.
 - **Added:** the mobile app's November map and notification features in the web portal and desktop
   app (D59): follow mode with a heading, speed and elevation readout, bearings in mils, true or
   magnetic heading, keeping the screen on, node trails, track recording with GPX export, Alpha 1

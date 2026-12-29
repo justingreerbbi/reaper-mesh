@@ -41,7 +41,6 @@ import {
   resumeBrowsing,
 } from './connection-ui.ts';
 import { initNodes, renderNodes } from './nodes-ui.ts';
-import { initSignals, renderSignals } from './signals-ui.ts';
 import { initDevice, renderDevice } from './device-ui.ts';
 import { currentPage, currentView, initNavigation, openPage, setView } from './nav.ts';
 import { PlaceKeeper } from './place.ts';
@@ -59,7 +58,6 @@ initSettings();
 initMap();
 initConnection();
 initNodes();
-initSignals();
 initDevice();
 
 const places = new PlaceKeeper(sessionStorage, localStorage, () => recovery.writable);
@@ -109,7 +107,6 @@ function renderApp() {
   renderMessages();
   renderInbox();
   renderNodes();
-  renderSignals();
   renderChannels();
   renderDevice();
   mapWorkspace.update();

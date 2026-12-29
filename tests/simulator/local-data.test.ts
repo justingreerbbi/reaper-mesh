@@ -51,23 +51,23 @@ test('an interrupted wipe keeps its marker until everything is gone, so it can b
   local.values.set('reaper-mesh.crypto-vault.v1', 'private');
   // Another tab still holds the lock: nothing is claimed, and the marker stays.
   const held = { request: async () => Promise.reject(new Error('timed out')) };
-  const deleteSignals = async () => {};
+  const deleteDatabase = async () => {};
   await assert.rejects(
-    eraseLocalData({ local, session, locks: held as never, deleteSignals }),
+    eraseLocalData({ local, session, locks: held as never, deleteDatabase }),
     /timed out/,
   );
   assert.equal(local.values.has(WIPE_SIGNAL), true);
-  // The signal history can't be deleted yet: the same.
+  // The retired database can't be deleted yet: the same.
   await assert.rejects(
     eraseLocalData({
       local,
       session,
-      deleteSignals: async () => Promise.reject(new Error('blocked')),
+      deleteDatabase: async () => Promise.reject(new Error('blocked')),
     }),
     /blocked/,
   );
   assert.deepEqual([...local.values.keys()], [WIPE_SIGNAL]);
   // The next load finishes it.
-  await eraseLocalData({ local, session, deleteSignals });
+  await eraseLocalData({ local, session, deleteDatabase });
   assert.equal(local.values.size, 0);
 });
