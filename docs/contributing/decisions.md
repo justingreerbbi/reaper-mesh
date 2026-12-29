@@ -438,7 +438,8 @@ messaging. No invented read receipts, timestamps, positions or online state. See
 ### D31. Local deletion and unread state
 Nov 2 · **Adopted**. Deletion and read state are browser-only and identity-scoped, with bounded
 tombstones so deleted messages do not reappear on reconnect. Unread counts are local UX, not
-device read receipts.
+device read receipts. Since December 2026, full records drop those for messages the browser no
+longer holds, deletions last, instead of refusing further reads and deletions.
 
 ### D32. Task-first settings
 Nov 2 · **Confirmed**. Routine setup first, technical maintenance under *Advanced*, primary
