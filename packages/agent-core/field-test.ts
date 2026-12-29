@@ -33,6 +33,8 @@ export type FieldTestRun = Readonly<{
 }>;
 export const MAX_FIELD_POINTS = 5000;
 const RETRY_MS = 3000;
+/** Longer pauses than this between tests come from a board's airtime limit, usually Boost. */
+const SLOW_MS = 10000;
 
 /** Great-circle distance in metres. */
 export function metresBetween(a: FieldPosition, b: FieldPosition) {
@@ -122,8 +124,16 @@ export class FieldTest {
   running = false;
   /** Why no test is being sent, for the screen. Undefined while tests are going out. */
   waitingFor: string | undefined;
+  /**
+   * Set when an airtime limit keeps tests this many milliseconds apart. The other board does not
+   * answer sooner, so the same pause is kept after a lost test: its silence says nothing about range.
+   */
+  slowMs: number | undefined;
   #sent:
-    | (Pick<FieldTestPoint, 'at' | 'position' | 'preset' | 'level' | 'boost'> & { id: string })
+    | (Pick<FieldTestPoint, 'at' | 'position' | 'preset' | 'level' | 'boost'> & {
+        id: string;
+        sentAt: number;
+      })
     | undefined;
   #retryAt = 0;
 
@@ -138,6 +148,7 @@ export class FieldTest {
     });
     this.running = true;
     this.waitingFor = undefined;
+    this.slowMs = undefined;
     this.#sent = undefined;
     this.#retryAt = 0;
   }
@@ -162,7 +173,7 @@ export class FieldTest {
     let added = false;
     if (this.#sent) {
       if (tests.last?.id === this.#sent.id && tests.active) return false;
-      const { id, ...sent } = this.#sent,
+      const { id, sentAt, ...sent } = this.#sent,
         last = tests.last?.id === id ? tests.last : undefined;
       this.#sent = undefined;
       if (last?.state === 'rejected') {
@@ -170,6 +181,9 @@ export class FieldTest {
         this.waitingFor = last.reason ?? 'rejected';
         this.#retryAt = now + Math.max(last.waitMs, RETRY_MS);
       } else {
+        if (last?.state === 'answered')
+          this.slowMs = last.waitMs > SLOW_MS ? last.waitMs : undefined;
+        else if (this.slowMs) this.#retryAt = Math.max(now, sentAt + this.slowMs + 1000);
         this.#add({
           ...sent,
           result: (last?.state ?? 'unknown') as FieldTestPoint['result'],
@@ -199,6 +213,7 @@ export class FieldTest {
     this.waitingFor = undefined;
     this.#sent = {
       id,
+      sentAt: now,
       at: wallTime,
       ...(position ? { position } : {}),
       ...(radio ? { preset: radio.preset, level: radio.level, boost: radio.boost } : {}),

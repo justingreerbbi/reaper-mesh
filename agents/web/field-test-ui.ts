@@ -206,6 +206,13 @@ export function renderFieldTest() {
     'warn',
   );
   setNotice(
+    'field-test-slow',
+    test.running && test.slowMs
+      ? `Tests are about ${Math.round(test.slowMs / 1000)} seconds apart, because a board has used up its airtime. If Boost is on for either board, turn it off.`
+      : undefined,
+    'warn',
+  );
+  setNotice(
     'field-test-unsaved',
     store.unsaved
       ? 'The newest results are not saved in this browser. Save the CSV before you close this page.'

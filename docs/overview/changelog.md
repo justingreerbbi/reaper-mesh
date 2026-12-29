@@ -22,6 +22,11 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Fixed:** a field test with a board on Boost counted that board's silence as lost tests. On Long range
+  such a board may answer only about every 35 seconds, and one missed answer showed as about seven
+  losses in a row. The test now keeps that pause after a loss too, and says to turn Boost off. No
+  firmware or protocol change. Not verified over the air.
+
 ## v0.13.0 — December 29, 2026
 
 - **Breaking:** Long range is the default radio setting, in firmware `v0.13.0` (D66). Boards move to it
