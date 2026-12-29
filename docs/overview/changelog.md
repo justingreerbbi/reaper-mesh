@@ -22,6 +22,12 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Added:** the web app, installer and desktop app say which version they are. The connect screen,
+  **Device → This app** (under About) and the installer's footer show the version, the commit it was
+  built from and that commit's date. The commit is there because the website updates with every merge
+  while the version changes only with a release. The desktop app's About window shows the version too.
+  No firmware or protocol change. Verified in a browser against the simulated device, and in a macOS
+  build of the desktop app.
 - **Fixed:** the desktop app asks before you close it, quit, reload or open another page while the
   installer is writing firmware. The installer's own warning relies on the browser, and the desktop
   app's web view does not show it. Quitting from the Dock or shutting down is not caught. Verified in

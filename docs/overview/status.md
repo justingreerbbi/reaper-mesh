@@ -108,7 +108,7 @@ New portal features are paused until these pass. Procedures are in the
 
 ## Automated checks
 
-`npm run check` passes all 531 tests on macOS (December 10): strict TypeScript, generated-schema
+`npm run check` passes all 552 tests on macOS (December 29): strict TypeScript, generated-schema
 and vendor checks, compiler-backed host tests and the web and installer builds. The standalone
 firmware CTest suite passes 144 tests. CI runs all of these plus formatting, shell lint and all
 three board builds, and passed on `main` at `31abc1b`, which the site deploys only after; see

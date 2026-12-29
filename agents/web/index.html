@@ -80,6 +80,7 @@
               <i data-icon="antenna"></i>Connect signals add-on
             </button>
           </div>
+          <p id="connect-version" class="app-version small faint"></p>
         </div>
       </section>
 
@@ -752,8 +753,8 @@
               <button class="setting-row" data-page-target="app" type="button">
                 <span class="setting-icon"><i data-icon="app-window"></i></span>
                 <span class="setting-text"
-                  ><span>This app</span><small class="muted">Saved in this browser</small></span
-                >
+                  ><span>This app</span><small id="row-app" class="muted"></small
+                ></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
               <button class="setting-row" data-page-target="plugins" type="button">
@@ -1788,6 +1789,17 @@
                       This doesn't erase the device's inbox, other browsers or phones, or what
                       others have received. Reconnecting may download messages the device still
                       holds.
+                    </small>
+                  </div>
+                  <div class="card field-card">
+                    <h2>About</h2>
+                    <dl id="about-app" class="facts"></dl>
+                    <small id="about-update-web" class="faint"
+                      >Reload the page to get the newest version.</small
+                    >
+                    <small id="about-update-desktop" class="faint" hidden>
+                      The desktop app doesn't update itself. New versions are on the
+                      <a href="https://reapermesh.com/download/">download page</a>.
                     </small>
                   </div>
                 </div>

@@ -34,6 +34,9 @@ Get it from the [download page](https://reapermesh.com/download/), which always 
   browser, including the T1000-E without any special mode.
 - While the installer writes firmware, closing the app, quitting or opening another page asks first.
   Quitting from the Dock, or shutting the computer down, does not ask.
+- **Which version:** the connect screen, **Device → This app** and the app's About window say. The
+  website is updated between releases, so it can be ahead of the desktop app: the commit and date after
+  the version show by how much.
 - Links to the website and other sites open in your normal browser.
 - Settings exports, firmware downloads and saved GPX tracks go to your **Downloads** folder.
 - For a laptop in a vehicle: a USB GPS receiver can be the location source (the port list then asks

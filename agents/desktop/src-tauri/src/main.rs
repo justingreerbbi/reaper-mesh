@@ -72,6 +72,7 @@ fn main() {
             let quit =
                 MenuItem::with_id(app, "quit", "Quit Reaper Mesh", true, Some("CmdOrCtrl+Q"))?;
             let about = AboutMetadata {
+                short_version: Some(app.package_info().version.to_string()),
                 website: Some(WEBSITE.into()),
                 ..Default::default()
             };

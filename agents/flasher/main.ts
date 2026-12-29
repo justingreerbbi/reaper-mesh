@@ -31,6 +31,7 @@ import {
   sendDfu,
 } from './nrf-dfu.ts';
 import { BOARDS } from '../boards.ts';
+import { buildLabel, versionLabel } from '../build-info.ts';
 
 const ROM_BAUD = 115200;
 const FLASH_BAUD = 460800;
@@ -568,6 +569,8 @@ async function downloadFirmware() {
   }
 }
 
+$('app-version').textContent =
+  `${versionLabel(desktop ? 'Desktop app' : 'Web installer')} · ${buildLabel()}`;
 if (!serial) $('unsupported').hidden = false;
 installButton.addEventListener('click', () => void install());
 downloadButton.addEventListener('click', () => void downloadFirmware());

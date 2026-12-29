@@ -4,6 +4,7 @@ import {
   clearError,
   current,
   currentError,
+  desktopApp,
   knownConfig,
   mode,
   nodeCache,
@@ -13,6 +14,7 @@ import {
   render,
 } from './app-state.ts';
 import { element, text } from './dom.ts';
+import { BUILD, buildLabel, versionLabel } from '../build-info.ts';
 import { drawDeviceArt } from './device-art.ts';
 import { endSession, hasDevice, linkState } from './connection-ui.ts';
 import { lastDeviceId, shortNode } from './messages-ui.ts';
@@ -306,7 +308,21 @@ function renderLocationSettings() {
   element('gps-disconnect').hidden = !connected && !(state.kind === 'error' && hasSavedGps());
 }
 
+/** Which build this is, on the connect screen, the Device list and This app. */
+function showVersion() {
+  const app = desktopApp ? 'Desktop app' : 'Web app';
+  text('connect-version', `${versionLabel(app)} · ${buildLabel()}`);
+  text('row-app', `${versionLabel(app)} · saved in this ${desktopApp ? 'app' : 'browser'}`);
+  renderFacts('about-app', [
+    [app, BUILD?.version],
+    ['Build', buildLabel()],
+  ]);
+  element('about-update-web').hidden = desktopApp;
+  element('about-update-desktop').hidden = !desktopApp;
+}
+
 export function initDevice() {
+  showVersion();
   // Changing something again makes the last save's result old news.
   document.querySelector('.device-view')!.addEventListener('input', () => {
     if (!currentError()) return;

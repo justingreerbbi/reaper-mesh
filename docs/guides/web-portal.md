@@ -41,6 +41,9 @@ is the default theme; switch to Day in **Device → This app**.
 - **Your devices** lists boards you have used before. Select one to reconnect without the
   chooser. The trash button forgets it. Two boards of the same type can look identical to the
   browser, so the portal checks who answered, and leaves a board that is not the one you selected.
+- The line at the bottom says which version you are using, then the commit it was built from and its
+  date. The website updates between releases, so quote the whole line when you report a problem. It is
+  also in **Device → This app**, under About.
 - **Use simulated device** needs no hardware. **Open without a device** shows saved messages
   and the map.
 - **Rejoin on load** (on by default) reconnects to the last board when the page opens. Opening
@@ -389,7 +392,7 @@ then a list in three groups. The groups say where a setting lives:
 | | **Radio network** | Open mode or a team, adding this radio as a member or relay, and key rotation. See [Security and privacy](security.md#team-networks) |
 | | **Channels** | See [Channels](#channels) |
 | | **Bluetooth** | Start pairing over USB, see the passkey, pair this browser |
-| **This app** | **This app** | Theme, units, coordinate format, bearings in degrees or mils, true or magnetic heading, keeping the screen on, message notifications, your location source (this browser or a USB GPS), Rejoin on load, your devices, PIN lock and erasing local data |
+| **This app** | **This app** | Theme, units, coordinate format, bearings in degrees or mils, true or magnetic heading, keeping the screen on, message notifications, your location source (this browser or a USB GPS), Rejoin on load, your devices, PIN lock, erasing local data, and which version this is |
 | | **Plugins** | JSON plugins |
 | **Tools** | **Diagnostics**, **Storage** | Technical status, history export and recovery tools |
 | | **Install or update firmware** | Opens the [firmware installer](flashing-firmware.md#install-from-your-browser) in this tab. Flashing needs the USB port, so the portal disconnects |
