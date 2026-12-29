@@ -402,6 +402,10 @@ div.toggle-row {
   flex: 1;
   white-space: nowrap;
 }
+.app-version {
+  margin: 0;
+  text-align: center;
+}
 
 /* Comms. */
 .comms {

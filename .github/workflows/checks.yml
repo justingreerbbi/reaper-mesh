@@ -199,7 +199,7 @@ jobs:
           retention-days: 7
 
   desktop:
-    # Formats and lints the desktop app (agents/desktop) and compiles it on Linux, so a change cannot
+    # Formats, lints and tests the desktop app (agents/desktop) and compiles it on Linux, so a change cannot
     # break it between releases. Release builds for every system come from release.yml.
     name: Desktop app
     runs-on: ubuntu-22.04
@@ -222,9 +222,9 @@ jobs:
         run: rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" --profile minimal --component clippy,rustfmt
       # The app embeds its pages when it compiles; these have no firmware, which is fine for a check.
       - run: npm run build:web && npm run build:flasher && node tools/build-site.ts && npm run build:desktop-pages
-      - name: Format and lint
+      - name: Format, lint and test
         working-directory: agents/desktop/src-tauri
-        run: cargo fmt --check && cargo clippy --locked -- -D warnings
+        run: cargo fmt --check && cargo clippy --locked -- -D warnings && cargo test --locked
 
   scripts:
     name: Shell script lint

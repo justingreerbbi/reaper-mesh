@@ -32,6 +32,11 @@ Get it from the [download page](https://reapermesh.com/download/), which always 
 - **Go → Install Firmware** (⌘2 or Ctrl+2) opens the installer, and **Go → Web Portal** (⌘1 or
   Ctrl+1) returns. The installer installs every [supported board](../boards/README.md) as it does in a
   browser, including the T1000-E without any special mode.
+- While the installer writes firmware, closing the app, quitting or opening another page asks first.
+  Quitting from the Dock, or shutting the computer down, does not ask.
+- **Which version:** the connect screen, **Device → This app** and the app's About window say. The
+  website is updated between releases, so it can be ahead of the desktop app: the commit and date after
+  the version show by how much.
 - Links to the website and other sites open in your normal browser.
 - Settings exports, firmware downloads and saved GPX tracks go to your **Downloads** folder.
 - For a laptop in a vehicle: a USB GPS receiver can be the location source (the port list then asks
@@ -57,10 +62,11 @@ those web views lack.
 | Web Serial shim | `agents/desktop/serial-shim.ts` | Injected before each page's own scripts. It provides the standard `navigator.serial` API on top of the Rust serial commands, so the portal, `packages/agent-core` and the installer run unchanged |
 | Serial bridge | `agents/desktop/src-tauri/src/serial.rs` | Lists USB serial ports, opens them, reads, writes and sets DTR and RTS, through the `serialport` crate |
 | Window and menu | `agents/desktop/src-tauri/src/main.rs` | The window, the Go menu, keeping navigation on the app's pages, and downloads |
+| Leaving during an install | `agents/desktop/src-tauri/src/leave.rs` | The installer calls `hold_page` while it writes. Until it lets go, closing or navigating asks first, in a dialog the shim draws |
 | Keep awake | `agents/desktop/src-tauri/src/power.rs` | The `keep_awake` command, which holds the display and computer awake through the `keepawake` crate while the page asks |
 | Notifications | `tauri-plugin-notification` | Provides the standard Notification API in the web view, which the portal uses for message notifications |
 
-The page can only call the five serial commands, `keep_awake`, the notification plugin's permission
+The page can only call the five serial commands, `keep_awake`, `hold_page`, `leave_anyway`, the notification plugin's permission
 and notify commands, and Tauri's core channel features (`capabilities/default.json`), and its content security policy allows scripts only from the app
 itself, plus the map's tile server for images.
 

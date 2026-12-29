@@ -222,17 +222,19 @@ type Purpose = 'board' | 'gps' | 'signals';
   }
   setInterval(() => void refresh(), 1000);
 
-  /** The port picker, in its own shadow root so the page's styles never reach it. */
-  function choose(
-    candidates: DesktopSerialPort[],
-    purpose: Purpose,
-  ): Promise<DesktopSerialPort | undefined> {
-    const thing =
-      purpose === 'gps' ? 'GPS receiver' : purpose === 'signals' ? 'signals add-on' : 'board';
-    return new Promise(resolve => {
-      const host = document.createElement('div');
-      const root = host.attachShadow({ mode: 'closed' });
-      root.innerHTML = `<style>
+  // The app was asked to close or open another page while firmware is being written
+  // (src-tauri/src/leave.rs). System webviews don't ask this themselves.
+  let asking = false;
+  addEventListener('reaper-leave', () => {
+    if (asking) return;
+    asking = true;
+    void confirmLeave().then(leave => {
+      asking = false;
+      if (leave) void core!.invoke('leave_anyway').catch(() => {});
+    });
+  });
+
+  const STYLE = `<style>
         :host { all: initial; }
         .scrim { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center;
           background: rgb(0 0 0 / 55%); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
@@ -247,7 +249,7 @@ type Purpose = 'board' | 'gps' | 'signals';
           border: 1px solid #2c3030; background: #1d2022; color: inherit; }
         .port:hover, .port:focus-visible { border-color: #9fd18b; outline: none; }
         .port small { display: block; color: #9ba29b; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
-        .actions { display: flex; justify-content: flex-end; }
+        .actions { display: flex; justify-content: flex-end; gap: 8px; }
         .cancel { padding: 8px 14px; border-radius: 999px; border: 1px solid #2c3030; background: transparent; color: inherit; }
         @media (prefers-color-scheme: light) {
           .sheet { background: #fbfbf8; color: #1b1e1c; border-color: #dfe2dc; }
@@ -256,7 +258,50 @@ type Purpose = 'board' | 'gps' | 'signals';
           .cancel { border-color: #dfe2dc; }
           .port:hover, .port:focus-visible { border-color: #3f7f2c; }
         }
-      </style>
+      </style>`;
+
+  function confirmLeave(): Promise<boolean> {
+    return new Promise(resolve => {
+      const host = document.createElement('div');
+      const root = host.attachShadow({ mode: 'closed' });
+      root.innerHTML = `${STYLE}
+      <div class="scrim" role="alertdialog" aria-modal="true" aria-labelledby="title" aria-describedby="detail">
+        <div class="sheet">
+          <h2 id="title">Firmware is being written</h2>
+          <p id="detail">If you leave now, the board may not start until you install the firmware again.</p>
+          <div class="actions">
+            <button class="cancel leave" type="button">Leave anyway</button>
+            <button class="cancel stay" type="button">Keep installing</button>
+          </div>
+        </div>
+      </div>`;
+      const finish = (leave: boolean) => {
+        document.removeEventListener('keydown', onKey, true);
+        host.remove();
+        resolve(leave);
+      };
+      const onKey = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') finish(false);
+      };
+      root.querySelector('.leave')!.addEventListener('click', () => finish(true));
+      root.querySelector('.stay')!.addEventListener('click', () => finish(false));
+      document.addEventListener('keydown', onKey, true);
+      document.documentElement.append(host);
+      root.querySelector<HTMLButtonElement>('.stay')!.focus();
+    });
+  }
+
+  /** The port picker, in its own shadow root so the page's styles never reach it. */
+  function choose(
+    candidates: DesktopSerialPort[],
+    purpose: Purpose,
+  ): Promise<DesktopSerialPort | undefined> {
+    const thing =
+      purpose === 'gps' ? 'GPS receiver' : purpose === 'signals' ? 'signals add-on' : 'board';
+    return new Promise(resolve => {
+      const host = document.createElement('div');
+      const root = host.attachShadow({ mode: 'closed' });
+      root.innerHTML = `${STYLE}
       <div class="scrim" role="dialog" aria-modal="true" aria-labelledby="title">
         <div class="sheet">
           <h2 id="title">Choose your ${thing}'s USB port</h2>
