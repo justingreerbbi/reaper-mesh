@@ -234,9 +234,15 @@ export type NetworkChoice = Readonly<{ chosen: boolean; name: string }>;
 
 const MODES = { off: 'Off', receive: 'Listen', mesh: 'Mesh' };
 
-/** A device with no region, or a radio that isn't in Mesh, can't take part in the mesh yet. */
-export function needsSetup(config: Config | undefined) {
-  return !!config?.radio && (config.region === 'UNSET' || config.radio.mode !== 'mesh');
+/**
+ * A device with no region, a radio that isn't in Mesh, or no radio network can't take part in the
+ * mesh yet. A network the device hasn't reported on doesn't count against it.
+ */
+export function needsSetup(config: Config | undefined, network?: NetworkChoice) {
+  return (
+    !!config?.radio &&
+    (config.region === 'UNSET' || config.radio.mode !== 'mesh' || network?.chosen === false)
+  );
 }
 
 /** The steps to a working mesh node, in the order they depend on each other. */

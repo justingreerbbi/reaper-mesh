@@ -51,8 +51,9 @@
               <p>
                 We don't collect any data. There are no accounts, analytics, ads or tracking, and
                 the apps don't talk to any server of ours. Your messages, contacts, map items and
-                keys stay on your phone or in your browser. The one outside service the app uses is
-                Esri's map tiles, described below.
+                keys stay on your phone or in your browser. The only outside services are Esri's map
+                tiles and, in the web and desktop apps if you turn it on, WiGLE lookups. Both are
+                described below.
               </p>
             </div>
           </div>
@@ -129,6 +130,16 @@
               to 512 MB, so the map works offline for those areas. The cache is kept outside the
               encrypted store but under your phone's normal data protection, and it holds no
               messages or positions from the mesh.
+            </p>
+          </section>
+          <section id="wigle">
+            <h2>WiGLE lookups</h2>
+            <p>
+              The web and desktop apps can look up where a Wi-Fi network has been seen, using
+              <a href="https://wigle.net/">WiGLE</a> and your own WiGLE account. This is off until
+              you enter your API name and token. A lookup sends WiGLE that network's address, your
+              account details and, like any web request, your IP address. Your API name and token
+              are kept in your browser.
             </p>
           </section>
           <section id="website">

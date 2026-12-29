@@ -5,6 +5,7 @@ type Attempts = { failures: number; retryAt: number };
 /** Browser-local access gate. Device authorization remains a separate boundary. */
 export class AppAccess {
   private connected = false;
+  private open = false;
   private readonly keys: EncryptionVault;
   private readonly storage: Pick<Storage, 'getItem' | 'setItem'>;
   private readonly now: () => number;
@@ -17,11 +18,16 @@ export class AppAccess {
     this.storage = storage;
     this.now = now;
   }
-  /** A fresh connection always needs the PIN; disconnect drops key access. */
-  requiresUnlock(connected: boolean): boolean {
-    if (connected !== this.connected) this.lock();
+  /**
+   * Whether the PIN is needed now. `connected` is a device being connected, and `open` is the app
+   * showing saved messages and the map, with or without one. Opening the app and losing the device
+   * both drop key access. A link that comes back does not, if the PIN was entered since.
+   */
+  requiresUnlock(connected: boolean, open = connected): boolean {
+    if ((open && !this.open) || (!open && this.open) || (this.connected && !connected)) this.lock();
     this.connected = connected;
-    return connected && this.keys.protected && !this.unlocked;
+    this.open = open;
+    return open && this.keys.protected && !this.unlocked;
   }
   get setup() {
     return !this.keys.protected;

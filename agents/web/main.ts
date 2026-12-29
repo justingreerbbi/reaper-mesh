@@ -13,19 +13,17 @@ import {
   setRenderer,
 } from './app-state.ts';
 import {
-  disconnectLocalApp,
   initAccess,
   isAppStopped,
   onLocalAppStop,
   renderAccess,
   renderPinSettings,
-  resetLanding,
-  stopLocalApp,
+  resumeWipe,
 } from './access-ui.ts';
 import { initMessages, renderInbox, renderMessages } from './messages-ui.ts';
 import { initChannels, renderChannels } from './channels-ui.ts';
 import { initNetwork, renderNetwork } from './network-ui.ts';
-import { initSettings, renderBluetooth, renderGeneral } from './settings-ui.ts';
+import { initSettings, renderBluetooth, renderGeneral, settleLateSave } from './settings-ui.ts';
 import { settleCommands } from './config-save.ts';
 import { followsBrowser } from './position-feed.ts';
 import { fieldMap, initMap, mapWorkspace, renderMap } from './map-ui.ts';
@@ -77,15 +75,26 @@ function renderApp() {
   mapWorkspace.update();
   renderMap();
   syncSegmented();
-  settleCommands(model, ready, setError);
+  settleCommands(model, ready, setError, settleLateSave);
 }
 
 const timer = setInterval(render, 100);
-onLocalAppStop(() => clearInterval(timer));
-if (localStorage.getItem(WIPE_SIGNAL)) {
-  stopLocalApp();
-  void disconnectLocalApp().finally(() => resetLanding());
+// A hidden tab's timers run about once a minute, so a message that arrives there is handled at once.
+let newest: unknown;
+function renderArrivals() {
+  if (document.visibilityState !== 'hidden') return;
+  const last = current().adapter.connection.inbox.history.at(-1);
+  if (last === newest) return;
+  newest = last;
+  render();
 }
+models.demo.adapter.onReceive = models.usb.adapter.onReceive = renderArrivals;
+onLocalAppStop(() => clearInterval(timer));
+if (localStorage.getItem(WIPE_SIGNAL)) void resumeWipe();
+// The browser can bring back a page it kept in memory, but its timers and locks are gone.
+window.addEventListener('pageshow', event => {
+  if (event.persisted) location.reload();
+});
 window.addEventListener('pagehide', () => {
   clearInterval(timer);
   encryption?.lock();

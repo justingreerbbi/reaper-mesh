@@ -53,6 +53,8 @@ const serial = (navigator as Navigator & { serial?: Serial }).serial;
 let index: FirmwareIndex | undefined;
 let chosen: BoardBuild | undefined;
 let busy = false;
+/** Firmware is being written, so leaving now could stop the board starting until a reinstall. */
+let writing = false;
 
 function log(line: string) {
   logDetails.hidden = false;
@@ -84,6 +86,53 @@ function showResult(tone: 'good' | 'bad', title: string, detail: string, portalL
     link.href = '../web/';
     link.textContent = 'Open the web portal';
     result.append(link);
+  }
+}
+
+addEventListener('beforeunload', event => {
+  if (writing) event.preventDefault();
+});
+
+/** No data for this long means a download has stalled. */
+const STALL_MS = 30_000;
+async function fetchBytes(path: string): Promise<Uint8Array> {
+  const stall = new AbortController();
+  let timer = setTimeout(() => stall.abort(), STALL_MS);
+  try {
+    const response = await fetch(`firmware/${path}`, { cache: 'no-store', signal: stall.signal });
+    if (!response.ok) throw new Error(`Couldn't download ${path} (HTTP ${response.status}).`);
+    const parts: Uint8Array<ArrayBuffer>[] = [];
+    const reader = response.body!.getReader();
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      parts.push(value as Uint8Array<ArrayBuffer>);
+      clearTimeout(timer);
+      timer = setTimeout(() => stall.abort(), STALL_MS);
+    }
+    return new Uint8Array(await new Blob(parts).arrayBuffer());
+  } catch (error) {
+    if (stall.signal.aborted || error instanceof TypeError)
+      throw new Error(
+        "The firmware couldn't be downloaded. Check the internet connection and try again.",
+      );
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Shows the browser's port list. Undefined if it was closed without choosing. */
+async function choosePort(options?: SerialPortRequestOptions) {
+  // Set before asking, so a second click can't start another install.
+  busy = true;
+  refreshButton();
+  try {
+    return await serial!.requestPort(options);
+  } catch {
+    busy = false;
+    refreshButton();
+    return undefined;
   }
 }
 
@@ -165,9 +214,7 @@ async function download(board: BoardBuild): Promise<{ data: Uint8Array; address:
   const files = [];
   for (const [i, image] of board.images.entries()) {
     setProgress(`Downloading firmware (${i + 1} of ${board.images.length})…`, 0);
-    const response = await fetch(`firmware/${image.path}`, { cache: 'no-store' });
-    if (!response.ok) throw new Error(`Couldn't download ${image.path} (HTTP ${response.status}).`);
-    const data = new Uint8Array(await response.arrayBuffer());
+    const data = await fetchBytes(image.path);
     await verifyImage(image, data);
     log(`Verified ${image.path} (${data.length} bytes, SHA-256 ${image.sha256.slice(0, 16)}…)`);
     files.push({ data, address: image.offset });
@@ -201,31 +248,37 @@ async function checkDevice(loader: ESPLoader, board: BoardBuild) {
   if (problem) throw new Error(problem);
 }
 
-function friendly(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
+const UNPLUGGED = /device has been lost|disconnected|NetworkError|WritableStream|ReadableStream/i;
+/** `gone` is the browser having said the port went away, which no wording can miss. */
+function friendly(error: unknown, gone: boolean): string {
+  const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   if (/Failed to open serial port|already open|InvalidStateError/i.test(message)) {
     return 'The USB port is busy. Close the web portal or any other app using the board, unplug it and plug it back in, then try again.';
+  }
+  if (gone || UNPLUGGED.test(message)) {
+    return 'The board was disconnected during the install. Plug it back in and run the install again; it can always be reinstalled.';
+  }
+  if (writing) {
+    return `The board stopped answering while the firmware was being written. Plug it back in and run the install again; it can always be reinstalled. (${error instanceof Error ? error.message : message})`;
   }
   if (/Failed to connect|timed out|Timeout|sync/i.test(message)) {
     return "Couldn't reach the board's bootloader. Hold the BOOT (PRG) button, tap RESET, release BOOT, then try again.";
   }
-  if (/device has been lost|disconnected|NetworkError/i.test(message)) {
-    return 'The board was disconnected during the install. Plug it back in and run the install again; it can always be reinstalled.';
-  }
-  return message;
+  return error instanceof Error ? error.message : message;
 }
 
 async function install() {
   const board = chosen;
   if (!board || !serial || busy) return;
   if (board.chip === 'nRF52840') return installNrf(board);
-  let port: SerialPort;
-  try {
-    port = await serial.requestPort();
-  } catch {
-    return; // The chooser was closed.
-  }
-  busy = true;
+  const port = await choosePort();
+  if (!port) return;
+  // A board on its own USB also leaves for a moment as it restarts into the bootloader.
+  let gone = false;
+  const left = () => (gone = true);
+  const back = () => (gone = false);
+  port.addEventListener('disconnect', left);
+  port.addEventListener('connect', back);
   result.hidden = true;
   logEl.textContent = '';
   renderBoards();
@@ -248,6 +301,7 @@ async function install() {
     const before = files.map((_, i) =>
       files.slice(0, i).reduce((sum, file) => sum + file.data.length, 0),
     );
+    writing = true;
     await loader.writeFlash({
       fileArray: files,
       // Keep the bootloader header exactly as built and verified.
@@ -262,6 +316,7 @@ async function install() {
         setProgress(`Writing firmware… ${Math.round((done / total) * 100)}%`, done / total);
       },
     });
+    writing = false;
     setProgress('Restarting the board…', 1);
     await loader.after('hard_reset');
     showResult(
@@ -274,8 +329,11 @@ async function install() {
   } catch (error) {
     log(`Stopped: ${error instanceof Error ? error.message : String(error)}`);
     progress.hidden = true;
-    showResult('bad', 'Install stopped', friendly(error));
+    showResult('bad', 'Install stopped', friendly(error, gone));
   } finally {
+    writing = false;
+    port.removeEventListener('disconnect', left);
+    port.removeEventListener('connect', back);
     await transport?.disconnect().catch(() => {});
     busy = false;
     renderBoards();
@@ -375,15 +433,9 @@ async function bootloaderPort(nrf: NrfBoard): Promise<SerialPort> {
 async function installNrf(board: BoardBuild) {
   const nrf = NRF_BOARDS[board.id];
   if (!nrf) return;
-  let port: SerialPort;
-  try {
-    port = await serial!.requestPort({
-      filters: [...USB.choose],
-    });
-  } catch {
-    return; // The chooser was closed.
-  }
-  busy = true;
+  const picked = await choosePort({ filters: [...USB.choose] });
+  if (!picked) return;
+  let port = picked;
   result.hidden = true;
   logEl.textContent = '';
   renderBoards();
@@ -418,6 +470,7 @@ async function installNrf(board: BoardBuild) {
     await port.open({ baudRate: 115200, bufferSize: 4096, flowControl: 'none' });
     link = serialLink(port);
     const eraseSeconds = Math.ceil(image.length / 4096 / 11);
+    writing = true;
     await sendDfu(link, nrf, image, (stage, fraction) => {
       if (stage === 'erasing')
         setProgress(`Erasing the old firmware (about ${eraseSeconds} seconds)…`, 0);
@@ -440,6 +493,7 @@ async function installNrf(board: BoardBuild) {
     progress.hidden = true;
     showResult('bad', 'Install stopped', friendlyNrf(error, nrf));
   } finally {
+    writing = false;
     await link?.close();
     busy = false;
     renderBoards();
@@ -452,7 +506,7 @@ function friendlyNrf(error: unknown, nrf: NrfBoard): string {
   if (/Failed to open serial port|already open|InvalidStateError/i.test(message)) {
     return `The USB port is busy. Close the web portal or any other app using the ${nrf.label}, unplug it and plug it back in, then try again.`;
   }
-  if (/stopped answering|device has been lost|disconnected|NetworkError/i.test(message)) {
+  if (/stopped answering/i.test(message) || (writing && UNPLUGGED.test(`${error}`))) {
     return `The ${nrf.label} stopped answering during the install. Its bootloader is never changed, so run the install again. If it no longer shows a port, ${nrf.manualBootloader}, then choose the port named ${nrf.bootloaderPort}.`;
   }
   return message;
@@ -472,9 +526,7 @@ async function downloadFirmware() {
     setProgress('Adding licenses…', 0);
     const notices = [];
     for (const [i, path] of index.notices.entries()) {
-      const response = await fetch(`firmware/${path}`, { cache: 'no-store' });
-      if (!response.ok) throw new Error(`Couldn't download ${path} (HTTP ${response.status}).`);
-      notices.push({ path, data: new Uint8Array(await response.arrayBuffer()) });
+      notices.push({ path, data: await fetchBytes(path) });
       setProgress('Adding licenses…', (i + 1) / index.notices.length);
     }
     const installerUrl = new URL('./', location.href).href;
@@ -493,7 +545,9 @@ async function downloadFirmware() {
     showResult(
       'good',
       `Downloaded ${name}`,
-      "It holds the four images, checked against their published hashes, and a README with the esptool command to write them. Don't erase the whole chip: that deletes your settings and keys.",
+      board.chip === 'nRF52840'
+        ? 'It holds the application image, checked against its published hash, and a README that says how to install it.'
+        : "It holds the four images, checked against their published hashes, and a README with the esptool command to write them. Don't erase the whole chip: that deletes your settings and keys.",
     );
   } catch (error) {
     log(`Stopped: ${error instanceof Error ? error.message : String(error)}`);

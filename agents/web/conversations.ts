@@ -48,11 +48,53 @@ export function shortNode(node: string) {
   const match = /^node-[0-9a-f]{12}([0-9a-f]{4})$/.exec(canonicalNode(node));
   return match ? match[1].toUpperCase() : node;
 }
+/**
+ * A name as another node sent it, without the characters that hide or reorder text: controls,
+ * zero-width marks and direction overrides. They would let one node look exactly like another.
+ */
+export function plainName(name: string | undefined) {
+  return (name ?? '')
+    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0]/gu, '')
+    .replace(/\s+/gu, ' ')
+    .trim();
+}
 /** A node's saved name, or `Node` and its short ID before it has been discovered. */
 export const nodeLabel = (name: string | undefined, node: string) =>
-  name || `Node ${shortNode(node)}`;
+  plainName(name) || `Node ${shortNode(node)}`;
+/** `nodeLabel`, with the short ID added when another known node shows the same name. */
+export function distinctLabel(
+  name: string | undefined,
+  node: string,
+  peers: readonly { node: string; name: string }[],
+) {
+  const label = nodeLabel(name, node);
+  const same = (other: string) =>
+    other.normalize('NFKC').toLowerCase() === label.normalize('NFKC').toLowerCase();
+  const shared =
+    same('This device') ||
+    peers.some(
+      peer =>
+        canonicalNode(peer.node) !== canonicalNode(node) && same(nodeLabel(peer.name, peer.node)),
+    );
+  return shared ? `${label} · ${shortNode(node)}` : label;
+}
 export function conversationKey(destination: string, channel: number) {
   return `${channel}:${canonicalNode(destination)}`;
+}
+/** Where a message comes in the order it was first seen here, if that is known. */
+export type Order = (
+  message: { received: Incoming; entry?: undefined } | { received?: undefined; entry: Outgoing },
+) => number | undefined;
+/** Oldest first. A message with no known place stays with the one before it in its own history. */
+function inOrder<T extends Parameters<Order>[0]>(lists: readonly T[][], order: Order | undefined) {
+  if (!order) return lists.flat();
+  return lists
+    .flatMap(list => {
+      let last = -1;
+      return list.map(message => ({ message, rank: (last = order(message) ?? last) }));
+    })
+    .sort((a, b) => a.rank - b.rank)
+    .map(row => row.message);
 }
 export function threadMessages(
   device: string | undefined,
@@ -60,6 +102,7 @@ export function threadMessages(
   channel: number,
   outgoing: readonly Outgoing[],
   incoming: readonly Incoming[],
+  order?: Order,
 ) {
   if (!device) return [];
   const received = incoming
@@ -103,7 +146,7 @@ export function threadMessages(
       entry: m,
       received: undefined,
     }));
-  return [...received, ...sent];
+  return inOrder<(typeof received)[number] | (typeof sent)[number]>([received, sent], order);
 }
 export function deliveryLabel(m: Outgoing) {
   if (m.reason === 'local-delivery') return 'Delivered locally · no radio transmission';
@@ -168,6 +211,7 @@ export function conversations(
   peers: readonly { node: string; name: string }[],
   outgoing: readonly Outgoing[],
   incoming: readonly Incoming[],
+  order?: Order,
 ): Conversation[] {
   const rows = new Map<string, Conversation>();
   const add = (destination: string, channel: number) => {
@@ -179,11 +223,12 @@ export function conversations(
         ? channelLabel(channels, channel)
         : canonicalNode(destination) === canonicalNode(device ?? '')
           ? 'This device'
-          : nodeLabel(
+          : distinctLabel(
               peers.find(p => canonicalNode(p.node) === canonicalNode(destination))?.name,
               destination,
+              peers,
             );
-    const messages = threadMessages(device, destination, channel, outgoing, incoming);
+    const messages = threadMessages(device, destination, channel, outgoing, incoming, order);
     rows.set(key, {
       key,
       destination,

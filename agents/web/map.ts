@@ -15,6 +15,8 @@ export type MapPoint = Readonly<{
 const esri = (name: string) =>
   `https://server.arcgisonline.com/ArcGIS/rest/services/${name}/MapServer/tile/{z}/{y}/{x}`;
 
+const TILE_RETRY_MS = 15000;
+
 /** The same Esri services as the mobile app. Tiles may fail offline; nothing else depends on them. */
 export const BASEMAPS = [
   {
@@ -149,7 +151,9 @@ export class FieldMap {
       if (this.#following) this.onUserDrag?.();
     });
     container.addEventListener('wheel', () => (this.#userMoved = true), { passive: true });
-    container.addEventListener('touchstart', () => (this.#userMoved = true), { passive: true });
+    for (const type of ['touchstart', 'dblclick', 'keydown'])
+      container.addEventListener(type, () => (this.#userMoved = true), { passive: true });
+    addEventListener('online', () => this.#tiles?.redraw());
     this.map.on('mousedown', (event: L.LeafletMouseEvent) => {
       if (!this.#drawing || event.originalEvent.button !== 0) return;
       this.#dragStart = event.latlng;
@@ -207,7 +211,13 @@ export class FieldMap {
       maxNativeZoom: basemap.maxZoom,
       maxZoom: basemap.maxZoom + 3,
     }).addTo(this.map);
-    this.#tiles.on('tileerror', () => {
+    this.#tiles.on('tileerror', event => {
+      // The internet can come back without the browser saying so, so each missing tile is retried.
+      const { tile } = event as L.TileErrorEvent & { tile: HTMLImageElement };
+      const source = tile.src;
+      setTimeout(() => {
+        if (tile.isConnected && tile.src === source) tile.src = source;
+      }, TILE_RETRY_MS);
       const status = document.getElementById('tile-status');
       if (status) status.hidden = false;
     });
@@ -234,7 +244,12 @@ export class FieldMap {
     const center = this.map.getCenter();
     return [center.wrap().lng, center.lat];
   }
+  /** Stops the map framing nodes on its own, for a tool that places points on it. */
+  hold() {
+    this.#userMoved = true;
+  }
   zoom(delta: number) {
+    this.#userMoved = true;
     this.map.setZoom(this.map.getZoom() + delta);
   }
   flyTo(longitude: number, latitude: number, zoom = 14) {
@@ -393,8 +408,11 @@ export class FieldMap {
       }).addTo(this.#tool);
   }
 
-  /** This computer's position, with an arrow for the way it faces or travels when that's known. */
-  setMe(position: LngLat | undefined, heading?: number) {
+  /**
+   * This computer's position, with an arrow for the way it faces or travels when that's known.
+   * `lastKnown` says how old the position is once it no longer shows where this computer is now.
+   */
+  setMe(position: LngLat | undefined, heading?: number, lastKnown?: string) {
     if (!position) {
       this.#me?.remove();
       this.#me = undefined;
@@ -413,6 +431,10 @@ export class FieldMap {
           22,
         ),
       }).addTo(this.map);
+    const marker = this.#me.getElement();
+    marker?.classList.toggle('node-marker--stale', !!lastKnown);
+    const label = marker?.querySelector('.map-tag-label');
+    if (label && label.textContent !== (lastKnown ?? 'You')) label.textContent = lastKnown ?? 'You';
     const arrow = this.#me.getElement()?.querySelector<HTMLElement>('.me-heading');
     if (arrow) {
       arrow.hidden = heading === undefined;

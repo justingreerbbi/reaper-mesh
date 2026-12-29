@@ -1,6 +1,10 @@
 import { isEncryptedPayload } from '../../packages/protocol/encrypted-message.ts';
 import { canonicalNode, conversationKey, type Incoming, type Outgoing } from './conversations.ts';
 export const MESSAGE_UI_KEY = 'reaper-mesh.message-ui.v1';
+/** Records kept, and how many are left after making room, so pruning is rare. */
+const MAX_RECORDS = 4096;
+const PRUNED_RECORDS = 3072;
+const MAX_HIDDEN = 1024;
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 /** `at` is when this browser first saw the message (ms since epoch); older records have none. */
 type Flags = { read: boolean; deleted: boolean; at?: number };
@@ -15,6 +19,15 @@ export function receivedKey(source: string, message: Incoming) {
 }
 export function sentKey(source: string, device: string, id: string) {
   return JSON.stringify([source, device, 'out', id]);
+}
+/** Which source a sent message's record belongs to, or undefined for a received message's. */
+function sentSource(key: string): string | undefined {
+  try {
+    const parts = JSON.parse(key);
+    return parts?.[2] === 'out' ? parts[0] : undefined;
+  } catch {
+    return undefined;
+  }
 }
 export function messageScope(source: string, device: string) {
   return JSON.stringify([source, device]);
@@ -84,6 +97,11 @@ export class MessageState {
   #writable: () => boolean;
   #initial = true;
   #now: () => number;
+  /** Messages still held, whose records must outlive any pruning. */
+  #received = new Set<string>();
+  /** By source. Until one's sent history is first seen, all its sent records count as held. */
+  #sent = new Map<string, Set<string>>();
+  #ranks: Map<string, number> | undefined;
   constructor(store: Store, writable: () => boolean = () => true, now = Date.now) {
     this.#store = store;
     this.#writable = writable;
@@ -95,9 +113,9 @@ export class MessageState {
     if (
       value?.version !== 1 ||
       !Array.isArray(value.records) ||
-      value.records.length > 4096 ||
+      value.records.length > 2 * MAX_RECORDS ||
       !Array.isArray(value.hidden) ||
-      value.hidden.length > 1024
+      value.hidden.length > MAX_HIDDEN
     )
       throw Error('Invalid message UI history.');
     for (const row of value.records) {
@@ -128,10 +146,15 @@ export class MessageState {
   #commit(records: Map<string, Flags>, hidden = this.#hidden) {
     if (!this.#writable())
       throw Error('This tab does not own message history. Close the other portal tab and reload.');
-    if (records.size > 4096 || hidden.size > 1024)
-      throw Error(
-        'Local message management is full. Export history before clearing browser storage.',
-      );
+    // Records outlive their messages, so the oldest without one make room for new ones. Deletions
+    // go last: they stop a board's inbox, which holds 8 messages, from bringing one back.
+    if (records.size > MAX_RECORDS)
+      for (const deletions of [false, true])
+        for (const [key, flags] of records) {
+          if (records.size <= PRUNED_RECORDS) break;
+          if (flags.deleted === deletions && !this.#held(key)) records.delete(key);
+        }
+    if (hidden.size > MAX_HIDDEN) hidden = new Set([...hidden].slice(-MAX_HIDDEN));
     const raw = JSON.stringify({
       version: 1,
       records: [...records].map(([key, flags]) =>
@@ -145,6 +168,23 @@ export class MessageState {
     this.#store.setItem(MESSAGE_UI_KEY, raw); // Publish only after storage succeeds.
     this.#records = records;
     this.#hidden = hidden;
+    this.#ranks = undefined;
+  }
+  #held(key: string) {
+    if (this.#received.has(key)) return true;
+    const source = sentSource(key);
+    return source !== undefined && (this.#sent.get(source)?.has(key) ?? true);
+  }
+  /**
+   * Where a message comes in the order this browser first saw them, which a reload keeps and a
+   * changed clock cannot upset. Undefined for one it has no record of.
+   */
+  rank(key: string) {
+    if (!this.#ranks) {
+      this.#ranks = new Map();
+      for (const id of this.#records.keys()) this.#ranks.set(id, this.#ranks.size);
+    }
+    return this.#ranks.get(key);
   }
   /** Only the first install baselines existing history as read; later reloads retain unread state. */
   observe(
@@ -154,10 +194,12 @@ export class MessageState {
     const next = new Map(this.#records),
       now = this.#now();
     let changed = false;
+    this.#received = new Set();
     for (const { source, messages } of sources)
       for (const message of messages) {
         const key = receivedKey(source, message),
           prior = next.get(key);
+        this.#received.add(key);
         const read =
           this.#initial ||
           !!(
@@ -218,8 +260,11 @@ export class MessageState {
     const next = new Map(this.#records),
       now = this.#now();
     let changed = false;
+    const held = new Set<string>();
+    this.#sent.set(source, held);
     for (const m of messages) {
-      const key = sentKey(source, device, m.id);
+      const key = sentKey(source, m.device, m.id);
+      held.add(key);
       if (m.device !== device || m.state !== 'receiving' || next.has(key)) continue;
       next.set(key, { read: true, deleted: false, at: now });
       changed = true;

@@ -4,7 +4,7 @@
  * notification plugin); there is no push service, so nothing arrives while the page is closed and
  * nothing about them leaves this computer. Same wording and setting as the mobile app.
  */
-import { canonicalNode, channelLabel, nodeLabel, type ChannelName } from './conversations.ts';
+import { canonicalNode, channelLabel, distinctLabel, type ChannelName } from './conversations.ts';
 
 export type Level = 'sender' | 'full' | 'off';
 
@@ -31,9 +31,10 @@ export function alertFor(
 ): Alert | undefined {
   if (level === 'off') return undefined;
   const direct = !!item.destination && item.destination !== 'broadcast';
-  const sender = nodeLabel(
+  const sender = distinctLabel(
     context.nodes.find(node => canonicalNode(node.node) === canonicalNode(item.origin))?.name,
     item.origin,
+    context.nodes,
   );
   const where = channelLabel(context.channels, item.channel);
   const full = level === 'full';

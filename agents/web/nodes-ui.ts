@@ -5,6 +5,7 @@ import { STALE_NODE_MS, type CachedNode } from './node-cache.ts';
 import { bearingDegrees, distanceMeters, formatAgo, formatBearing, formatDistance } from './geo.ts';
 import { selectNode, selectedNodeId, setSelectedNode, distanceOrigin } from './map-ui.ts';
 import { icon } from './ui.ts';
+import { nodeLabel } from './conversations.ts';
 import { lastDeviceId, shortNode } from './messages-ui.ts';
 
 const DISCOVERY_TEXT: Record<string, string> = {
@@ -32,7 +33,7 @@ function nodeCard(node: CachedNode, range: string | undefined, now: number) {
   dot.className = 'status-dot';
   dot.dataset.tone = stale ? 'muted' : 'good';
   const name = document.createElement('strong');
-  name.textContent = node.name || `Node ${shortNode(node.node)}`;
+  name.textContent = nodeLabel(node.name, node.node);
   const id = document.createElement('small');
   id.className = 'faint';
   id.textContent = shortNode(node.node);
@@ -60,7 +61,7 @@ function nodeCard(node: CachedNode, range: string | undefined, now: number) {
   locate.title = locate.getAttribute('aria-label')!;
   locate.append(icon(node.position ? 'map-pin' : 'map-pin-off'));
   locate.addEventListener('click', () => selectNode(node.node, { focusMap: true }));
-  const title = node.name || `Node ${shortNode(node.node)}`;
+  const title = nodeLabel(node.name, node.node);
   const forget = document.createElement('button');
   forget.type = 'button';
   forget.className = 'round compact';

@@ -136,6 +136,7 @@ export async function chooseSignalsPort(): Promise<Port | undefined> {
     changed();
     return undefined;
   }
+  problem = '';
   try {
     return await serial.requestPort({ filters: [ADD_ON_FILTER], reaperPurpose: 'signals' });
   } catch (error) {

@@ -143,6 +143,25 @@ test('only correlated pong satisfies health checks; reboot closes the connection
   assert.match(connection.error!, /rebooted/);
 });
 
+test('a timer that runs a minute late pings before it judges the link', () => {
+  const { connection, ready, deliver } = setup();
+  ready();
+  // A hidden browser tab: ticks come about once a minute, while arrivals are not held back.
+  for (let now = 60_000; now <= 600_000; now += 60_000) {
+    connection.tick(now);
+    const ping = outgoing(connection).find(message => message.type === 'ping');
+    assert.ok(ping, 'the late tick asks instead of giving up');
+    deliver({ type: 'pong', link: 'link-A', boot: 'boot-A', request: ping.request }, now + 20);
+    assert.equal(connection.sync.state, 'ready');
+  }
+  // A board that is really gone is still noticed, at the first tick after its missed answer.
+  connection.tick(660_000);
+  outgoing(connection);
+  connection.tick(720_000);
+  assert.equal(connection.sync.state, 'disconnected');
+  assert.match(connection.error!, /timed out/);
+});
+
 test('continuous events do not conceal a missing health response', () => {
   const { connection, ready, deliver } = setup();
   ready();

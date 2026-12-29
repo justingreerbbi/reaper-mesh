@@ -371,7 +371,11 @@ function build(panel: HTMLElement, record: SignalRecord): Parts {
   const what = el('div', 'signal-what');
   const hunt = button('Hunt', 'radar', () => {
     if (huntedKey() === record.key) stopHunt();
-    else startHunt(record.key);
+    else {
+      startHunt(record.key);
+      // Here the panel is a sheet over the hunt's own card, which has the readings and Stop.
+      if (matchMedia('(max-width: 900px)').matches) close();
+    }
   });
   hunt.title = 'Beep faster as its signal gets stronger, to find it';
   const map = button('Map', 'map-pin', () => {

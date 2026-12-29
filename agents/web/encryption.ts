@@ -37,6 +37,12 @@ export type Decryption =
 
 export const KEY_BUNDLE_PREFIX = 'RMKEY1.';
 
+/**
+ * Keys kept in one browser, counting every generation of every channel. At the limit the oldest
+ * replaced generation goes first, and a channel's current key is never dropped to make room.
+ */
+export const MAX_KEYS = 512;
+
 function hex(bytes: Uint8Array) {
   return sodium.to_hex(bytes);
 }
@@ -109,7 +115,7 @@ export function parseKeyBundle(bundle: string) {
     throw new Error('Key transfer is invalid.');
   }
   if (
-    raw.format !== 'RMKEY1' ||
+    raw?.format !== 'RMKEY1' ||
     !Number.isInteger(raw.epoch) ||
     Number(raw.epoch) < 1 ||
     typeof raw.key !== 'string' ||
@@ -388,14 +394,7 @@ export class EncryptionVault {
         keyHex: hex(raw),
       };
     sodium.memzero(raw);
-    this.#keys.push(record);
-    try {
-      this.#save();
-      this.#setPolicy(channel, true);
-    } catch (error) {
-      this.#keys.pop();
-      throw error;
-    }
+    this.#addKey(record);
     return { epoch, keyId: record.keyId };
   }
   /** Deletes the channel's keys and requirement from this browser: back to unencrypted. */
@@ -445,7 +444,7 @@ export class EncryptionVault {
       throw new Error('Key transfer is invalid.');
     }
     if (
-      raw.format !== 'RMKEY1' ||
+      raw?.format !== 'RMKEY1' ||
       !Number.isInteger(raw.epoch) ||
       Number(raw.epoch) < 1 ||
       typeof raw.key !== 'string' ||
@@ -461,23 +460,42 @@ export class EncryptionVault {
       keyId: raw.keyId,
       keyHex: raw.key,
     };
+    sodium.memzero(key);
     this.#validateKey(record);
-    if (
-      !this.#keys.some(
-        item =>
-          item.channel === channel && item.epoch === record.epoch && item.keyId === record.keyId,
-      )
-    )
-      this.#keys.push(record);
+    this.#addKey(record);
+  }
+  /** Saves a key and requires encryption on its channel, or leaves everything as it was. */
+  #addKey(record: KeyRecord) {
+    const prior = this.#keys;
+    const known = prior.some(
+      item =>
+        item.channel === record.channel &&
+        item.epoch === record.epoch &&
+        item.keyId === record.keyId,
+    );
+    if (!known) this.#keys = this.#withRoom([...prior, record]);
     try {
       this.#save();
-      this.#setPolicy(channel, true);
+      this.#setPolicy(record.channel, true);
     } catch (error) {
-      this.#keys = this.#keys.filter(item => item !== record);
-      sodium.memzero(key);
+      this.#keys = prior;
       throw error;
     }
-    sodium.memzero(key);
+  }
+  /** The keys within the limit, giving up the oldest generations that have been replaced. */
+  #withRoom(keys: readonly KeyRecord[]) {
+    const newest = new Map<number, KeyRecord>();
+    for (const key of keys) {
+      const held = newest.get(key.channel);
+      if (!held || key.epoch > held.epoch) newest.set(key.channel, key);
+    }
+    let excess = keys.length - MAX_KEYS;
+    const kept = keys.filter(key => newest.get(key.channel) === key || excess-- <= 0);
+    if (kept.length > MAX_KEYS)
+      throw new Error(
+        `This browser already holds keys for ${MAX_KEYS} channels. Remove one you no longer use.`,
+      );
+    return kept;
   }
   encrypt(plaintext: string, channel: number, sender: string, destination: string) {
     validateChannel(channel);
@@ -604,7 +622,7 @@ export class EncryptionVault {
       record.v !== 1 ||
       !Array.isArray(record.keys) ||
       !Array.isArray(record.seen) ||
-      record.keys.length > 64 ||
+      record.keys.length > MAX_KEYS ||
       record.seen.length > 1024
     )
       throw new Error('Invalid saved keys.');

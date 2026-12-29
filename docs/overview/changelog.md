@@ -22,6 +22,28 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Fixed:** 38 problems in the web portal, installer and website, found by three simulated testers.
+  No firmware or protocol change. The ones that could lose or expose something:
+  - Saving a 65th channel key made every saved key unreadable after a reload. The limit is now 512,
+    and past it the oldest replaced key goes, never one in use.
+  - Brevity phrases, shared map items and a new encrypted channel whose key could not be made could
+    still send unencrypted text. All sending now goes through one check, and sending unencrypted on
+    such a channel is a deliberate choice on its page.
+  - A wipe interrupted by closing or reloading the page left data behind. It now finishes on the
+    next load. The PIN is also asked for when the portal is opened without a device.
+  - After an unplug, the portal could silently join a different board of the same type. It now checks
+    who answered and leaves the wrong one.
+  - A background tab dropped its link and missed messages, busy channels pushed out unread direct
+    messages (received history is now 192 messages), and full read and deletion records blocked
+    further reads and deletions.
+  - The installer let the page be closed while it was writing, and could wait forever on a stalled
+    download.
+
+  The rest covers Send on phones, message order, tracks while parked or with storage full, stale
+  positions, the setup card, late save results, damaged saved data and wording. Verified by host
+  tests and in Chromium against simulated boards and a stand-in installer port, repeating the
+  testers' own steps. Not verified: any real board, Bluetooth, the desktop app, a real USB GPS,
+  Safari, or a phone's own browser.
 - **Added:** the Heltec WiFi LoRa 32 V4, `heltec-v4`, listed as supported by owner decision, with firmware
   `heltec-v4-reaper-mesh-v0.12.0` (D64). It reuses the V3's board code and adds three things only its
   build turns on: the agent link over the ESP32-S3's native USB (the V4 has no serial bridge), a

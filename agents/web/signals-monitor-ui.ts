@@ -369,8 +369,12 @@ export function initMonitor() {
     void refresh();
   });
   element('signals-monitor-close').addEventListener('click', () => sheet.close());
-  element('signals-monitor-toggle').addEventListener('click', () => {
-    void (isMonitoring() ? stop() : start());
+  // A double click is one click: the second would undo the first.
+  let changing = false;
+  element('signals-monitor-toggle').addEventListener('click', event => {
+    if (changing || event.detail > 1) return;
+    changing = true;
+    void (isMonitoring() ? stop() : start()).finally(() => (changing = false));
   });
   onRecorded((key, rssi, at) => {
     if (!logger?.active || wiped) return;

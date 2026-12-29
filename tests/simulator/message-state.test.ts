@@ -126,20 +126,80 @@ test('a saved empty baseline recognizes messages first recovered after a reload 
   restored.observe([{ source: 'usb', messages: [first] }]);
   assert.equal(restored.unread('usb', [first]).length, 1);
 });
-test('bounded tombstones fail closed instead of evicting old deletions and resurrecting history', () => {
+test('a full record makes room from messages no longer held, deletions last', () => {
   const memory = store();
   memory.setItem(
     MESSAGE_UI_KEY,
     JSON.stringify({
       version: 1,
-      records: Array.from({ length: 4096 }, (_, n) => ['key' + n, true, true]),
+      records: [
+        [receivedKey('usb', first), false, false],
+        ...Array.from({ length: 1000 }, (_, n) => ['deleted' + n, true, true]),
+        ...Array.from({ length: 3095 }, (_, n) => ['read' + n, true, false]),
+      ],
       hidden: [],
     }),
   );
   const state = new MessageState(memory);
-  assert.throws(() => state.remove(['new-key']), /full/);
-  assert.equal(state.deleted('key0'), true);
-  assert.equal(state.deleted('new-key'), false);
+  // The next message still gets its unread badge, and the oldest one still held keeps its own.
+  state.observe([{ source: 'usb', messages: [first, second] }]);
+  assert.equal(state.unread('usb', [first, second]).length, 2);
+  // Deleting still works, and reading made the room, so no deletion was forgotten.
+  state.remove([receivedKey('usb', second)]);
+  assert.equal(state.deleted(receivedKey('usb', second)), true);
+  assert.equal(state.deleted('deleted0'), true);
+  assert.ok(JSON.parse(memory.getItem(MESSAGE_UI_KEY)!).records.length < 4096);
+  assert.equal(new MessageState(memory).deleted('deleted999'), true);
+
+  // Nothing but deletions: only then do the oldest of them go.
+  memory.setItem(
+    MESSAGE_UI_KEY,
+    JSON.stringify({
+      version: 1,
+      records: Array.from({ length: 4096 }, (_, n) => ['deleted' + n, true, true]),
+      hidden: [],
+    }),
+  );
+  const deletions = new MessageState(memory);
+  deletions.remove([receivedKey('usb', first)]);
+  assert.equal(deletions.deleted(receivedKey('usb', first)), true);
+  assert.equal(deletions.deleted('deleted4095'), true);
+  assert.equal(deletions.deleted('deleted0'), false);
+});
+test('messages keep the order they were first seen in, across reloads and clock changes', () => {
+  const memory = store();
+  let now = 5000;
+  const state = new MessageState(
+    memory,
+    () => true,
+    () => now,
+  );
+  const out = {
+    id: 'agent:1',
+    device: first.device,
+    destination: 'broadcast',
+    channel: 0,
+    text: 'out',
+    state: 'receiving',
+  };
+  state.observe([{ source: 'usb', messages: [] }]);
+  state.observe([{ source: 'usb', messages: [first] }]);
+  now = 1000; // The computer's clock was set back.
+  state.observeSent('usb', first.device, [out]);
+  state.observe([{ source: 'usb', messages: [first, second] }]);
+  const keys = [
+    receivedKey('usb', first),
+    sentKey('usb', first.device, 'agent:1'),
+    receivedKey('usb', second),
+  ];
+  for (const each of [state, new MessageState(memory)]) {
+    const ranks = keys.map(key => each.rank(key)!);
+    assert.deepEqual(
+      ranks,
+      [...ranks].sort((a, b) => a - b),
+    );
+  }
+  assert.equal(state.rank('unknown'), undefined);
 });
 test('message times record first sight, survive reload, and are never invented', () => {
   const memory = store();

@@ -2179,6 +2179,12 @@ dialog::backdrop {
   display: flex;
   gap: 8px;
 }
+#signals-filter-sheet .sheet-actions {
+  flex-wrap: wrap;
+}
+#signals-filter-sheet .sheet-actions > button {
+  flex: 1 1 calc(50% - 4px);
+}
 .color-swatches {
   display: flex;
   flex-wrap: wrap;

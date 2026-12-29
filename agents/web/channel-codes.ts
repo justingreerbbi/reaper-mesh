@@ -36,14 +36,20 @@ export function parseChannelCode(text: string): ChannelCode {
   throw new Error("This isn't a Reaper Mesh channel code.");
 }
 
-type Vault = { hasKey(channel: number): boolean; exportBundle(channel: number): string };
+type Vault = {
+  hasKey(channel: number): boolean;
+  isRequired(channel: number): boolean;
+  exportBundle(channel: number): string;
+};
 
 /**
  * The code to share for a channel. Public has no invite because every device already has it, so
- * only its key can be shared. Returns null if there's nothing to share.
+ * only its key can be shared. Returns null if there's nothing to share, which includes an encrypted
+ * channel whose key isn't available: an invite without it would send people in unencrypted.
  */
 export function shareCodeFor(channel: { id: number; name: string }, vault?: Vault) {
   const hasKey = !!vault?.hasKey(channel.id);
+  if (!hasKey && vault?.isRequired(channel.id)) return null;
   if (channel.id === 0) return hasKey ? vault!.exportBundle(0) : null;
   return formatInvite({
     id: channel.id,

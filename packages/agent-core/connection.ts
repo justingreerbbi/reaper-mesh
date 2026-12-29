@@ -818,6 +818,10 @@ export class Connection {
   }
 
   #expired(now: number) {
+    // A ready link with no ping outstanding has not been asked anything, so silence means nothing.
+    // Being past the deadline then only says the caller's timer was late, as in a hidden browser
+    // tab, where timers run about once a minute. The next tick sends the ping that settles it.
+    if (this.sync.state === 'ready' && !this.#awaitingPong) return false;
     if (
       ['negotiating', 'synchronizing', 'ready'].includes(this.sync.state) &&
       now >= this.#deadline

@@ -9,6 +9,7 @@ import { BrowserRecovery } from './recovery.ts';
 import { MessageState } from './message-state.ts';
 import { AppAccess } from './app-access.ts';
 import { EncryptionVault } from './encryption.ts';
+import { ClearTextGuard } from './clear-text.ts';
 import { NodeCache } from './node-cache.ts';
 import { TrackStore } from './track-store.ts';
 import { readPreferences, writePreferences, type Preferences } from './preferences.ts';
@@ -57,6 +58,8 @@ try {
 } catch (e) {
   encryptionError = `Encryption state unavailable: ${String(e)}`;
 }
+/** Channels other people encrypt, which must not be sent to in the clear by accident. */
+export const clearText = new ClearTextGuard(localStorage, () => recovery.writable);
 export const access = encryption ? new AppAccess(encryption, localStorage) : undefined;
 export const current = () => models[mode.value];
 export const nodeCache = new NodeCache(localStorage, () => recovery.writable);

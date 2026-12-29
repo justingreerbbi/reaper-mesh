@@ -36,16 +36,19 @@ is the default theme; switch to Day in **Device → This app**.
 ## Connecting
 
 - **Connect over USB** or **Connect over Bluetooth** opens the browser's device chooser.
-  Bluetooth needs the board paired first (see [Bluetooth](#bluetooth)).
+  Bluetooth needs the board paired first (see [Bluetooth](#bluetooth)). If nothing answers, the
+  page says so and links to the firmware installer.
 - **Your devices** lists boards you have used before. Select one to reconnect without the
-  chooser. The trash button forgets it.
+  chooser. The trash button forgets it. Two boards of the same type can look identical to the
+  browser, so the portal checks who answered, and leaves a board that is not the one you selected.
 - **Use simulated device** needs no hardware. **Open without a device** shows saved messages
   and the map.
 - **Rejoin on load** (on by default) reconnects to the last board when the page opens. Opening
   a USB port restarts some boards (the Heltec's CP2102 does), so turn this off if that matters.
 
 If the link drops, you stay in the app. A banner shows while the portal retries after 2, 4, 8,
-15 and 30 seconds, or at once when you plug the cable back in. **Nothing is resent**: messages
+15 and 30 seconds, or at once when you plug the cable back in. It rejoins only the board you were
+using; if another one is plugged in, the banner says so. **Nothing is resent**: messages
 and saves with an unknown result are only *checked*. **Disconnect** returns to the connect
 screen.
 
@@ -62,7 +65,9 @@ screen.
   message box. Press once to arm and again to send. An armed phrase disarms after 3 seconds.
 - **Enter** sends; **Shift+Enter** adds a line. The byte counter appears within 200 bytes of the
   limit (1,024 bytes, less on an encrypted channel). Drafts are kept per conversation until you
-  reload.
+  reload. You can keep typing the next message while the last one is still going to the board.
+- **Order.** Messages are listed in the order this browser learned of them, sent and received
+  together.
 - **Deleting** a message or conversation removes it from this browser only; a message already
   queued may still go out. Deleting a *channel* conversation removes the channel from the board
   too. Public cannot be deleted.
@@ -70,7 +75,9 @@ screen.
   been heard.
 - An encrypted message that cannot be read says why, and is never shown unless it
   authenticated. If a channel carries encrypted traffic and you have no key, sending is turned
-  off so nothing goes out in the clear.
+  off so nothing goes out in the clear. That covers typed messages, brevity phrases and shared map
+  items, and it lasts until you add the key or choose **Send unencrypted anyway** on the channel's
+  page.
 
 ## Channels
 
@@ -80,9 +87,11 @@ Open **Device → Channels**.
   ID. **Encrypt this channel** is on by default.
 - **Share** shows the channel's QR code (always dark on white), with **Download QR code**,
   **Copy as text** and, where supported, **Share QR code**. If the code includes the key, the
-  page warns you: anyone with the code can read the channel.
+  page warns you: anyone with the code can read the channel. An encrypted channel cannot be shared
+  while this browser lacks its key.
 - **Scan a channel QR code** reads a code with the camera, from an image file, or pasted as
-  text, and tells you whether it is encrypted before anything changes.
+  text, and tells you whether it is encrypted, and whether its key is newer than yours, before
+  anything changes.
 - A channel's page has **Require encryption**, **Rotate key**, **Create a key** or **Remove key
   from this browser**, and **Remove channel from device**. Removing keeps its history and key
   in this browser, so rejoining restores them.
@@ -103,6 +112,7 @@ Satellite services; if they fail offline, nodes and messages keep working.
 - **Right-click or long-press** the map to add a point or start an area there.
 - **Markers:** a node not heard for 15 minutes is dimmed (which does not mean it is offline).
   Select one for its last report, range and bearing.
+- **Your position** is marked with its age once it is more than 2 minutes old.
 - **Items** have Share, Edit and Details. Saving is local and works without a connection.
 - **Share** always asks which conversation to send to. Received items appear as cards in the
   conversation with **Add to map** and **Dismiss**; nothing changes your map until you accept.
@@ -126,7 +136,9 @@ These match the mobile app (D59), adapted for a browser and for a laptop in a ve
 - **Track** (footprints button) records where this computer goes: **Start**, **Stop**, save as GPX,
   and clear. One track is kept; starting a new one replaces it. It records only while the page is
   open. In a browser, keep the tab in front, because browsers may pause location in a hidden tab.
-  A track left recording when the page closes is kept, stopped.
+  A track left recording when the page closes is kept, stopped. While you stay put it adds no
+  points. After 20,000 points it keeps every second one and carries on, and it warns you if browser
+  storage is full and the newest points are not saved.
 - **Keep screen on** (This app) keeps the screen, and in the desktop app the computer, awake while
   following or recording.
 
@@ -420,7 +432,8 @@ it.
 
 ### Setting up a new board
 
-A board that has no region, or whose radio is not in Mesh, cannot take part in the mesh yet. While
+A board that has no region, whose radio is not in Mesh, or that has no radio network cannot take
+part in the mesh yet. While
 that is so, the Device tab shows a **Finish setting up** card with the steps in order, a tick on
 each one that is done, and the place to do it one click away:
 
@@ -430,7 +443,8 @@ each one that is done, and the place to do it one click away:
 3. **Radio network** (its own page). A board sends nothing until one is chosen.
 4. **Device name** (General, Identity).
 
-Steps 1, 2 and 4 are one save. The card goes away when the board has a region and is in Mesh.
+Steps 1, 2 and 4 are one save. The card goes away when the board has a region, is in Mesh and has
+a radio network.
 **Hide** removes it for a board you mean to leave in Listen; that is remembered in this browser for
 that board.
 
@@ -482,12 +496,16 @@ For technical readers: how the portal keeps state correct.
 - **History limits.** The browser keeps a rolling 160 sent messages. Up to 32 *unresolved*
   messages (unknown outcomes or unacknowledged direct messages) are protected; at that limit the
   composer asks you to check or delete one. It never drops uncertain work silently. The journal
-  is capped at 1 MiB, and received history at 32 entries per device.
+  is capped at 1 MiB, and received history at 192 messages per device. Past that, the oldest
+  message of the busiest conversation goes first, so one busy channel does not push out a quiet
+  one.
 - **One writer at a time.** A Web Lock lets only one tab write; a second tab is read-only.
   Clearing browser data creates a new identity, which can use another of the board's owner
   slots.
 - **Deletion is local.** Deleting removes messages from this browser and leaves small
-  identity-only records so the board's inbox does not download them again. It never cancels
+  identity-only records so the board's inbox does not download them again. The read and deleted
+  records are bounded: those for messages this browser no longer holds go first, and deletions
+  last. It never cancels
   radio work, erases the board's inbox or removes anyone else's copy.
 - **Unread counts are local.** Reading sends no receipt. The browser title shows `(N) Reaper
   Mesh` for unread messages.

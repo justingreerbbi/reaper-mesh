@@ -27,7 +27,7 @@ RAK4631** use their own bootloaders instead: see [T1000-E](#seeed-sensecap-t1000
 3. Plug the board in with a USB **data** cable and close the web portal or anything else using
    it.
 4. Select **Connect and install**, pick the board's port in the browser's list, and keep it
-   plugged in for about a minute.
+   plugged in for about a minute. The page asks before you leave it while it is writing.
 
 Before writing, the installer downloads the four images and checks their sizes and SHA-256
 hashes, then confirms the board has the right processor and flash size and that secure boot and
@@ -40,7 +40,8 @@ step.
 zip, in any browser. It holds the same four images, checked against their published hashes, a
 `README.txt` with the `esptool.py write_flash` command and offsets, `SHA256SUMS`, and the license
 notices. Write only those four images: never erase the whole chip, which deletes the settings,
-pairings and keys.
+pairings and keys. For the nRF52840 boards the zip instead holds the application image and a
+`README.txt` that says how to install it.
 
 The installer's code is in `agents/flasher/`. To try a local copy with firmware you built, run
 `npm run build:site` and then `npm run preview:site`, and open

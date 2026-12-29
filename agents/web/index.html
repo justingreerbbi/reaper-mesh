@@ -40,6 +40,9 @@
           <div id="connect-support" class="notice" data-tone="bad" hidden></div>
           <div id="connect-error" class="notice" data-tone="bad" role="alert" hidden>
             <span id="connect-error-text"></span>
+            <a id="connect-error-install" class="button-link" href="../flash/" hidden
+              >Install firmware</a
+            >
             <button
               id="connect-error-close"
               class="round compact"
@@ -62,6 +65,10 @@
               </li>
               <li>Type the 6-digit passkey from the device screen when your browser asks.</li>
             </ol>
+            <p class="small faint">
+              No screen on your board? Connect over USB first, then start pairing in Device,
+              Bluetooth, which shows the passkey.
+            </p>
             <p class="small faint">Over USB, nothing needs pairing. Choose the port when asked.</p>
           </div>
           <div class="connect-more">
@@ -1288,6 +1295,9 @@
                       >Without a key, anyone in range with a Reaper device can read this
                       channel.</small
                     >
+                    <button id="channel-allow-clear" type="button" hidden>
+                      Send unencrypted anyway…
+                    </button>
                     <button id="channel-create-key" class="primary" type="button">
                       <i data-icon="lock"></i>Create a key
                     </button>
@@ -1500,6 +1510,7 @@
                   <label for="plugin-file">Install or update from JSON</label>
                   <input id="plugin-file" type="file" accept="application/json,.json" />
                 </div>
+                <p id="plugin-error" class="notice" data-tone="bad" role="alert" hidden></p>
               </div>
               <div id="plugin-list" class="field-stack"></div>
             </div>

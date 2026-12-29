@@ -37,6 +37,8 @@ type Host = {
   decode(payload: SharedPayload, identity?: string): string | undefined;
   budget(channel: number): number;
   send(text: string, destination: string, channel: number): string;
+  /** Why nothing may be sent on this channel, such as a missing key. */
+  sendBlock(channel: number): string | undefined;
   /** Where something can be shared: the conversations on show. */
   shareTargets(): readonly {
     key: string;
@@ -128,6 +130,9 @@ function values(container: HTMLElement, fields: PluginField[]) {
 export class MapWorkspace {
   #store?: MapStore;
   #error = '';
+  /** Shared items that couldn't be saved. Gone once a later pass saves them. */
+  #importError = '';
+  #pluginError = '';
   #signature = '';
   #seen = new Set<string>();
   #draft?: MapItem;
@@ -138,6 +143,7 @@ export class MapWorkspace {
   /** The row whose panel is showing over the map. */
   #panelKey?: string;
   #sharing?: MapItem;
+  #shareSignature = '';
   #manifest?: Plugin;
   private map: FieldMap;
   private host: Host;
@@ -276,7 +282,10 @@ export class MapWorkspace {
   #setTool(tool?: 'measure' | 'area') {
     this.#tool = tool;
     this.#points = [];
-    if (tool) this.clearSelection();
+    if (tool) {
+      this.clearSelection();
+      this.map.hold();
+    }
     this.map.setDrawing(tool === 'area');
     this.map.map.getContainer().classList.toggle('is-placing', !!tool);
     $('map-measure').classList.toggle('is-active', tool === 'measure');
@@ -600,22 +609,40 @@ export class MapWorkspace {
     $('map-share-title').textContent = `Share ${item.name}`;
     $<HTMLSelectElement>('map-share-operation').value = 'put';
     $('map-share-error').textContent = '';
+    this.#shareSignature = '';
+    this.#renderShare();
+    $<HTMLDialogElement>('map-share').showModal();
+  }
+  /** Where it can go right now. Runs while the window is open, as the link comes and goes. */
+  #renderShare() {
     const context = this.host.context();
     const blocked = !context.ready || !!context.block;
-    const list = $('map-share-list');
-    list.replaceChildren(
-      ...this.host.shareTargets().map(row => {
-        const target = document.createElement('button');
-        target.type = 'button';
-        target.disabled = blocked;
-        target.setAttribute('aria-label', `Share to ${row.name}`);
-        target.append(icon(row.kind === 'channel' ? 'hash' : 'user'), row.name);
-        target.onclick = () => this.#send(row);
-        return target;
-      }),
+    const rows = this.host.shareTargets().map(row => {
+      const reason = this.host.sendBlock(row.channel);
+      return { ...row, reason, disabled: blocked || !!reason };
+    });
+    const signature = JSON.stringify(
+      rows.map(row => [row.key, row.name, row.reason, row.disabled]),
     );
+    if (signature !== this.#shareSignature) {
+      this.#shareSignature = signature;
+      $('map-share-list').replaceChildren(
+        ...rows.map(row => {
+          const target = document.createElement('button');
+          target.type = 'button';
+          target.disabled = row.disabled;
+          target.setAttribute('aria-label', `Share to ${row.name}`);
+          target.title = row.reason ?? '';
+          target.append(
+            icon(row.kind === 'channel' ? 'hash' : 'user'),
+            row.reason ? `${row.name} · can't send here` : row.name,
+          );
+          target.onclick = () => this.#send(row);
+          return target;
+        }),
+      );
+    }
     this.#budget();
-    $<HTMLDialogElement>('map-share').showModal();
   }
   #outgoing(): MapOperation {
     const item = structuredClone(this.#sharing!),
@@ -654,6 +681,7 @@ export class MapWorkspace {
       const wire = encodeMap(op, this.host.budget(row.channel));
       const local = { ...this.#sharing!, revision: op.item.revision };
       this.#store!.save(local);
+      this.#sharing = local; // A second try must build on what was just saved.
       this.host.send(wire, row.destination, row.channel);
       $<HTMLDialogElement>('map-share').close();
       this.host.notify(`Sent to ${row.name}. Delivery shows in Comms.`);
@@ -668,6 +696,7 @@ export class MapWorkspace {
       file = input.files?.[0];
     if (!file) return;
     try {
+      this.#pluginError = '';
       if (file.size > 65536) throw Error('Plugin exceeds 64 KiB');
       this.#manifest = parsePlugin(await file.text());
       if (this.host.stopped()) return;
@@ -688,10 +717,10 @@ export class MapWorkspace {
       $('plugin-install-error').textContent = '';
       $<HTMLDialogElement>('plugin-preview').showModal();
     } catch (e) {
-      this.#error = String(e);
+      this.#pluginError = e instanceof Error ? e.message : String(e);
+    } finally {
       this.#signature = '';
       this.update();
-    } finally {
       input.value = '';
     }
   }
@@ -824,7 +853,8 @@ export class MapWorkspace {
       return;
     }
     const context = this.host.context();
-    if (this.#store && this.host.writable())
+    if (this.#store && this.host.writable()) {
+      this.#importError = '';
       for (const message of context.messages) {
         const identity = `${context.source}:${message.device}:${canonicalNode(message.origin)}:${message.messageId}`;
         if (this.#seen.has(identity)) continue;
@@ -837,24 +867,41 @@ export class MapWorkspace {
         try {
           const text = this.host.decode(payload, identity);
           if (text === undefined) continue;
-          const op = decodeMap(text);
+          let op: MapOperation | undefined;
+          try {
+            op = decodeMap(text);
+          } catch {
+            // Its card in Comms says it can't be read. Trying again would not change that.
+          }
           if (op) this.#store.receive(op, payload);
           this.#seen.add(identity);
           while (this.#seen.size > 1024) this.#seen.delete(this.#seen.values().next().value!);
         } catch (e) {
-          this.#error = `Shared map item not imported: ${String(e)}`;
+          this.#importError = `Shared map item not saved: ${e instanceof Error ? e.message : String(e)}`;
         }
       }
-    if ($<HTMLDialogElement>('map-share').open) this.#budget();
+    }
+    if ($<HTMLDialogElement>('map-share').open) this.#renderShare();
     this.#renderPanel();
     const state = this.#store?.state,
       rows = this.#displayItems(),
       filter = $<HTMLInputElement>('map-item-search').value.toLowerCase();
-    const signature = JSON.stringify([state, rows, filter, this.#error, this.host.writable()]);
+    const signature = JSON.stringify([
+      state,
+      rows,
+      filter,
+      this.#error,
+      this.#importError,
+      this.#pluginError,
+      this.host.writable(),
+    ]);
     if (signature === this.#signature) return;
     this.#signature = signature;
-    $('map-workspace-error').textContent = this.#error;
-    $('map-workspace-error').hidden = !this.#error;
+    const problem = this.#error || this.#importError;
+    $('map-workspace-error').textContent = problem;
+    $('map-workspace-error').hidden = !problem;
+    $('plugin-error').textContent = this.#pluginError;
+    $('plugin-error').hidden = !this.#pluginError;
     this.map.setAnnotations(
       rows.map(row => ({
         key: row.key,

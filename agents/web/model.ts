@@ -58,14 +58,15 @@ export class ConfigModel {
       this.reset();
       return;
     }
-    // The same device moved on, by a save from another page or another app. Edits that it didn't
+    // The same device moved on, by a restart or by a save from another page or another app. Edits that it didn't
     // touch carry over; ones it did stay stale until they are discarded.
-    if (!this.stale || device !== this.#baseDevice || sync.boot !== this.#baseBoot) return;
+    if (!this.stale || device !== this.#baseDevice) return;
     const latest = draftFrom(sync.config, this.followsBrowser);
     const rebased = rebaseDraft(this.draft, this.saved, latest);
     if (!rebased) return;
     this.saved = latest;
     this.baseRevision = sync.revision;
+    this.#baseBoot = sync.boot;
     this.edit(rebased);
   }
   /** Replaces the draft. Putting every value back to the device's leaves nothing to save. */

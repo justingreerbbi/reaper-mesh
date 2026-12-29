@@ -4,6 +4,8 @@ import {
   EncryptionVault,
   ENCRYPTION_VAULT_KEY,
   ENCRYPTION_POLICY_KEY,
+  MAX_KEYS,
+  parseKeyBundle,
 } from '../../agents/web/encryption.ts';
 
 class MemoryStorage {
@@ -70,4 +72,36 @@ test('vault is locked after reload, wrong passphrases fail, and plaintext policy
     new TextDecoder().decode(reloaded.encrypt('public', 0, 'node-A', 'broadcast')),
     'public',
   );
+});
+
+test('keys past the old limit of 64 still load, with or without a PIN', () => {
+  for (const pin of [false, true]) {
+    const storage = new MemoryStorage();
+    const vault = new EncryptionVault(storage);
+    if (pin) vault.setPin('1234', '1234');
+    for (let i = 0; i < 70; i++) vault.generate(1);
+    const bundle = vault.exportBundle(1);
+    const reloaded = new EncryptionVault(storage);
+    if (pin) reloaded.unlock('1234');
+    assert.equal(reloaded.exportBundle(1), bundle);
+  }
+});
+
+test('a full key store gives up the oldest replaced keys and never a current one', () => {
+  const storage = new MemoryStorage();
+  const vault = new EncryptionVault(storage);
+  vault.generate(7);
+  const quiet = vault.exportBundle(7);
+  vault.generate(1);
+  const oldest = vault.encrypt('first', 1, 'node-A', 'broadcast');
+  for (let i = 0; i < MAX_KEYS; i++) vault.generate(1);
+  const reloaded = new EncryptionVault(storage);
+  assert.equal(reloaded.exportBundle(7), quiet);
+  assert.equal(reloaded.exportBundle(1), vault.exportBundle(1));
+  assert.equal(JSON.parse(storage.getItem(ENCRYPTION_VAULT_KEY)!).record.keys.length, MAX_KEYS);
+  assert.equal(reloaded.decrypt(oldest, 1, 'node-A', 'broadcast').state, 'key-needed');
+});
+
+test('a key code holding no key is refused in plain words', () => {
+  assert.throws(() => parseKeyBundle('RMKEY1.bnVsbA'), /^Error: Key transfer/);
 });

@@ -263,3 +263,18 @@ test('reopening after cleanup sends only a fresh handshake to the next port', as
   await first.adapter.disconnect();
   assert.equal(second.stats().closed, 1);
 });
+
+test('arrivals are handled and announced without waiting for the timer', async () => {
+  const f = fixture();
+  let arrivals = 0;
+  f.adapter.onReceive = () => arrivals++;
+  await f.adapter.connect(f.port, 'link-A');
+  await settle();
+  const sent = f.messages().length;
+  f.send(welcome);
+  await settle();
+  // No tick has run since the greeting, and the reply it leads to is already on the wire.
+  assert.equal(arrivals, 1);
+  assert.equal(f.messages().slice(sent).at(-1)?.type, 'sync');
+  await f.adapter.disconnect();
+});
