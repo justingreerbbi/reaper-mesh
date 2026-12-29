@@ -89,6 +89,9 @@ When Google Play approves the Android app, replace its "Coming soon" button on t
   installs on Windows and Linux.
 - **T1000-E (D57):** radio links with the ESP32 boards, Bluetooth pairing, the LED, button and
   battery voltage on the owner's unit; then a CI build so the live installer serves it.
+- **Heltec V4 (D64):** on the owner's unit, an install from the installer page, a portal session, the
+  SX1262 probe with the front-end amplifier powered, and the screen, button, LED, battery and
+  Bluetooth; then radio links with the other boards and a measurement of its output power.
 - **RAK4631 (D62):** an install from the installer page, radio links with the other boards,
   Bluetooth pairing and the LED on the owner's unit; battery voltage once its divider is checked
   against a meter.

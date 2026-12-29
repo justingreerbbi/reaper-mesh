@@ -22,6 +22,19 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Added:** the Heltec WiFi LoRa 32 V4 as an experimental board, `heltec-v4`, with firmware
+  `heltec-v4-reaper-mesh-v0.12.0` (D64). It reuses the V3's board code and adds three things only its
+  build turns on: the agent link over the ESP32-S3's native USB (the V4 has no serial bridge), a
+  radio bus that powers the front-end amplifier, and a cap of +9 dBm on the SX1262, about +20 to
+  +22 dBm at the antenna port by Heltec's figures, so high power does not overdrive the amplifier.
+  The installer and updater know its 16 MB flash. Its radio gate is open: the
+  owner confirmed the unit's 915 MHz model and antenna. No protocol or storage
+  change; other boards build as before. Verified: it builds, the V3 and T-Beam still build, and
+  host tests cover the updater's 16 MB checks; the owner's unit was identified read-only over USB,
+  installed with the updater (a build with the gate closed), and answered `hello` and `sync` over
+  native USB. Not verified: the
+  browser installer and a portal session on a V4, the amplifier, the screen and battery, and any
+  transmission or output power.
 - **Fixed:** following this browser's location is chosen for each board. **Position → This
   browser** was one setting for the whole browser, so after choosing it on one board, connecting any
   other board wrote this browser's location to that board and turned its position sharing on,

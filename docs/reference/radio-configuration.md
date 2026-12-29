@@ -16,10 +16,11 @@ The levels depend on the radio chip's driver, so boards with the same chip share
 | Radio chip (driver) | Boards | Low | Medium | High | Boost |
 | --- | --- | ---: | ---: | ---: | --- |
 | Semtech SX1262 | Heltec WiFi LoRa 32 V3, Heltec Wireless Stick V3, RAKwireless WisBlock RAK4631 | −9 dBm | +7 dBm | +22 dBm | Not available |
+| Semtech SX1262 with a front-end amplifier (D64) | Heltec WiFi LoRa 32 V4 | −9 dBm | 0 dBm | +9 dBm | Not available |
 | Semtech SX1276, PA_BOOST | LILYGO T-Beam V1.2 | +2 dBm | +10 dBm | +17 dBm | About 3 dB more at each level: +5, +13 and +20 dBm |
 | Semtech LR1110, high-power PA | Seeed SenseCAP T1000-E | −9 dBm | +7 dBm | +22 dBm | Not available |
 
-Values are nominal settings at the radio output, before antenna gain; they have not been measured on these units. Medium is halfway in dBm, not half the milliwatts.
+Values are nominal settings at the radio output, before antenna gain; they have not been measured on these units. On the Heltec V4 they are at the SX1262, before its front-end amplifier. The build caps the chip at +9 dBm (`REAPER_SX1262_MAX_DBM`), which by Heltec's conversion tables is about +20 to +22 dBm at the antenna port. Medium is halfway in dBm, not half the milliwatts.
 
 Boost is the SX1276's high-power mode. It raises the PA DAC (RegPaDac 0x87 instead of 0x84) and the current limit (140 mA instead of 100 mA), and leaves the output setting alone. The datasheet limits this mode to a 1% duty cycle, which the shared [airtime budget](#regional-bring-up-target) also holds to, and adds supply and antenna-mismatch conditions. It stays off until someone turns it on. The SX1262 and LR1110 drivers have no equivalent, so those boards report no boost and refuse it.
 

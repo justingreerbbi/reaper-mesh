@@ -1,0 +1,6 @@
+# Applied after ../heltec-v3/sdkconfig.defaults (see tools/build-firmware.sh). The V4's ESP32-S3R2
+# has 16 MB of external flash; Reaper keeps the V3's partition layout in its first 8 MB. The V3's
+# defaults already leave the console off, so the agent link has the USB Serial/JTAG to itself.
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=n
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../heltec-v3/partitions.csv"

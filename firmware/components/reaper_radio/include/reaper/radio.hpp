@@ -3,6 +3,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+// The highest SX1262 setting. A board with a front-end amplifier after the chip sets it lower in
+// its build, so High does not overdrive the amplifier (D64); other boards use the chip's +22 dBm.
+#ifndef REAPER_SX1262_MAX_DBM
+#define REAPER_SX1262_MAX_DBM 22
+#endif
 namespace reaper::radio {
 // Each operation must return within its bound, or permanently fail until reset.
 struct Bus {
@@ -21,12 +26,14 @@ struct Event {
 class Radio {
  public:
   explicit Radio(Bus& bus) : bus_(bus) {}
-  // SX1262 high-power PA: -9 to +22 dBm, with no boost mode.
+  // SX1262 high-power PA: -9 to +22 dBm (or the board's lower maximum), with no boost mode.
   static constexpr bool kHasBoost = false;
+  static constexpr int kMaxDbm = REAPER_SX1262_MAX_DBM;
   static constexpr int dbm(mesh::TxLevel level, bool = false) {
-    return mesh::tx_level_dbm(level, -9, 22);
+    return mesh::tx_level_dbm(level, -9, kMaxDbm);
   }
-  static_assert(22 <= mesh::kUs915Lab1.max_power_dbm);
+  static_assert(kMaxDbm > -9 && kMaxDbm <= 22);
+  static_assert(kMaxDbm <= mesh::kUs915Lab1.max_power_dbm);
   bool configure(mesh::TxLevel level, bool boost, bool receive, bool transmit);
   void stop();
   Start transmit(const std::uint8_t*, std::size_t, std::uint64_t now_ms);

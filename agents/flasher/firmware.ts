@@ -44,6 +44,8 @@ export const SUPPORTED: Record<string, { chip: string; flashSize: string; offset
     flashSize: '8MB',
     offsets: [0x0, 0x8000, 0x10000, 0x21a000],
   },
+  // 16 MB of flash, with the V3's layout in the first 8 MB (D64).
+  'heltec-v4': { chip: 'ESP32-S3', flashSize: '16MB', offsets: [0x0, 0x8000, 0x10000, 0x21a000] },
   'tbeam-v12': { chip: 'ESP32', flashSize: '4MB', offsets: [0x1000, 0x8000, 0x10000, 0x21a000] },
   // One application image, right after the board's SoftDevice; see NRF_BOARDS in nrf-dfu.ts.
   't1000-e': { chip: 'nRF52840', flashSize: '1MB', offsets: [0x27000] }, // S140 v7.3.0 (D57)

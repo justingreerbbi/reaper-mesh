@@ -16,6 +16,9 @@ case "$board" in
     exit 2
     ;;
 esac
+# Zephyr reads an exported BOARD as its own board name, over the one each CMakeLists.txt sets. CI
+# exports one with our board ID.
+unset BOARD
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 tools="$repo_root/.tools"
 lock="$repo_root/firmware/zephyr.lock.json"

@@ -22,8 +22,8 @@ RAK4631** use their own bootloaders instead: see [T1000-E](#seeed-sensecap-t1000
 
 1. Open the installer: **<https://reapermesh.com/flash/>**, or
    **Device → Install or update firmware** in the web portal.
-2. **Choose your board** from the list (Heltec WiFi LoRa 32 V3, Wireless Stick V3 or T-Beam
-   V1.2). Each shows the firmware version it will install.
+2. **Choose your board** from the [board list](../boards/README.md). Each shows the firmware
+   version it will install.
 3. Plug the board in with a USB **data** cable and close the web portal or anything else using
    it.
 4. Select **Connect and install**, pick the board's port in the browser's list, and keep it
@@ -74,6 +74,7 @@ the ignored `.tools/` folder. It does not touch anything outside the repository.
 | --- | --- | --- |
 | Heltec V3 | `bash tools/build-firmware.sh` | `build/heltec-v3/reaper-manifest.json` |
 | Wireless Stick V3 | `bash tools/build-firmware.sh heltec-stick-v3` | `build/heltec-stick-v3/reaper-manifest.json` |
+| Heltec V4 | `bash tools/build-firmware.sh heltec-v4` | `build/heltec-v4/reaper-manifest.json` |
 | T-Beam V1.2 | `bash tools/build-firmware.sh tbeam-v12` | `build/tbeam-v12/reaper-manifest.json` |
 
 The build writes a manifest that records each image's size, hash and flash address, the source
@@ -87,7 +88,7 @@ Validate the build without opening any device:
 python3 tools/update-firmware.py
 ```
 
-For the T-Beam, add `--manifest build/tbeam-v12/reaper-manifest.json`.
+For another board, add its manifest, for example `--manifest build/tbeam-v12/reaper-manifest.json`.
 
 ### 4. Install
 
@@ -99,7 +100,10 @@ python3 tools/update-firmware.py --flash --port /dev/cu.usbserial-0001
 ```
 
 Find the port with `ls /dev/cu.*` on macOS or `ls /dev/ttyUSB* /dev/ttyACM*` on Linux. The
-Heltec's CP2102 usually shows as `usbserial-…`; the T-Beam's CH9102 as `wchusbserial…`.
+Heltec's CP2102 usually shows as `usbserial-…`; the T-Beam's CH9102 as `wchusbserial…`. The
+Heltec V4 has no bridge: its native USB shows as `usbmodem…`, the same name nRF52840 boards get,
+so check which board is plugged in. The updater refuses a port whose chip or flash size does not
+match the manifest.
 
 The updater shows progress and verifies every image after writing it.
 
@@ -114,6 +118,20 @@ Open the web portal, connect over USB, and check on the **Device** tab that:
 A freshly flashed board is silent until it has a region, its radio is in Mesh and you have
 chosen a radio network. The **Device** tab lists those steps under **Finish setting up**; see
 [Setting up a new board](web-portal.md#setting-up-a-new-board).
+
+## Heltec WiFi LoRa 32 V4
+
+The V4 (D64, experimental) installs like the other ESP32 boards, from the browser installer or
+the updater, with `--manifest build/heltec-v4/reaper-manifest.json`. The installer serves it once
+CI has built it from `main`.
+
+- Its USB-C port is the ESP32-S3's own USB, so the installer and updater restart it into the ROM
+  loader themselves. If that fails, hold **PRG**, tap **RST**, release PRG and run the install
+  again: the port can come back under a new name.
+- Installing over Heltec's factory firmware replaces it, and neither tool saves it first. To keep
+  a copy, read the flash with esptool's `read_flash` before installing.
+- Attach a 915 MHz antenna before turning the radio on. The front-end amplifier must never transmit
+  without one.
 
 ## Seeed SenseCAP T1000-E
 
@@ -199,7 +217,8 @@ The command-line updater (`tools/update-firmware.py`) refuses to write unless ev
 - **Source:** the build is from a clean, committed tree, with supported protocol and storage
   schemas and the pinned SDK.
 - **Target:** the board's chip and flash size match the manifest (ESP32-S3 with 8 MB for the
-  Heltec, ESP32 with 4 MB for the T-Beam). Wrong targets fail closed.
+  Heltec V3 boards, ESP32-S3 with 16 MB for the Heltec V4, ESP32 with 4 MB for the T-Beam). Wrong
+  targets fail closed.
 - **Images:** every path, flash offset, size and SHA-256 hash, the ESP image checksums, and the
   fixed partition table.
 - **Security:** secure boot and flash encryption are off, read without changing any eFuse.
@@ -212,7 +231,7 @@ the whole chip. Checksums detect corruption; they do not prove who built the fir
 
 | Option | Use |
 | --- | --- |
-| `--manifest PATH` | Choose a board's manifest (required for the T-Beam) |
+| `--manifest PATH` | Choose a board's manifest (required for every board except the Heltec V3) |
 | `--flash --port PORT` | Install to that port |
 | `--allow-dirty` | Allow a build from uncommitted changes, for local development only. It prints a warning and is never a release build |
 | `--python PATH` | Use another Python environment that has esptool 4.12.0 |

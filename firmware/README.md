@@ -10,11 +10,12 @@ This directory contains the portable C++17 protocol/configuration/session compon
 | `components/` | Portable components shared by every board and by host tests |
 | `app/` | Shared board application: `main.cpp`, NVS storage, mesh service, Bluetooth link, device UI, and the `radio_bus.hpp`, `status_display.hpp`, `board_input.hpp` and `board_power.hpp` interfaces |
 | `heltec-v3/`, `heltec-stick-v3/`, `tbeam-v12/` | One ESP-IDF project per ESP32 board. `heltec-stick-v3/` reuses `heltec-v3/main/`'s board files, adds its own profile, and builds the compact 64 × 32 display layout (`REAPER_DISPLAY_64X32`), and its SDK defaults layer on the V3's: `main/` holds the board profile (`board_profile.hpp` or `tbeam_profile.hpp`) and the board's implementations of those interfaces; its `CMakeLists.txt` compiles them together with `app/` |
+| `heltec-v4/` | The Heltec WiFi LoRa 32 V4's ESP-IDF project (D64). It reuses `heltec-v3/main/`'s button, LED, battery and screen files and layers its SDK defaults on the V3's (16 MB flash, same partitions). Its own files are the profile and a radio bus that also powers the front-end amplifier. Its build sets `REAPER_USB_SERIAL_JTAG` (the agent link uses the chip's native USB instead of UART0) and `REAPER_SX1262_MAX_DBM=9`. Build with `bash tools/build-firmware.sh heltec-v4` |
 | `t1000-e/` | The T1000-E's Zephyr application: board definition and devicetree, and its USB, storage, radio bus, Bluetooth, button, LED and battery adapters around the shared `mesh_service`. Build with `tools/bootstrap-zephyr.sh`, then `tools/build-zephyr.sh t1000-e` |
 | `rak4631/` | The RAKwireless WisBlock RAK4631's Zephyr application: its board definition and devicetree, SX1262 bus, LED and radio gate; everything else comes from `t1000-e/src/` (D62). Build with `tools/build-zephyr.sh rak4631` |
 | `tests/` | Host tests and stubs for the standalone CMake/CTest build |
 
-Board differences that remain inside `app/` are selected with a board define such as `REAPER_TBEAM_V12`, `REAPER_T1000_E` or `REAPER_RAK4631`. A new board gets its own folder with a profile and the board implementations; it should not need to copy `app/`.
+Board differences that remain inside `app/` are selected with a board define such as `REAPER_TBEAM_V12`, `REAPER_T1000_E` or `REAPER_RAK4631`, or a feature define a board's build sets, such as `REAPER_USB_SERIAL_JTAG`. A new board gets its own folder with a profile and the board implementations; it should not need to copy `app/`.
 
 ## Build and test
 

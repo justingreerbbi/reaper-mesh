@@ -1,6 +1,6 @@
 # Current status
 
-Last updated: December 10, 2026.
+Last updated: December 29, 2026.
 
 This page answers one question: **what works right now, and how do we know?** Edit it in place
 when that changes. Plans belong in the [roadmap](roadmap.md) and release notes in the
@@ -49,6 +49,7 @@ on each. **Experimental** boards have not yet exchanged radio messages with the 
 | --- | --- | --- | --- |
 | [Heltec WiFi LoRa 32 V3](../boards/heltec-v3.md) | Supported | Everything in the table above, as the main bench board: messaging, relay, channels, discovery, team networks, Bluetooth, screen and LED, USB updater installs | Battery voltage against a meter; the browser installer on this board |
 | [Heltec Wireless Stick V3](../boards/heltec-stick-v3.md) | Supported | Over the air with the T-Beam: direct both ways with acknowledgment, Public and channel broadcasts, invites, encryption, discovery both ways. Over USB: identity, SX1262 probe, local delivery, settings storage. The owner confirmed the compact screen shows content (D55) | Every compact page and the pairing passkey on screen; Bluetooth pairing; the LED, battery voltage and button gestures; installing from the browser installer |
+| [Heltec WiFi LoRa 32 V4](../boards/heltec-v4.md) | Experimental | Builds (D64). On the owner's unit (December 10), read-only over USB: an ESP32-S3 with 2 MB embedded PSRAM and 16 MB flash, running Heltec's `heltec_wifi_lora_32_V4` factory test image. Installed on that unit the same day with the command-line updater (all four images verified by the ROM); after reset it answered `hello` and `sync` over native USB with firmware `heltec-v4-reaper-mesh-v0.12.0` and an empty configuration. Host tests for the updater's 16 MB checks | The browser installer and a portal session on the V4, the SX1262 probe with the front-end amplifier powered, the screen, button, LED and battery, Bluetooth, and any transmission, radio link or output power. The build installed on it has the radio gate closed; the gate is open in the source since December 29. Which hardware version and amplifier the unit has |
 | [LILYGO T-Beam V1.2](../boards/tbeam-v12.md) | Supported | Messaging, relay, channels, discovery, team networks and screen with the Heltec V3; every power level with and without boost; battery percent and plugged-in indicator | Measured output power; GPS (deferred) |
 | [Seeed SenseCAP T1000-E](../boards/t1000-e.md) | Experimental | On the owner's unit (November 17): a first install over Meshtastic and updates, from the installer page (owner-reported) and with `tools/hardware-nrf-install.ts`; USB sessions; the LR1110 probe (TCXO at 1.6 V, no errors); US receive mode; settings kept across reconnects, updates and restarts; a phone paired over Bluetooth and the app connects and sends messages through it (owner-reported) (D57). Host tests for the LR1110 driver and the DFU protocol | Transmitting and radio links with the other boards; the LED, button and battery voltage; PSA Crypto against the frame fixtures on the board |
 | [RAKwireless WisBlock RAK4631](../boards/rak4631.md) | Experimental | On the owner's unit (December 10), with the installer's DFU code run from `tools/hardware-nrf-install.ts`: a first install over Meshtastic 2.5.8 and an update started by the 1200-baud restart, neither touching the bootloader (0.4.3) or SoftDevice (S140 v6.1.1); the identity request answers `rak4631-reaper-mesh-v0.12.0`; the SX1262 probe passes (TCXO at 1.8 V, no errors); US receive mode, where it counted one valid frame from an unidentified transmitter; settings kept across the update (D62). Reproducible build. Host tests for the DFU protocol | The installer page itself; transmitting and radio links with the other boards; Bluetooth pairing; the LED; battery measurement (not built); PSA Crypto against the frame fixtures on the board |
@@ -79,15 +80,18 @@ the current settings from the board rather than this table.
 | LILYGO T-Beam V1.2, second unit (ESP32, SX1276, AXP2101) | `tbeam-reaper-mesh-v0.12.0`, the published CI build (December 10, replacing Meshtastic) | `/dev/cu.wchusbserial57700003121` |
 | Heltec Wireless Stick V3 (ESP32-S3, SX1262, US/915) | `heltec-stick-reaper-mesh-v0.11.1` | `/dev/cu.usbserial-0001` (the same name the Heltec V3 gets) |
 | Seeed SenseCAP T1000-E (nRF52840, LR1110, US/915) | `t1000e-reaper-mesh-v0.11.1` (local development build) | `/dev/cu.usbmodem2101` |
+| Heltec WiFi LoRa 32 V4 (ESP32-S3R2, SX1262 with a front-end amplifier, US/915) | `heltec-v4-reaper-mesh-v0.12.0` a local development build from December 10 with the radio gate closed (source `d78262e` plus changes); the factory test image's first 2.6 MB are backed up | `/dev/cu.usbmodem101` (the name the RAK4631 gets when it is plugged in instead) |
 | RAKwireless WisBlock RAK4631 (nRF52840, SX1262, US/915), base board not identified | `rak4631-reaper-mesh-v0.12.0`, a local build of the `feat/rak4631` branch (December 10, replacing Meshtastic 2.5.8) | `/dev/cu.usbmodem101` |
 
 The Heltec V3 and T-Beam run local development builds on `9e17ca9` with uncommitted changes
 (November 7), and both antennas are owner-confirmed. The Wireless Stick V3 runs a local
 development build of `02db7a5` with its radio gate opened (November 8); its US/915 model and
 antenna are owner-confirmed. The T1000-E's US/915 MHz model and built-in antenna are
-owner-confirmed (November 17), and the RAK4631's US/915 MHz model and LoRa antenna (December 10).
+owner-confirmed (November 17), and the RAK4631's US/915 MHz model and LoRa antenna (December 10)
+and the Heltec V4's 915 MHz model and antenna (December 29).
 The RAK4631's Meshtastic flash is backed up in `build/backups/` (from its bootloader drive's
-`CURRENT.UF2`, `0x1000`–`0xea000`).
+`CURRENT.UF2`, `0x1000`–`0xea000`), and so is the Heltec V4's factory flash (`0x0`–`0x290000`, read
+with esptool).
 
 ## Field qualification
 
@@ -115,7 +119,7 @@ three board builds, and passed on `main` at `31abc1b`, which the site deploys on
 - More than one board at a time in the browser (needs per-device journaling).
 - Code plugins such as weather radar, ADS-B and APRS (needs the sandbox design first, D40).
 - Processor sleep modes.
-- EU transmission and other boards.
+- EU transmission and other boards. The Heltec V4's full 28 dBm amplifier output (D64).
 - Signed releases, automatic rollback and a published support policy.
 - The rest of the security model (D50): rekeying and relay status (step 2b), background
   delivery in the mobile app (3), private direct messages (4), channel rotation (5), full team

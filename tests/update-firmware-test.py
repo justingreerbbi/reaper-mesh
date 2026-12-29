@@ -19,9 +19,9 @@ updater = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(updater)
 
 
-def esp_image(payload=b"test"):
+def esp_image(payload=b"test", flash_byte=0x30):
     data = bytearray(24)
-    data[:4] = b"\xe9\x01\x02\x30"
+    data[:4] = bytes([0xE9, 1, 2, flash_byte])
     struct.pack_into("<H", data, 12, 9)
     data[23] = 1
     data += struct.pack("<II", 0x3FC88000, len(payload)) + payload
@@ -127,6 +127,23 @@ class UpdateTests(unittest.TestCase):
         self.manifest["target"] = "esp32"
         with self.assertRaisesRegex(ValueError, "wrong board/target"):
             self.validate()
+
+    def test_heltec_v4_needs_its_16mb_flash_settings_and_images(self):
+        self.manifest["board"] = "Heltec WiFi LoRa 32 V4"
+        with self.assertRaisesRegex(ValueError, "unsupported flash settings"):
+            self.validate()
+        self.manifest["flash_settings"]["flash_size"] = "16MB"
+        with self.assertRaisesRegex(ValueError, "flash mode/size/frequency"):
+            self.validate()
+        for offset in (0, 0x10000):
+            self.artifact(offset, esp_image(flash_byte=0x40))
+        _, images = self.validate()
+        self.assertEqual(images[0x10000], esp_image(flash_byte=0x40))
+        security = "esptool.py v4.12.0\nFlags: 0x00000000 (0b0)\nSecure Boot: Disabled\nFlash Encryption: Disabled\n"
+        flash = "esptool.py v4.12.0\nChip is ESP32-S3 (QFN56)\nDetected flash size: 16MB\n"
+        updater.preflight(flash, security, "esp32s3", "16MB")
+        with self.assertRaises(ValueError):
+            updater.preflight(flash.replace("16MB", "8MB"), security, "esp32s3", "16MB")
 
     def test_paths_offsets_and_hashes(self):
         for key, value in [

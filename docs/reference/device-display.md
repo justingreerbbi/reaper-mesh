@@ -32,6 +32,7 @@ Presses are debounced for 30 ms. During the startup sequence, any button skips t
 | LILYGO T-Beam V1.2 | Middle button, GPIO38 (active low, board pull-up) | PWR short press: next page. Read from the AXP2101 power-key interrupt: enable INTEN2 `0x41` bit 3, poll INTSTS2 `0x49` bit 3 every 50 ms and clear it by writing 1. Holding PWR about 6 s still powers the board off in hardware. |
 | Heltec WiFi LoRa 32 V3 | PRG button, GPIO0 (active low, internal pull-up) | None |
 | Heltec Wireless Stick V3 | PRG button, GPIO0, as on the WiFi LoRa 32 V3 | None |
+| Heltec WiFi LoRa 32 V4 | PRG button, GPIO0, as on the WiFi LoRa 32 V3 | None |
 | Seeed SenseCAP T1000-E | Its only button, P0.06 (active high, pull-down) | None. No screen, so only the 5 s and 15 s Bluetooth holds do anything; the portal shows the pairing passkey |
 | RAKwireless WisBlock RAK4631 | None: the WisBlock core has no user button, only the base board's reset button | None. No gestures; Bluetooth pairing is opened, and its passkey shown, in the portal over USB |
 
@@ -102,7 +103,7 @@ The bolt means plugged in (USB power present), whether or not the battery is cha
 | Board | Source | State |
 | --- | --- | --- |
 | LILYGO T-Beam V1.2 | AXP2101, read only every 2 s while the screen is on: STATUS1 `0x00` bit 5 VBUS good (plugged in) and bit 3 battery present, `0x18` bit 3 fuel gauge enabled, `0xA4` fuel-gauge percent. The percent is shown only when a battery is present and the gauge is enabled. | Built in `v0.2.0`; owner confirmed the percent with a battery and the bolt and `USB` without one |
-| Heltec WiFi LoRa 32 V3 and Wireless Stick V3 | Calibrated ADC1 channel 0 (GPIO1), 390 kΩ / 100 kΩ divider gated by GPIO37. Sixteen samples at each control level account for opposite gate polarities on V3.1/V3.2; the divider is disabled between two-second polls. Only 2.5–4.5 V readings are displayed. | Implemented in `v0.6.1`; measured voltage, not an estimated percentage. No USB-sense or battery-presence input: the charger can energize the measured rail even without a battery. Hardware measurement accuracy remains unqualified. |
+| Heltec WiFi LoRa 32 V3, Wireless Stick V3 and WiFi LoRa 32 V4 | Calibrated ADC1 channel 0 (GPIO1), 390 kΩ / 100 kΩ divider gated by GPIO37. Sixteen samples at each control level account for opposite gate polarities on V3.1/V3.2 (the V4's datasheet says to drive it high); the divider is disabled between two-second polls. Only 2.5–4.5 V readings are displayed. | Implemented in `v0.6.1`; measured voltage, not an estimated percentage. No USB-sense or battery-presence input: the charger can energize the measured rail even without a battery. Hardware measurement accuracy remains unqualified. |
 | Seeed SenseCAP T1000-E | SAADC on P0.02 (AIN0) behind a 2:1 divider, read every 2 s; USB power on P0.05. Voltage only, no fuel gauge. No screen, so nothing is drawn | Built; not checked against a meter |
 | RAKwireless WisBlock RAK4631 | None yet. The battery reaches P0.05 (AIN3) through a divider on the core, but the divider has not been checked against a meter, so nothing is read or reported | Not built |
 
@@ -138,6 +139,7 @@ Each board has other lights that firmware does not control. From the manufacture
 | --- | --- | --- | --- |
 | Heltec WiFi LoRa 32 V3 | White, LED2, on GPIO35 through 330 Ω | High | Orange, LED1, driven by the charger (`CHRG`) |
 | Heltec Wireless Stick V3 | GPIO35, driven as on the WiFi LoRa 32 V3 | High | Check the board's schematic; not yet observed on hardware |
+| Heltec WiFi LoRa 32 V4 | GPIO35 (Heltec's pin definitions), driven as on the WiFi LoRa 32 V3 | High | Not yet observed on hardware |
 | LILYGO T-Beam V1.2 | Red, LED_G5, on GPIO4 through 1 kΩ to 3.3 V | Low | Red, LED_G2, driven by the GPS module's time pulse; blue, LED_G4, on the AXP2101's `CHGLED` output |
 
 Sources: the [Heltec V3.2 schematic](https://resource.heltec.cn/download/WiFi_LoRa_32_V3/WiFi_LoRa_32_V3.2_Schematic_Diagram.pdf)

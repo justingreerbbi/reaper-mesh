@@ -39,6 +39,16 @@ BOARDS = {
         "reset_gpio": 12,
         "display": None,
     },
+    # Native USB (the ESP32-S3's USB Serial/JTAG), so no UART pins; SSD1315 on the V3's display pins.
+    "heltec-v4": {
+        "name": "Heltec WiFi LoRa 32 V4",
+        "target": "esp32s3",
+        "prefix": "heltec-v4-reaper-mesh-",
+        "profile": "firmware/heltec-v4/main/board_profile.hpp",
+        "uart": None,
+        "reset_gpio": 12,
+        "display": {**HELTEC_DISPLAY, "controller": "SSD1315"},
+    },
     "tbeam-v12": {
         "name": "LILYGO T-Beam V1.2",
         "target": "esp32",
@@ -108,7 +118,10 @@ manifest = {
     "config_schema": 1,
     "record_schema": 8,
     "radio_protocol": 2,
-    "uart": {"baud": 115200, "tx_gpio": spec["uart"][0], "rx_gpio": spec["uart"][1]},
+    "uart": {"baud": 115200, "tx_gpio": spec["uart"][0], "rx_gpio": spec["uart"][1]}
+    if spec["uart"]
+    else None,
+    "usb": "uart-bridge" if spec["uart"] else "usb-serial-jtag",
     "radio": {
         "protocol": 1,
         "receive_supported": True,
