@@ -214,7 +214,7 @@ int main(int argc, char** argv) {
     snapshot.settings.discovery = {true, true, 60};
     std::array<std::uint8_t, d::kMaxRecord> bytes{};
     std::size_t size = 0;
-    CHECK(d::encode_record(snapshot, bytes.data(), bytes.size(), size) && bytes[2] == 3);
+    CHECK(d::encode_record(snapshot, bytes.data(), bytes.size(), size) && bytes[2] == 9);
     d::Snapshot decoded{};
     CHECK(d::decode_record(bytes.data(), size, decoded) && decoded.settings.discovery.respond &&
           decoded.settings.discovery.interval == 60);

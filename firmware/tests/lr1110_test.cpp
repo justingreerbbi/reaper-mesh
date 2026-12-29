@@ -26,6 +26,8 @@ struct Chip : r::Bus {
   std::array<std::uint8_t, 8> rf_switch{};
   std::array<std::uint8_t, 4> pa{};
   std::uint8_t packet_size = 0, sf = 0, bw = 0, cr = 0;
+  bool channel_active = false, boosted = false;
+  std::array<std::uint8_t, 3> cad{}, packet_status{};
   unsigned tx = 0, rx = 0, calibrations = 0;
   std::array<std::uint8_t, 256> tx_buffer{}, rx_buffer{};
   std::uint8_t rx_size = 0, rx_start = 0;
@@ -37,6 +39,7 @@ struct Chip : r::Bus {
     return !failed;
   }
   void off() override { off_called = true; }
+  void pause(std::uint32_t) override {}
   static std::uint32_t word(const std::uint8_t* b) {
     return std::uint32_t(b[0]) << 24 | std::uint32_t(b[1]) << 16 | std::uint32_t(b[2]) << 8 | b[3];
   }
@@ -111,6 +114,18 @@ struct Chip : r::Bus {
       case 0x0203:
         read({rx_size, rx_start});
         break;
+      case 0x0204:
+        read({packet_status[0], packet_status[1], packet_status[2]});
+        break;
+      case 0x020d:
+        std::memcpy(cad.data(), a, 3);
+        break;
+      case 0x0218:
+        irq |= 1u << 8 | (channel_active ? 1u << 9 : 0);
+        break;
+      case 0x0227:
+        boosted = a[0] == 1;
+        break;
       case 0x0209:
         ++rx, mode = 5;
         break;
@@ -164,7 +179,7 @@ int main(int argc, char** argv) {
   r::Lr1110 radio(chip, kWiring);
   const auto packet = bytes();
   if (scenario == "receive") {
-    CHECK(radio.configure(m::TxLevel::Low, false, true, false));
+    CHECK(radio.configure(m::kFastProfile, m::TxLevel::Low, false, true, false));
     // Board wiring reaches the chip unchanged; the modem matches the SX1262 boards.
     CHECK(chip.tcxo == 0x00 && chip.rf_switch[0] == 0x0f && chip.rf_switch[2] == 0x09 &&
           chip.rf_switch[3] == 0x0b && chip.rf_switch[4] == 0x0a && chip.rf_switch[6] == 0x04);
@@ -180,14 +195,17 @@ int main(int argc, char** argv) {
     chip.irq = (1 << 3) | (1 << 7);  // RX done with a CRC error
     CHECK(!radio.poll(1).received && chip.irq == 0);
     chip.irq = 1 << 3;
+    chip.packet_status = {180, 20, 184};  // -90 dBm, 5 dB
     auto result = radio.poll(2);
+    CHECK(chip.boosted && result.signal.rssi == 110 && result.signal.snr == 148);
     CHECK(result.received && result.size == packet.size());
     CHECK(std::memcmp(result.bytes.data(), packet.data(), packet.size()) == 0);
     chip.rx_buffer[4] ^= 1;  // Not a version 2 frame. Authentication happens above the driver.
     chip.irq = 1 << 3;
     CHECK(!radio.poll(3).received);
   } else if (scenario == "tx") {
-    CHECK(radio.configure(m::TxLevel::High, false, true, true) && chip.power_set == 22);
+    CHECK(radio.configure(m::kFastProfile, m::TxLevel::High, false, true, true) &&
+          chip.power_set == 22);
     CHECK(radio.transmit(packet.data(), packet.size(), 0) == r::Start::Started);
     CHECK(chip.tx == 1 && chip.packet_size == packet.size() &&
           std::memcmp(chip.tx_buffer.data(), packet.data(), packet.size()) == 0);
@@ -200,21 +218,39 @@ int main(int argc, char** argv) {
     const auto late = radio.poll(1103);
     CHECK(late.tx_done && !late.tx_success);
     CHECK(radio.transmit(packet.data(), 3, 1200) == r::Start::Rejected);
+  } else if (scenario == "range") {
+    CHECK(radio.configure(m::kLongProfile, m::TxLevel::High, false, true, true));
+    CHECK(chip.sf == 11 && chip.bw == 6 && chip.cad[0] == 2 && chip.cad[1] == 79);
+    chip.channel_active = true;
+    CHECK(radio.transmit(packet.data(), packet.size(), 1000) == r::Start::Wait && chip.tx == 0);
+    CHECK(chip.mode == 5);  // Listening again.
+    chip.channel_active = false;
+    CHECK(radio.transmit(packet.data(), packet.size(), 1600) == r::Start::Started);
+    CHECK(!radio.poll(3400).tx_done);
+    chip.irq = 1 << 2;
+    CHECK(radio.poll(3401).tx_success);
+    chip.irq = 1 << 5;  // A header: a frame is arriving, and is not cut off.
+    radio.poll(5000);
+    CHECK(radio.transmit(packet.data(), packet.size(), 5500) == r::Start::Wait);
   } else if (scenario == "faults") {
-    CHECK(!radio.configure(static_cast<m::TxLevel>(3), false, true, true) && chip.tx == 0);
-    CHECK(!radio.configure(m::TxLevel::Low, true, true, true));  // No boost on this chip.
-    chip.type = 0x03;  // An LR1121 is not this board's chip.
-    CHECK(!radio.configure(m::TxLevel::Low, false, true, true) && radio.chip_mode() == 3);
+    CHECK(!radio.configure(m::kFastProfile, static_cast<m::TxLevel>(3), false, true, true) &&
+          chip.tx == 0);
+    CHECK(!radio.configure(m::kFastProfile, m::TxLevel::Low, true, true,
+                           true));  // No boost on this chip.
+    chip.type = 0x03;               // An LR1121 is not this board's chip.
+    CHECK(!radio.configure(m::kFastProfile, m::TxLevel::Low, false, true, true) &&
+          radio.chip_mode() == 3);
     chip.type = 0x01;
     chip.firmware = 0x0302;  // Too old to set the Reaper sync word.
-    CHECK(!radio.configure(m::TxLevel::Low, false, true, true) && radio.firmware() == 0x0302 &&
-          chip.rx == 0);
+    CHECK(!radio.configure(m::kFastProfile, m::TxLevel::Low, false, true, true) &&
+          radio.firmware() == 0x0302 && chip.rx == 0);
     chip.firmware = 0x0401;
     chip.tcxo_fails = true;  // A wrong TCXO supply leaves the radio off and says why.
-    CHECK(!radio.configure(m::TxLevel::Low, false, true, true) && radio.device_errors() == 0x20 &&
-          !radio.healthy() && chip.rx == 0);
+    CHECK(!radio.configure(m::kFastProfile, m::TxLevel::Low, false, true, true) &&
+          radio.device_errors() == 0x20 && !radio.healthy() && chip.rx == 0);
     chip.tcxo_fails = false;
-    CHECK(radio.configure(m::TxLevel::Medium, false, true, true) && chip.power_set == 7);
+    CHECK(radio.configure(m::kFastProfile, m::TxLevel::Medium, false, true, true) &&
+          chip.power_set == 7);
     CHECK(r::Lr1110::dbm(m::TxLevel::Low) == -9 && r::Lr1110::dbm(m::TxLevel::Medium) == 7 &&
           r::Lr1110::dbm(m::TxLevel::High) == 22 && !r::Lr1110::kHasBoost);
     CHECK(radio.transmit(packet.data(), packet.size(), 0) == r::Start::Started);

@@ -9,6 +9,10 @@ class RadioBus : public reaper::radio::Bus {
   bool transfer(const std::uint8_t*, std::uint8_t*, std::size_t) override;
   bool reset() override;
   void off() override;
+  void pause(std::uint32_t ms) override;
+#ifdef REAPER_HELTEC_V4
+  void transmitting(bool) override;
+#endif
   std::uint8_t last_command() const { return last_command_; }
 
  private:

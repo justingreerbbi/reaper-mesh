@@ -9,15 +9,18 @@
 // KCT8103L on 4.3. Heltec's own pin table and library (D64):
 // - GPIO7 switches the module's supply (VFEM_Ctrl), and must come up before its control inputs.
 // - GPIO2 is the module's enable (CSD) on both versions.
-// - GPIO46 (GC1109) and GPIO5 (KCT8103L) select the amplifier for transmit. Heltec's library leaves
-//   them high, and on the other version each is a free header pin.
-// - The SX1262's DIO2 switches the module between receive and transmit (CTX), as it switches the
-//   V3's RF switch.
+// - GPIO46 (GC1109) selects the amplifier for transmit, and Heltec's library leaves it high.
+// - GPIO5 (KCT8103L) is that module's transmit select. High while receiving bypasses its
+//   low-noise amplifier, so it is high only while the SX1262 transmits (D66).
+// - On the other version each of those two is a free header pin.
+// - The SX1262's DIO2 switches the module between receive and transmit, as it switches the V3's
+//   RF switch.
 // The module is powered while the radio runs: reset() powers it before releasing the SX1262 from
 // reset, and off(), which the driver calls whenever it stops the radio, powers it down.
 namespace {
 constexpr gpio_num_t kSupply = GPIO_NUM_7;
-constexpr gpio_num_t kControls[] = {GPIO_NUM_2, GPIO_NUM_46, GPIO_NUM_5};
+constexpr gpio_num_t kControls[] = {GPIO_NUM_2, GPIO_NUM_46};
+constexpr gpio_num_t kTransmitSelect = GPIO_NUM_5;
 
 void front_end_on() {
   gpio_set_level(kSupply, 1);
@@ -28,6 +31,7 @@ void front_end_on() {
 }
 
 void front_end_off() {
+  gpio_set_level(kTransmitSelect, 0);
   for (const auto pin : kControls)
     gpio_set_level(pin, 0);
   gpio_set_level(kSupply, 0);
@@ -39,7 +43,8 @@ bool RadioBus::begin() {
   if (gpio_set_direction(GPIO_NUM_12, GPIO_MODE_OUTPUT) != ESP_OK ||
       gpio_set_direction(GPIO_NUM_13, GPIO_MODE_INPUT) != ESP_OK ||
       gpio_set_direction(GPIO_NUM_14, GPIO_MODE_INPUT) != ESP_OK ||
-      gpio_set_direction(kSupply, GPIO_MODE_OUTPUT) != ESP_OK)
+      gpio_set_direction(kSupply, GPIO_MODE_OUTPUT) != ESP_OK ||
+      gpio_set_direction(kTransmitSelect, GPIO_MODE_OUTPUT) != ESP_OK)
     return false;
   for (const auto pin : kControls)
     if (gpio_set_direction(pin, GPIO_MODE_OUTPUT) != ESP_OK)
@@ -116,4 +121,10 @@ bool RadioBus::reset() {
 void RadioBus::off() {
   gpio_set_level(GPIO_NUM_12, 0);
   front_end_off();
+}
+void RadioBus::pause(std::uint32_t ms) {
+  vTaskDelay(pdMS_TO_TICKS(ms) ? pdMS_TO_TICKS(ms) : 1);
+}
+void RadioBus::transmitting(bool on) {
+  gpio_set_level(kTransmitSelect, on ? 1 : 0);
 }

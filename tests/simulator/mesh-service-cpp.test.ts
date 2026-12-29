@@ -58,6 +58,7 @@ execFileSync(
     'firmware/tests/crypto_host/crypto_host.cpp',
     'firmware/components/reaper_mesh/mesh.cpp',
     'firmware/components/reaper_device/discovery.cpp',
+    'firmware/components/reaper_device/link_test.cpp',
     'firmware/components/reaper_device/network.cpp',
     'firmware/components/reaper_device/messages.cpp',
     'firmware/components/reaper_device/inbox.cpp',
@@ -81,6 +82,8 @@ for (const [scenario, description] of Object.entries({
   unset: 'stays silent until a network is chosen',
   teamrelay: 'relays with only the relay key, and needs the team key to read or send',
   rotation: 'keeps messages going across an epoch change, and forwards each proof at most once',
+  linktest: 'answers link tests with no agent attached, and measures its own',
+  longrange: 'follows the stored preset, and its longer waits',
   detached: 'sends no beacons or discovery replies without an agent attached',
 })) {
   test(`Board mesh service ${description}`, () => {

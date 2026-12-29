@@ -1,5 +1,6 @@
 #include "reaper/radio.hpp"
 #include "sx126x.h"
+#include <array>
 #include <iostream>
 #include <vector>
 #include <string>
@@ -15,7 +16,10 @@ namespace m = reaper::mesh;
     }                                                         \
   } while (false)
 struct Bus : r::Bus {
-  bool fail = false, off_called = false;
+  bool fail = false, off_called = false, channel_active = false, cad_stuck = false;
+  bool amplifier = false, amplifier_in_tx = false, amplifier_in_rx = false;
+  unsigned pauses = 0;
+  std::array<std::uint8_t, 3> packet_status{};
   unsigned resets = 0;
   std::uint16_t irq = 0, errors = 0;
   std::vector<std::uint8_t> incoming;
@@ -29,7 +33,12 @@ struct Bus : r::Bus {
     ++resets;
     return !fail;
   }
-  void off() override { off_called = true; }
+  void off() override {
+    off_called = true;
+    amplifier = false;
+  }
+  void transmitting(bool on) override { amplifier = on; }
+  void pause(std::uint32_t) override { ++pauses; }
   bool transfer(const std::uint8_t* tx, std::uint8_t* rx, std::size_t size) override {
     if (size > 260 || !size)
       std::abort();
@@ -45,6 +54,14 @@ struct Bus : r::Bus {
     }
     if (tx[0] == 0x02)
       irq = 0;
+    if (tx[0] == 0xc5 && !cad_stuck)
+      irq |= SX126X_IRQ_CAD_DONE | (channel_active ? SX126X_IRQ_CAD_DETECTED : 0);
+    if (tx[0] == 0x83)
+      amplifier_in_tx = amplifier;
+    if (tx[0] == 0x82 || tx[0] == 0xc5)
+      amplifier_in_rx = amplifier_in_rx || amplifier;
+    if (tx[0] == 0x14)
+      std::memcpy(rx + 2, packet_status.data(), 3);
     if (tx[0] == 0x17) {
       rx[2] = errors >> 8;
       rx[3] = errors;
@@ -56,6 +73,19 @@ struct Bus : r::Bus {
     if (tx[0] == 0x1e && size >= 3 + incoming.size())
       std::memcpy(rx + 3, incoming.data(), incoming.size());
     return true;
+  }
+  std::vector<std::uint8_t> last(std::uint8_t opcode) const {
+    for (auto c = commands.rbegin(); c != commands.rend(); ++c)
+      if ((*c)[0] == opcode)
+        return *c;
+    return {};
+  }
+  bool wrote(std::uint16_t reg, std::uint8_t value) const {
+    for (const auto& c : commands)
+      if (c[0] == 0x0d && c.size() == 4 && c[1] == reg >> 8 && c[2] == (reg & 0xff) &&
+          c[3] == value)
+        return true;
+    return false;
   }
   bool has(std::uint8_t opcode) const {
     for (const auto& c : commands)
@@ -88,21 +118,29 @@ int main(int argc, char** argv) {
   r::Radio radio(bus);
   auto bytes = packet();
   if (scenario == "receive") {
-    CHECK(radio.configure(m::TxLevel::Low, false, true, false));
+    CHECK(radio.configure(m::kFastProfile, m::TxLevel::Low, false, true, false));
     CHECK(bus.resets == 1 && radio.healthy() && bus.has(0x82));
     CHECK(radio.transmit(bytes.data(), bytes.size(), 0) == r::Start::Rejected && !bus.has(0x83));
     bus.incoming = bytes;
     bus.irq = SX126X_IRQ_RX_DONE | SX126X_IRQ_CRC_ERROR;
     CHECK(!radio.poll(1).received && radio.healthy());
+    CHECK(bus.wrote(0x08ac, 0x96));  // Receives at the chip's best sensitivity.
     bus.irq = SX126X_IRQ_RX_DONE;
+    bus.packet_status = {180, 20, 184};  // -90 dBm, 5 dB
     auto event = radio.poll(2);
+    CHECK(event.signal.rssi == 110 && event.signal.snr == 148);
     CHECK(event.received && event.size == bytes.size());
     CHECK(std::memcmp(event.bytes.data(), bytes.data(), bytes.size()) == 0);
+    // Below the noise, the reading after despreading is the frame's own strength.
+    bus.irq = SX126X_IRQ_RX_DONE;
+    bus.packet_status = {200, std::uint8_t(-40), 236};  // -10 dB, -118 dBm
+    event = radio.poll(2);
+    CHECK(event.received && event.signal.rssi == 82 && event.signal.snr == 88);
     bus.incoming[0] ^= 1;  // Not a version 2 frame. Authentication happens above the driver.
     bus.irq = SX126X_IRQ_RX_DONE;
     CHECK(!radio.poll(3).received);
   } else if (scenario == "tx") {
-    CHECK(radio.configure(m::TxLevel::Medium, false, true, true));
+    CHECK(radio.configure(m::kFastProfile, m::TxLevel::Medium, false, true, true));
     CHECK(r::Radio::dbm(m::TxLevel::Low) == -9 && r::Radio::dbm(m::TxLevel::Medium) == 7 &&
           r::Radio::dbm(m::TxLevel::High) == 22);
     CHECK(!bus.has(0x83));
@@ -112,8 +150,9 @@ int main(int argc, char** argv) {
     bus.irq = SX126X_IRQ_TX_DONE;
     auto event = radio.poll(2);
     CHECK(event.tx_done && event.tx_success && !radio.transmitting());
+    CHECK(bus.amplifier_in_tx && !bus.amplifier && !bus.amplifier_in_rx);
     unsigned count = 1;
-    for (; count < 20; ++count) {
+    for (; count < 300; ++count) {
       auto start = radio.transmit(bytes.data(), bytes.size(), count * 3);
       if (start == r::Start::Wait)
         break;
@@ -121,21 +160,74 @@ int main(int argc, char** argv) {
       bus.irq = SX126X_IRQ_TX_DONE;
       CHECK(radio.poll(count * 3 + 1).tx_success);
     }
-    CHECK(count == 11);
-    CHECK(radio.transmit(bytes.data(), bytes.size(), 100000) == r::Start::Started);
-    event = radio.poll(101100);
+    CHECK(count > 225 && count < 240 && radio.wait_ms(count * 3, bytes.size()) > 0);
+    CHECK(radio.transmit(bytes.data(), bytes.size(), 300000) == r::Start::Started);
+    event = radio.poll(301100);
     CHECK(event.tx_done && !event.tx_success && !radio.transmitting());
     const sx126x_pkt_params_lora_t params{8, SX126X_LORA_PKT_EXPLICIT, 214, true, false};
     const sx126x_mod_params_lora_t mod{SX126X_LORA_SF7, SX126X_LORA_BW_500, SX126X_LORA_CR_4_5, 0};
     CHECK(sx126x_get_lora_time_on_air_in_ms(&params, &mod) == (m::airtime_us(214) + 999) / 1000);
+  } else if (scenario == "range") {
+    CHECK(radio.configure(m::kLongProfile, m::TxLevel::High, false, true, true));
+    CHECK(bus.last(0x8b)[1] == 11 && bus.last(0x8b)[4] == 0);  // SF11, no low-rate optimization.
+    CHECK(bus.last(0x88)[1] == 1 && bus.last(0x88)[2] == 33 && bus.last(0x88)[3] == 10);
+    // The transmit limit follows the frame's 903 ms, which the old fixed second nearly met.
+    CHECK(radio.transmit(bytes.data(), bytes.size(), 0) == r::Start::Started);
+    const auto tx = bus.last(0x83);
+    CHECK((tx[1] << 16 | tx[2] << 8 | tx[3]) == 1803 * 64);
+    CHECK(!radio.poll(1800).tx_done);
+    bus.irq = SX126X_IRQ_TX_DONE;
+    CHECK(radio.poll(1801).tx_success);
+    CHECK(!radio.configure(3, m::TxLevel::High, false, true, true));
+  } else if (scenario == "channel") {
+    CHECK(radio.configure(m::kLongProfile, m::TxLevel::High, false, true, true));
+    // Another board is on air: go back to listening and wait.
+    bus.channel_active = true;
+    CHECK(radio.transmit(bytes.data(), bytes.size(), 1000) == r::Start::Wait && !bus.has(0x83));
+    CHECK(bus.commands.back()[0] == 0x82 && radio.healthy());
+    bus.channel_active = false;
+    CHECK(radio.transmit(bytes.data(), bytes.size(), 1001) == r::Start::Wait);
+    CHECK(radio.transmit(bytes.data(), bytes.size(), 1600) == r::Start::Started);
+    bus.irq = SX126X_IRQ_TX_DONE;
+    CHECK(radio.poll(2600).tx_success);
+    // A frame still arriving is never cut off, and the end of it frees the channel at once.
+    bus.irq = SX126X_IRQ_PREAMBLE_DETECTED | SX126X_IRQ_HEADER_VALID;
+    radio.poll(3000);
+    CHECK(radio.transmit(bytes.data(), bytes.size(), 3500) == r::Start::Wait);
+    bus.incoming = bytes;
+    bus.irq = SX126X_IRQ_RX_DONE;
+    CHECK(radio.poll(3600).received);
+    CHECK(radio.transmit(bytes.data(), bytes.size(), 3600) == r::Start::Started);
+    bus.irq = SX126X_IRQ_TX_DONE;
+    CHECK(radio.poll(4600).tx_success);
+    // A preamble with no header after it was noise, and holds sending only briefly.
+    bus.irq = SX126X_IRQ_PREAMBLE_DETECTED;
+    radio.poll(5000);
+    CHECK(radio.transmit(bytes.data(), bytes.size(), 5100) == r::Start::Wait);
+    CHECK(radio.transmit(bytes.data(), bytes.size(), 5200) == r::Start::Started);
+    bus.irq = SX126X_IRQ_TX_DONE;
+    CHECK(radio.poll(6200).tx_success);
+    // Interference that never stops, or a check that never ends, does not silence the radio.
+    bus.channel_active = true;
+    std::uint64_t now = 10000;
+    while (now < 30000 && radio.transmit(bytes.data(), bytes.size(), now) == r::Start::Wait)
+      now += 100;
+    CHECK(now > 11000 && now < 20000);
+    bus.irq = SX126X_IRQ_TX_DONE;
+    CHECK(radio.poll(now + 1).tx_success);
+    bus.cad_stuck = true;
+    bus.pauses = 0;
+    CHECK(radio.transmit(bytes.data(), bytes.size(), 40000) == r::Start::Started);
+    CHECK(bus.pauses > 5 && bus.pauses < 40);
   } else if (scenario == "faults") {
-    CHECK(!radio.configure(static_cast<m::TxLevel>(3), false, true, true) && bus.off_called &&
-          !bus.has(0x83));
+    CHECK(!radio.configure(m::kFastProfile, static_cast<m::TxLevel>(3), false, true, true) &&
+          bus.off_called && !bus.has(0x83));
     bus.off_called = false;
     // This board has no boost mode.
-    CHECK(!radio.configure(m::TxLevel::High, true, true, true) && bus.off_called && !bus.has(0x83));
+    CHECK(!radio.configure(m::kFastProfile, m::TxLevel::High, true, true, true) && bus.off_called &&
+          !bus.has(0x83));
     bus.off_called = false;
-    CHECK(radio.configure(m::TxLevel::Low, false, true, true));
+    CHECK(radio.configure(m::kFastProfile, m::TxLevel::Low, false, true, true));
     CHECK(radio.transmit(bytes.data(), bytes.size(), 0) == r::Start::Started);
     bus.fail = true;
     auto event = radio.poll(1);
@@ -144,8 +236,8 @@ int main(int argc, char** argv) {
     Bus broken;
     broken.errors = SX126X_ERRORS_PLL_CALIBRATION;
     r::Radio bad(broken);
-    CHECK(!bad.configure(m::TxLevel::Low, false, true, false) && broken.off_called &&
-          !broken.has(0x83));
+    CHECK(!bad.configure(m::kFastProfile, m::TxLevel::Low, false, true, false) &&
+          broken.off_called && !broken.has(0x83));
   } else
     return 3;
   std::cout << "ok " << scenario << '\n';

@@ -42,6 +42,8 @@ class MessageQueue {
   MessageReceipt query(const Text<75>& id) const;
   void tick(std::uint64_t now);
   void channels(const mesh::ChannelSet& enabled) { channels_ = enabled; }
+  // How long a queued message may take, from the radio preset.
+  void deadline(std::uint32_t ms) { deadline_ms_ = ms; }
   void quiesce();
   bool fail(const Text<64>& message_id, const char* reason);
   bool local_accept(const Text<64>& message_id);
@@ -59,7 +61,7 @@ class MessageQueue {
   std::array<MessageRecord, kCapacity> records_{};
   std::array<Owner, 8> owners_{};
   mesh::ChannelSet channels_{};
-  std::uint32_t counter_ = 0;
+  std::uint32_t counter_ = 0, deadline_ms_ = mesh::kFastTiming.deadline_ms;
   std::size_t next_ = 0;
 };
 }  // namespace reaper::device

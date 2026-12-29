@@ -14,7 +14,20 @@ inline constexpr std::size_t kFragmentBytes = 160, kMaxMessageBytes = 1024, kMin
 inline constexpr std::uint8_t kNetworkFrameByte = 0x12, kNetworkTypeProof = 1;
 inline constexpr std::size_t kProofFrameBytes = 51, kMinFrameBytes = kProofFrameBytes;
 inline constexpr std::uint64_t kBroadcast = std::numeric_limits<std::uint64_t>::max();
-enum class PacketKind : std::uint8_t { Data = 1, Ack = 2, Beacon = 3, Discover = 4, Presence = 5 };
+enum class PacketKind : std::uint8_t {
+  Data = 1,
+  Ack = 2,
+  Beacon = 3,
+  Discover = 4,
+  Presence = 5,
+  LinkTest = 6,
+  LinkTestReply = 7
+};
+// A link test is one version byte. Its answer is the version, the test's boot counter and sequence
+// (4 bytes each), the RSSI and SNR it was heard at, and the seconds until the next answer (D66).
+inline constexpr std::size_t kLinkTestBytes = 1, kLinkReplyBytes = 12,
+                             kLinkTestFrameBytes = kMinPacketBytes + kLinkTestBytes,
+                             kLinkReplyFrameBytes = kMinPacketBytes + kLinkReplyBytes;
 struct MessageKey {
   std::uint64_t origin = 0;
   std::uint32_t boot = 0;  // Persisted counter; a new value after every reboot.
@@ -52,6 +65,16 @@ struct ChannelSet {
   }
   static constexpr std::uint32_t kNoChannel = 0xffffffff;
 };
+// How a frame was heard, as agents and link tests carry it: dBm + 200, and quarter-dB of SNR + 128.
+struct Signal {
+  std::uint8_t rssi = 0, snr = 0;
+};
+constexpr Signal make_signal(int rssi_dbm, int snr_quarter_db) {
+  const auto byte = [](int value) {
+    return static_cast<std::uint8_t>(value < 0 ? 0 : value > 255 ? 255 : value);
+  };
+  return {byte(rssi_dbm + 200), byte(snr_quarter_db + 128)};
+}
 struct PositionReport {
   std::uint8_t source = 0;
   std::uint32_t latitude = 0, longitude = 0, age_ms = 0;

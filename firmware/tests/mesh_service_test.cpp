@@ -17,6 +17,8 @@ namespace m = reaper::mesh;
 static bool failure = false, transmitted = false;
 static std::uint16_t irq = 0;
 static std::vector<std::uint8_t> received, sent;
+static std::array<std::uint8_t, 3> packet_status{};
+static unsigned modulation = 0;
 bool RadioBus::begin() {
   device_ = this;
   failed_ = failure;
@@ -33,6 +35,7 @@ bool RadioBus::reset() {
   return !failure;
 }
 void RadioBus::off() {}
+void RadioBus::pause(std::uint32_t) {}
 bool RadioBus::transfer(const std::uint8_t* tx, std::uint8_t* rx, std::size_t size) {
   if (failure)
     return false;
@@ -47,8 +50,14 @@ bool RadioBus::transfer(const std::uint8_t* tx, std::uint8_t* rx, std::size_t si
     irq = 0;
   if (tx[0] == 0x0e && size > 2)
     sent.assign(tx + 2, tx + size);
+  if (tx[0] == 0x8b)
+    modulation = tx[1];
+  if (tx[0] == 0x14)
+    std::memcpy(rx + 2, packet_status.data(), 3);
   if (tx[0] == 0x83)
     transmitted = true;
+  if (tx[0] == 0xc5)
+    irq |= 0x80;  // The channel check finds nothing.
   if (tx[0] == 0x13) {
     rx[2] = received.size();
     rx[3] = 0;
@@ -127,7 +136,8 @@ int main(int argc, char** argv) {
                       scenario == "tx" || scenario == "policy" || scenario == "discovery" ||
                           scenario == "privacy" || scenario == "noboot" || scenario == "identity" ||
                           scenario == "unset" || scenario == "teamrelay" ||
-                          scenario == "detached" || scenario == "rotation");
+                          scenario == "detached" || scenario == "rotation" ||
+                          scenario == "linktest" || scenario == "longrange");
   service.begin();
   CHECK(info.probe);
   d::Snapshot config{};
@@ -162,7 +172,83 @@ int main(int argc, char** argv) {
     std::cout << "ok detached\n";
     return 0;
   }
+  if (scenario == "longrange") {
+    // The radio is set up for the stored preset, and a change of preset cancels what was queued.
+    CHECK(info.reason.length == 5 && modulation == 11);
+    const std::uint8_t body[] = {'h', 'i'};
+    CHECK(messages
+              .submit(text<64>("agent"), text<75>("agent:1"), 0, text<64>("node-0000000000000009"),
+                      0, 1, body, sizeof(body), 1)
+              .state == d::MessageState::Queued);
+    service.tick(&config, 1);
+    CHECK(transmitted);
+    // Its 0.3 s frame, and rounds that are far enough apart, need more than Fast's minute.
+    irq = 1;
+    service.tick(&config, 400);
+    transmitted = false;
+    messages.tick(61000);
+    service.tick(&config, 4500);
+    CHECK(!transmitted);
+    service.tick(&config, 6300);
+    CHECK(transmitted && messages.query(text<75>("agent:1")).state == d::MessageState::Transmitted);
+    config.settings.radio.profile = m::kFastProfile;
+    ++config.revision;
+    service.tick(&config, 6400);
+    CHECK(modulation == 7 && messages.query(text<75>("agent:1")).state == d::MessageState::Failed);
+    std::cout << "ok longrange\n";
+    return 0;
+  }
+  if (scenario == "linktest") {
+    // The board answers a test with no agent attached, and says how well it heard it.
+    packet_status = {200, std::uint8_t(-40), 236};
+    m::Packet test{};
+    test.kind = m::PacketKind::LinkTest;
+    test.key = {2, 7, 9};
+    test.destination = 1;
+    test.count = 1;
+    test.size = test.total = test.bytes[0] = 1;
+    inject(test);
+    service.tick(&config, 10, false);
+    m::Packet answer{};
+    CHECK(transmitted && opened(answer) && answer.kind == m::PacketKind::LinkTestReply);
+    CHECK(sent.size() == m::kLinkReplyFrameBytes && answer.destination == 2 &&
+          answer.bytes[1] == 7 && answer.bytes[5] == 9 && answer.bytes[9] == 82 &&
+          answer.bytes[10] == 88 && answer.bytes[11] == 5);
+    CHECK(info.heard && info.signal.rssi == 82 && info.signal.snr == 88);
+    irq = 1;
+    service.tick(&config, 400, false);
+    // And runs one of its own, which goes to no inbox and no message record.
+    transmitted = false;
+    CHECK(!std::strcmp(service.link_test().request(text<75>("agent:1"), true, 2, 500).state,
+                       "queued"));
+    service.tick(&config, 501);
+    m::Packet own{};
+    CHECK(transmitted && opened(own) && own.kind == m::PacketKind::LinkTest &&
+          sent.size() == m::kLinkTestFrameBytes);
+    irq = 1;
+    service.tick(&config, 810);
+    m::Packet reply{};
+    reply.kind = m::PacketKind::LinkTestReply;
+    reply.key = {2, 7, 10};
+    reply.destination = 1;
+    reply.count = 1;
+    reply.size = reply.total = 12;
+    reply.bytes[0] = 1;
+    reply.bytes[1] = boot_counter;
+    reply.bytes[5] = static_cast<std::uint8_t>(own.key.sequence);
+    reply.bytes[9] = 90;
+    reply.bytes[10] = 100;
+    inject(reply);
+    service.tick(&config, 1200);
+    const auto result = service.link_test().request(text<75>("agent:1"), false, 0, 1200);
+    CHECK(!std::strcmp(result.state, "answered") && result.heard.rssi == 90 &&
+          result.reply.rssi == 82 && result.round_trip_ms == 390);
+    CHECK(inbox.latest() == 0);
+    std::cout << "ok linktest\n";
+    return 0;
+  }
   if (scenario == "rotation") {
+    config.settings.radio.profile = m::kFastProfile;
     // A member radio with a message on air when the epoch moves under it.
     using Key = reaper::crypto::Key;
     Key relay_chain{}, device_key{}, team_chain{}, start{};

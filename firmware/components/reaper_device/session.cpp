@@ -63,12 +63,26 @@ bool hex_key(const p::FieldValue& field, crypto::Key& key) {
   }
   return true;
 }
+// A node by the name boards give themselves: node- and 16 hex digits. Zero for anything else.
+std::uint64_t node_number(const p::FieldValue& field) {
+  if (!field.present || field.length != 21 || std::memcmp(field.text.data(), "node-", 5))
+    return 0;
+  std::uint64_t value = 0;
+  for (std::size_t i = 5; i < 21; ++i) {
+    const auto c = field.text[i];
+    const int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+    if (digit < 0)
+      return 0;
+    value = value << 4 | static_cast<unsigned>(digit);
+  }
+  return value;
+}
 // The bits of hello's agentFeatures.
 constexpr std::uint32_t kAgentWantsAlerts = 1, kAgentHandlesPayloads = 2;
 }  // namespace
 Session::Session(Configuration& authority, Text<64> device, Text<64> boot, MessageQueue* messages,
                  RadioInfo* radio, Inbox* inbox, Discovery* discovery, PairingControl* pairing,
-                 NetworkControl* network)
+                 NetworkControl* network, LinkTest* link_test)
     : authority_(authority),
       messages_(messages),
       radio_(radio),
@@ -76,6 +90,7 @@ Session::Session(Configuration& authority, Text<64> device, Text<64> boot, Messa
       discovery_(discovery),
       pairing_(pairing),
       network_(network),
+      link_test_(link_test),
       device_(device),
       boot_(boot) {}
 void Session::reset() {
@@ -149,7 +164,8 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
            23 | (messages_ ? 8 : 0) | (radio_ ? 32 : 0) | (inbox_ ? 64 : 0) |
                (discovery_ ? 384 : 0) | 512 | 1024 | 2048 |
                (radio_ && radio_->tx_boost ? 4096 : 0) | (pairing_ ? 8192 : 0) |
-               (network_ ? 16384 + 65536 : 0) | (inbox_ ? 32768 : 0) | 131072);
+               (network_ ? 16384 + 65536 : 0) | (inbox_ ? 32768 : 0) | 131072 | 262144 |
+               (link_test_ ? 524288 : 0));
     number(reply.fields[p::kWelcomeMaxPayload], p::kMaxPayload);
     number(reply.fields[p::kWelcomeReceiptCapacity], Configuration::kReceiptCapacity);
     number(reply.fields[p::kWelcomeOwnerCapacity], Configuration::kOwnerCapacity);
@@ -254,6 +270,39 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
         number(reply.fields[p::kNodeReplyAgeMs],
                std::min<std::uint64_t>(now_ >= peer->seen ? now_ - peer->seen : 0, 0xffffffff));
       }
+    }
+    return true;
+  }
+  if (request.type == p::MessageType::LinkTest) {
+    if (!link_test_ || !synchronized_ || !same(request.fields[p::kLinkTestBoot], boot_) ||
+        !authority_.healthy())
+      return false;
+    const auto& field = request.fields[p::kLinkTestId];
+    Text<75> id{};
+    id.assign(field.text.data(), field.length);
+    const auto action = request.fields[p::kLinkTestAction].number;
+    const bool owns = owner_.length && id.length > owner_.length &&
+                      id.bytes[owner_.length] == ':' &&
+                      !std::memcmp(owner_.bytes.data(), id.bytes.data(), owner_.length);
+    const auto result =
+        action > 1 || !owns || (action && !admitted_)
+            ? LinkTestResult{"rejected", "blocked"}
+            : link_test_->request(id, action == 1,
+                                  node_number(request.fields[p::kLinkTestDestination]), now_);
+    reply.type = p::MessageType::LinkTestStatus;
+    set(reply.fields[p::kLinkTestStatusLink], link_);
+    set(reply.fields[p::kLinkTestStatusBoot], boot_);
+    set(reply.fields[p::kLinkTestStatusId], id);
+    literal(reply.fields[p::kLinkTestStatusState], result.state);
+    number(reply.fields[p::kLinkTestStatusWaitMs], result.wait_ms);
+    if (result.reason)
+      literal(reply.fields[p::kLinkTestStatusReason], result.reason);
+    if (!std::strcmp(result.state, "answered")) {
+      number(reply.fields[p::kLinkTestStatusRoundTripMs], result.round_trip_ms);
+      number(reply.fields[p::kLinkTestStatusHeardRssi], result.heard.rssi);
+      number(reply.fields[p::kLinkTestStatusHeardSnr], result.heard.snr);
+      number(reply.fields[p::kLinkTestStatusReplyRssi], result.reply.rssi);
+      number(reply.fields[p::kLinkTestStatusReplySnr], result.reply.snr);
     }
     return true;
   }
@@ -377,6 +426,10 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
       number(reply.fields[p::kRadioStatusProbe], radio_->probe ? 1 : 0);
       number(reply.fields[p::kRadioStatusTransmitted], radio_->transmitted);
       number(reply.fields[p::kRadioStatusReceived], radio_->received);
+      if (radio_->heard) {
+        number(reply.fields[p::kRadioStatusLastRssi], radio_->signal.rssi);
+        number(reply.fields[p::kRadioStatusLastSnr], radio_->signal.snr);
+      }
       return true;
     }
     if (!inbox_)
@@ -512,7 +565,7 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
     number(reply.fields[p::kSnapshotRelay], radio.relay ? 1 : 0);
     set(reply.fields[p::kSnapshotChannels], radio.channels);
     format_channel_ids(reply.fields[p::kSnapshotChannelIds], radio);
-    literal(reply.fields[p::kSnapshotPreset], "US915_LAB1");
+    literal(reply.fields[p::kSnapshotPreset], mesh::preset_name(radio.profile));
     if (discovery_) {
       number(reply.fields[p::kSnapshotBeacon], snapshot.settings.discovery.beacon);
       number(reply.fields[p::kSnapshotRespond], snapshot.settings.discovery.respond);

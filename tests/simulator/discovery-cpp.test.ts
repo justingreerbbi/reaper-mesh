@@ -29,6 +29,8 @@ execFileSync(
     'firmware/components/reaper_mesh/radio_packet.cpp',
     'firmware/components/reaper_device/configuration.cpp',
     'firmware/components/reaper_device/discovery.cpp',
+    'firmware/components/reaper_device/link_test.cpp',
+    'firmware/components/reaper_mesh/regional.cpp',
     'firmware/tests/discovery_test.cpp',
     '-o',
     binary,

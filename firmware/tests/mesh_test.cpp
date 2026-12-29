@@ -428,11 +428,19 @@ int main(int argc, char** argv) {
       std::uint64_t start, end;
       std::vector<std::uint8_t> bytes;
     };
-    for (const int length : {3, 4})
-      for (const bool forward : {true, false}) {
+    // The same on Long range (D66), where a full frame takes 0.9 seconds.
+    for (const auto profile : {m::kFastProfile, m::kLongProfile})
+      for (const int route : {2, -2, 3, -3, 4, -4}) {
+        const int length = std::abs(route);
+        const bool forward = route > 0;
+        const auto& radio = m::radio_profile(profile);
+        const auto& timing = m::radio_timing(profile);
         std::vector<std::unique_ptr<Node>> nodes;
         for (int i = 0; i < length; ++i)
           nodes.push_back(std::make_unique<Node>(std::uint64_t(i + 1), i > 0 && i < length - 1));
+        for (int i = 0; i < length; ++i)
+          nodes[i]->policy(i > 0 && i < length - 1, m::ChannelSet{}, profile);
+        std::vector<m::AirtimeBudget> budgets(length);
         const int origin = forward ? 0 : length - 1, target = forward ? length - 1 : 0;
         auto& sender = *nodes[origin];
         CHECK(sender.enqueue(key(1, origin + 1), std::uint64_t(target + 1), 0, body.data(),
@@ -441,7 +449,9 @@ int main(int argc, char** argv) {
         std::vector<int> sending(length, -1);  // Index into air_log while a node transmits.
         unsigned lost = 0;
         std::uint64_t now = 0;
-        for (; now <= 30000 && sender.outgoing()[0].state != m::SendState::Acknowledged; ++now) {
+        for (;
+             now <= timing.deadline_ms && sender.outgoing()[0].state != m::SendState::Acknowledged;
+             ++now) {
           for (int n = 0; n < length; ++n) {
             nodes[n]->tick(now);
             if (sending[n] >= 0 && air_log[sending[n]].end == now) {
@@ -468,7 +478,8 @@ int main(int argc, char** argv) {
             m::Frame frame{};
             if (sending[n] >= 0 || !nodes[n]->next_tx(now, frame))
               continue;
-            const std::uint64_t airtime = (m::airtime_us(frame.size) + 999) / 1000;
+            const std::uint64_t airtime = m::airtime_ms(frame.size, radio);
+            CHECK(budgets[n].reserve(now, m::airtime_us(frame.size, radio) + 1000));
             air_log.push_back(
                 {n, now, now + airtime, {frame.bytes.begin(), frame.bytes.begin() + frame.size}});
             sending[n] = static_cast<int>(air_log.size() - 1);
@@ -479,7 +490,7 @@ int main(int argc, char** argv) {
         CHECK(sender.outgoing()[0].state == m::SendState::Acknowledged);
         CHECK(completed(*nodes[target]) == 1);
         // The first round must get through on its own: nothing lost by design.
-        CHECK(now < 8000);
+        CHECK(now < (profile == m::kFastProfile ? 8000 : 40000));
       }
   } else
     return 3;

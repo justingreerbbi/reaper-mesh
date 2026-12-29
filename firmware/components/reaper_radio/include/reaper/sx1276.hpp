@@ -12,10 +12,15 @@ class Sx1276 {
     return mesh::tx_level_dbm(level, 2, 17) + (boost ? 3 : 0);
   }
   static_assert(20 <= mesh::kUs915Lab1.max_power_dbm);
-  bool configure(mesh::TxLevel level, bool boost, bool receive, bool transmit);
+  bool configure(std::uint8_t profile, mesh::TxLevel level, bool boost, bool receive,
+                 bool transmit);
   void stop();
   Start transmit(const std::uint8_t*, std::size_t, std::uint64_t now);
   Event poll(std::uint64_t now);
+  // How long until the airtime budget allows a frame of this size, after others taking `more_us`.
+  std::uint32_t wait_ms(std::uint64_t now, std::size_t size, std::uint32_t more_us = 0) {
+    return budget_.wait_ms(now, cost(size) + more_us);
+  }
   bool healthy() const { return healthy_; }
   bool transmitting() const { return transmitting_; }
   std::uint8_t chip_mode() const { return version_; }
@@ -25,6 +30,8 @@ class Sx1276 {
  private:
   Bus& bus_;
   mesh::AirtimeBudget budget_{};
+  ChannelCheck channel_{};
+  std::uint8_t profile_ = mesh::kDefaultProfile;
   bool healthy_ = false, receive_ = false, allow_tx_ = false, transmitting_ = false;
   std::uint8_t version_ = 0;
   std::uint64_t deadline_ = 0;
@@ -32,5 +39,10 @@ class Sx1276 {
   bool write(std::uint8_t reg, std::uint8_t value);
   bool transfer(std::uint8_t reg, const std::uint8_t*, std::uint8_t*, std::size_t);
   bool listen();
+  mesh::Signal signal();
+  bool channel_busy(std::uint64_t now);
+  std::uint32_t cost(std::size_t size) const {
+    return mesh::airtime_us(size, mesh::radio_profile(profile_)) + 1000;
+  }
 };
 }  // namespace reaper::radio

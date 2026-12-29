@@ -173,7 +173,7 @@ static void run(void*) {
                           node,
                           reaper::board::kUsBandOwnerConfirmed && reaper::board::kAntennaVerified);
   static d::Session session(authority, device, boot, &messages, &radio_info, &inbox,
-                            &mesh.discovery(), &ble, &network);
+                            &mesh.discovery(), &ble, &network, &mesh.link_test());
   static d::HostLinks links(session, write_link, nullptr);
   mesh.begin();
   ble.begin();

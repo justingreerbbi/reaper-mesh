@@ -307,8 +307,9 @@ int main(int argc, char** argv) {
     // Features report levels always, and boost only for a board that has it.
     CHECK(reply.fields[p::kWelcomeFeatures].number & 2048);
     CHECK(!(reply.fields[p::kWelcomeFeatures].number & 4096));
-    CHECK(session.handle(sync(), reply) && reply.fields[p::kSnapshotTxLevel].number == 1 &&
-          reply.fields[p::kSnapshotTxBoost].number == 0);
+    CHECK(session.handle(sync(), reply) && reply.fields[p::kSnapshotTxLevel].number == 2 &&
+          reply.fields[p::kSnapshotTxBoost].number == 0 &&
+          is(reply.fields[p::kSnapshotPreset], "US915_LONG1"));
     const auto radio = [](const char* id, std::uint32_t boost) {
       auto request = configure("link-A", id);
       set(request.fields[p::kConfigureRadioMode], "off");
@@ -333,7 +334,66 @@ int main(int argc, char** argv) {
     CHECK(boosted.handle(radio("agent-A:1", 1), reply) &&
           is(reply.fields[p::kResultOutcome], "committed"));
     CHECK(boosted.handle(sync(), reply) && reply.fields[p::kSnapshotTxLevel].number == 2 &&
-          reply.fields[p::kSnapshotTxBoost].number == 1);
+          reply.fields[p::kSnapshotTxBoost].number == 1 &&
+          is(reply.fields[p::kSnapshotPreset], "US915_LAB1"));
+  } else if (scenario == "linktest") {
+    CHECK(reply.fields[p::kWelcomeFeatures].number & 262144);  // Presets.
+    CHECK(!(reply.fields[p::kWelcomeFeatures].number & 524288));
+    const auto test = [](const char* id, std::uint32_t action, const char* destination = nullptr) {
+      p::Message request{};
+      request.type = p::MessageType::LinkTest;
+      set(request.fields[p::kLinkTestLink], "link-A");
+      set(request.fields[p::kLinkTestBoot], "boot-A");
+      set(request.fields[p::kLinkTestId], id);
+      num(request.fields[p::kLinkTestAction], action);
+      if (destination)
+        set(request.fields[p::kLinkTestDestination], destination);
+      return request;
+    };
+    const auto state = [&](const char* value) {
+      return is(reply.fields[p::kLinkTestStatusState], value);
+    };
+    const auto reason = [&](const char* value) {
+      return is(reply.fields[p::kLinkTestStatusReason], value);
+    };
+    const char* peer = "node-0000000000000002";
+    CHECK(session.handle(sync(), reply) && !session.handle(test("agent-A:1", 1, peer), reply));
+    d::LinkTest link_test(1, 42);
+    link_test.policy(true, reaper::mesh::kLongProfile, {}, 0);
+    d::Session tester(authority, text<64>("device-A"), text<64>("boot-A"), nullptr, nullptr,
+                      nullptr, nullptr, nullptr, nullptr, &link_test);
+    CHECK(tester.handle(hello(), reply) && (reply.fields[p::kWelcomeFeatures].number & 524288));
+    CHECK(!tester.handle(test("agent-A:1", 1, peer), reply));  // Not before a sync.
+    CHECK(tester.handle(sync(), reply));
+    CHECK(tester.handle(test("other:1", 1, peer), reply) && state("rejected"));
+    CHECK(tester.handle(test("agent-A:1", 2, peer), reply) && state("rejected"));
+    CHECK(tester.handle(test("agent-A:1", 0), reply) && state("unknown"));
+    for (const char* wrong : {"broadcast", "node-2", "node-000000000000000G"})
+      CHECK(tester.handle(test("agent-A:1", 1, wrong), reply) && reason("invalid-destination"));
+    CHECK(tester.handle(test("agent-A:1", 1), reply) && reason("invalid-destination"));
+    CHECK(tester.handle(test("agent-A:1", 1, peer), reply) && state("queued") &&
+          reply.fields[p::kLinkTestStatusWaitMs].number == 5000 &&
+          !reply.fields[p::kLinkTestStatusHeardRssi].present);
+    reaper::mesh::Packet sent{};
+    CHECK(link_test.next_tx(0, sent) && sent.destination == 2);
+    link_test.complete_tx(true, 0);
+    reaper::mesh::Packet answer{};
+    answer.kind = reaper::mesh::PacketKind::LinkTestReply;
+    answer.key = {2, 1, 1};
+    answer.destination = answer.count = 1;
+    answer.size = answer.total = 12;
+    answer.bytes[0] = 1;
+    answer.bytes[1] = 42;
+    answer.bytes[5] = static_cast<std::uint8_t>(sent.key.sequence);
+    answer.bytes[9] = 80;
+    answer.bytes[10] = 90;
+    CHECK(link_test.receive(answer, {81, 91}, 700));
+    CHECK(tester.handle(test("agent-A:1", 0), reply) && state("answered") &&
+          reply.fields[p::kLinkTestStatusRoundTripMs].number == 700 &&
+          reply.fields[p::kLinkTestStatusHeardRssi].number == 80 &&
+          reply.fields[p::kLinkTestStatusHeardSnr].number == 90 &&
+          reply.fields[p::kLinkTestStatusReplyRssi].number == 81 &&
+          reply.fields[p::kLinkTestStatusReplySnr].number == 91);
   } else if (scenario == "identity") {
     CHECK(!session.handle(sync("old-link"), reply));
     CHECK(!session.handle(sync("link-A", "old-boot"), reply));
