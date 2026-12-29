@@ -22,6 +22,11 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Fixed:** the desktop app asks before you close it, quit, reload or open another page while the
+  installer is writing firmware. The installer's own warning relies on the browser, and the desktop
+  app's web view does not show it. Quitting from the Dock or shutting down is not caught. Verified in
+  a macOS build with the write simulated. Not verified: during a real install, or on Windows and
+  Linux.
 - **Fixed:** 38 problems in the web portal, installer and website, found by three simulated testers.
   No firmware or protocol change. The ones that could lose or expose something:
   - Saving a 65th channel key made every saved key unreadable after a reload. The limit is now 512,

@@ -55,6 +55,14 @@ let chosen: BoardBuild | undefined;
 let busy = false;
 /** Firmware is being written, so leaving now could stop the board starting until a reinstall. */
 let writing = false;
+type TauriCore = { invoke(command: string, args?: unknown): Promise<unknown> };
+const desktop = (window as unknown as { __TAURI__?: { core?: TauriCore } }).__TAURI__?.core;
+/** The desktop app asks before leaving itself, because its web view may not. */
+function setWriting(on: boolean) {
+  if (writing === on) return;
+  writing = on;
+  void desktop?.invoke('hold_page', { on }).catch(() => {});
+}
 
 function log(line: string) {
   logDetails.hidden = false;
@@ -90,7 +98,7 @@ function showResult(tone: 'good' | 'bad', title: string, detail: string, portalL
 }
 
 addEventListener('beforeunload', event => {
-  if (writing) event.preventDefault();
+  if (writing && !desktop) event.preventDefault();
 });
 
 /** No data for this long means a download has stalled. */
@@ -301,7 +309,7 @@ async function install() {
     const before = files.map((_, i) =>
       files.slice(0, i).reduce((sum, file) => sum + file.data.length, 0),
     );
-    writing = true;
+    setWriting(true);
     await loader.writeFlash({
       fileArray: files,
       // Keep the bootloader header exactly as built and verified.
@@ -316,7 +324,7 @@ async function install() {
         setProgress(`Writing firmware… ${Math.round((done / total) * 100)}%`, done / total);
       },
     });
-    writing = false;
+    setWriting(false);
     setProgress('Restarting the board…', 1);
     await loader.after('hard_reset');
     showResult(
@@ -331,7 +339,7 @@ async function install() {
     progress.hidden = true;
     showResult('bad', 'Install stopped', friendly(error, gone));
   } finally {
-    writing = false;
+    setWriting(false);
     port.removeEventListener('disconnect', left);
     port.removeEventListener('connect', back);
     await transport?.disconnect().catch(() => {});
@@ -470,7 +478,7 @@ async function installNrf(board: BoardBuild) {
     await port.open({ baudRate: 115200, bufferSize: 4096, flowControl: 'none' });
     link = serialLink(port);
     const eraseSeconds = Math.ceil(image.length / 4096 / 11);
-    writing = true;
+    setWriting(true);
     await sendDfu(link, nrf, image, (stage, fraction) => {
       if (stage === 'erasing')
         setProgress(`Erasing the old firmware (about ${eraseSeconds} seconds)…`, 0);
@@ -493,7 +501,7 @@ async function installNrf(board: BoardBuild) {
     progress.hidden = true;
     showResult('bad', 'Install stopped', friendlyNrf(error, nrf));
   } finally {
-    writing = false;
+    setWriting(false);
     await link?.close();
     busy = false;
     renderBoards();

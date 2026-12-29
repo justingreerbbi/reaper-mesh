@@ -3,12 +3,13 @@
 //! the same builds the website serves; see docs/guides/desktop-app.md.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod leave;
 mod power;
 mod serial;
 
 use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::webview::DownloadEvent;
-use tauri::{Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 /// Gives the page a Web Serial `navigator.serial` backed by `serial.rs`. Built from
 /// agents/desktop/serial-shim.ts by `npm run build:desktop-shim`.
@@ -45,7 +46,10 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .manage(serial::Ports::default())
         .manage(power::Awake::default())
+        .manage(leave::Hold::default())
         .invoke_handler(tauri::generate_handler![
+            leave::hold_page,
+            leave::leave_anyway,
             power::keep_awake,
             serial::serial_list,
             serial::serial_open,
@@ -64,6 +68,9 @@ fn main() {
             )?;
             let website =
                 MenuItem::with_id(app, "website", "Reaper Mesh Website", true, None::<&str>)?;
+            // Not the system's own Quit item, which would end the app during an install.
+            let quit =
+                MenuItem::with_id(app, "quit", "Quit Reaper Mesh", true, Some("CmdOrCtrl+Q"))?;
             let about = AboutMetadata {
                 website: Some(WEBSITE.into()),
                 ..Default::default()
@@ -79,7 +86,7 @@ fn main() {
                             &PredefinedMenuItem::about(app, None, Some(about))?,
                             &PredefinedMenuItem::separator(app)?,
                             &PredefinedMenuItem::hide(app, None)?,
-                            &PredefinedMenuItem::quit(app, None)?,
+                            &quit,
                         ],
                     )?,
                     &Submenu::with_items(
@@ -107,6 +114,12 @@ fn main() {
                 let page = match event.id().as_ref() {
                     "portal" => "web/index.html",
                     "installer" => "flash/index.html",
+                    "quit" => {
+                        if leave::may_leave(app, leave::Leave::Quit) {
+                            app.exit(0);
+                        }
+                        return;
+                    }
                     "website" => {
                         let _ = open::that_detached(WEBSITE);
                         return;
@@ -120,13 +133,17 @@ fn main() {
                 }
             });
 
+            let handle = app.handle().clone();
             let downloads = app.path().download_dir().ok();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("web/index.html".into()))
                 .title("Reaper Mesh")
                 .inner_size(1280.0, 860.0)
                 .min_inner_size(380.0, 600.0)
                 .initialization_script(SERIAL_SHIM)
-                .on_navigation(allow_navigation)
+                .on_navigation(move |url| {
+                    allow_navigation(url)
+                        && leave::may_leave(&handle, leave::Leave::Open(url.clone()))
+                })
                 // Settings exports and firmware downloads go to the Downloads folder.
                 .on_download(move |_, event| {
                     if let DownloadEvent::Requested { url, destination } = event {
@@ -143,6 +160,13 @@ fn main() {
                 })
                 .build()?;
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if !leave::may_leave(window.app_handle(), leave::Leave::Quit) {
+                    api.prevent_close();
+                }
+            }
         })
         .run(tauri::generate_context!())
         .expect("Reaper Mesh failed to start");
