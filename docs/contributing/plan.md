@@ -24,8 +24,8 @@ ranges and security advisories, without forcing routine upgrades just to keep co
 
 | Path | Contents |
 | --- | --- |
-| `packages/protocol/` | `schema.json` (the single source for USB message types), `sensor-schema.json` (the signals add-on's [sensor protocol](../reference/sensor-protocol.md), D60), generated TypeScript bindings, framing, typed config/position/discovery/map/encryption payloads, and frozen fixtures |
-| `packages/agent-core/` | Transport-independent agent logic: serial adapter, connection state machine, commands, sync, messaging, inbox and discovery; the signals add-on session and signals history (D60, D61) |
+| `packages/protocol/` | `schema.json` (the single source for USB message types), generated TypeScript bindings, framing, typed config/position/discovery/map/encryption payloads, and frozen fixtures |
+| `packages/agent-core/` | Transport-independent agent logic: serial adapter, connection state machine, commands, sync, messaging, inbox and discovery |
 | `packages/simulator/` | Simulated devices used by host tests and the portal's Simulator mode |
 | `agents/desktop/` | The desktop app (Tauri 2, D58): `src-tauri/` holds the Rust program (window, menu, USB serial bridge), its config and icons; `serial-shim.ts` gives the page a Web Serial `navigator.serial` over that bridge. It shows the portal and installer builds unchanged. See [Desktop app](../guides/desktop-app.md) |
 | `agents/boards.json` | The supported boards, in display order: the website's board cards and list, the installer's board menu and the site build read it. See [Adding a board](adding-a-board.md) |
@@ -33,9 +33,6 @@ ranges and security advisories, without forcing routine upgrades just to keep co
 | `agents/web/` | Browser portal (TypeScript, Vite, native DOM, Leaflet). `main.ts` wires the UI modules and runs the render loop; `app-state.ts` holds shared state and the render hook; one `*-ui.ts` module per area, such as `connection`, `messages`, `map`, `nodes`, `device`, `settings`, `channels`, `network` and `access`. Static markup lives in `index.html`, including `<template>` elements that `map-workspace.ts` clones |
 | `firmware/components/` | Portable C++17 firmware components: `reaper_protocol` (codec, generated descriptors), `reaper_device` (session, configuration, messages, inbox, discovery), `reaper_mesh` (radio packets, mesh core, regional profiles, airtime budget), `reaper_radio` (vendored Semtech SX126x and LR11xx drivers and the first-party SX1276 driver) |
 | `firmware/app/` | Shared board application: entry point (`main.cpp`), NVS storage, mesh service, and the `radio_bus.hpp`/`status_display.hpp` interfaces each board implements |
-| `firmware/components/reaper_sensor/` | The signals add-on's portable core (D60): parsers for Wi-Fi, Bluetooth and Remote ID, bounded tables, the scan scheduler and the sensor protocol session |
-| `firmware/xiao-esp32c5-sensor/` | ESP-IDF project for the signals add-on on a XIAO ESP32-C5: connects its radios and USB to `reaper_sensor`. Not a mesh node |
-| `firmware/spikes/` | Throwaway bench firmware, such as the add-on's Phase 0 spike. Not built by CI or published |
 | `firmware/heltec-v3/` | ESP-IDF project for the Heltec V3 (ESP32-S3, SX1262): board profile, radio bus and display implementations, partitions and SDK defaults |
 | `firmware/heltec-stick-v3/` | ESP-IDF project for the Heltec Wireless Stick V3: reuses the V3's board files, with its own profile and a compact layout for its 64 × 32 screen (D55) |
 | `firmware/heltec-v4/` | ESP-IDF project for the Heltec WiFi LoRa 32 V4 (ESP32-S3, SX1262 with a front-end amplifier): reuses the V3's board files, with its own profile, a radio bus that powers the amplifier, native USB and a capped SX1262 setting (D64) |
