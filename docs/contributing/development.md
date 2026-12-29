@@ -67,7 +67,7 @@ Then run `npm run format` to rewrite files, or `npm run format:check` to check t
 | Host checks (Node 24, 25) | `npm ci --ignore-scripts` then `npm run check`: strict TypeScript, generated schema and vendor checks, compiler-backed host tests with sanitizers, Python updater tests and the web build |
 | Formatting | `npm run format:check` with the pinned Prettier, clang-format and ruff |
 | Firmware unit tests | Standalone CMake build of the portable firmware components with `-Werror`, the CTest suite and `codec_bridge selftest` |
-| Firmware build (heltec-v3, heltec-stick-v3, tbeam-v12) | `tools/build-firmware.sh` inside the `espressif/idf:v5.5.4` container (pinned by digest). The script verifies the ESP-IDF commit against `firmware/esp-idf.lock.json`. The job fails if the build touches tracked files, and writes image sizes and hashes to the job summary |
+| Firmware build (heltec-v3, heltec-stick-v3, heltec-v4, tbeam-v12) | `tools/build-firmware.sh` inside the `espressif/idf:v5.5.4` container (pinned by digest). The script verifies the ESP-IDF commit against `firmware/esp-idf.lock.json`. The job fails if the build touches tracked files, and writes image sizes and hashes to the job summary |
 | Firmware build (t1000-e, rak4631) | `tools/bootstrap-zephyr.sh` installs the Zephyr workspace and SDK pinned, with checksums, in `firmware/zephyr.lock.json`; `tools/build-zephyr.sh BOARD` builds the image and manifest the Pages installer publishes (D57, D62) |
 | Desktop app | `cargo fmt --check` and `cargo clippy -D warnings` for `agents/desktop/` on Ubuntu 22.04, after building its pages. Release builds for every system come from the release workflow |
 | Shell script lint | `shellcheck --severity=warning tools/*.sh` |

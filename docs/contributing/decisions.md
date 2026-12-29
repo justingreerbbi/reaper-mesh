@@ -294,6 +294,40 @@ owner confirmed the development unit is the US/915 MHz model with a LoRa antenna
 which opens its radio gate. Its Meshtastic flash was saved first from the bootloader drive's
 `CURRENT.UF2`. See [Hardware](../boards/rak4631.md).
 
+### D64. Heltec WiFi LoRa 32 V4 target
+Dec 10 · **Adopted**. Owner direction for the target. The engineering choices below await owner
+review. The WiFi LoRa 32 V4 (ESP32-S3R2, 16 MB flash, SX1262) is a target, `heltec-v4`, with
+firmware name `heltec-v4-reaper-mesh-v{semver}` (D8). It keeps the V3's pins for the button, LED,
+battery sense, Vext and screen, so like the Wireless Stick (D55) it reuses the V3's board files and
+partition layout. It starts experimental. No protocol, storage format,
+mesh or radio-format change (D41). Three things differ from the V3, and each is selected by the
+board's build alone:
+
+- **Native USB.** The V4 has no serial bridge: its USB-C port is the ESP32-S3's USB Serial/JTAG.
+  With `REAPER_USB_SERIAL_JTAG`, the shared app carries the agent link over that instead of UART0.
+  The bytes and framing are the same. The installer's esptool-js already resets this port into the
+  ROM bootloader by its USB IDs.
+- **Front-end amplifier.** A GC1109 (to hardware 4.2) or KCT8103L (4.3) sits after the SX1262.
+  Heltec's pin table and library give its supply (GPIO7), enable (GPIO2) and amplifier select (GPIO46
+  on the GC1109, GPIO5 on the KCT8103L); the SX1262's DIO2 switches it between receive and transmit.
+  The board's radio bus powers it with the radio and drives both select pins high, as Heltec's
+  library leaves them. That works on either version without reading which one a unit is, and each
+  select pin is a free header pin on the other version.
+- **Transmit cap.** The SX1262 driver's levels run to the chip's +22 dBm, which would overdrive the
+  amplifier: Heltec's own library never sets the chip above +20 dBm on a V4. `REAPER_SX1262_MAX_DBM`
+  (default 22, unchanged for every other board) caps the V4's chip at +9 dBm, so low, medium and
+  high are −9, 0 and +9 dBm at the chip. By Heltec's conversion tables that is about +20 to +22 dBm
+  at the antenna port, inside the +22 dBm the [regional target](../reference/radio-configuration.md#regional-bring-up-target)
+  allows. Using the amplifier's full 28 dBm would need an owner decision and a measurement. Output
+  has not been measured.
+
+The owner's unit (Dec 10) was identified read-only: an ESP32-S3 with 2 MB embedded PSRAM and 16 MB
+flash running Heltec's `heltec_wifi_lora_32_V4` factory test. Its hardware version was not read.
+The same day it was installed with the updater and answered `hello` and `sync` over native USB. On
+Dec 29 the owner confirmed it is the 915 MHz model with its antenna attached, which opens its radio
+gate.
+See [Hardware](../boards/heltec-v4.md).
+
 ## Protocol and synchronization
 
 ### D17. Device is authoritative for configuration

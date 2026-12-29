@@ -26,6 +26,8 @@ firmware/tbeam-v12/sdkconfig.old
 
 firmware/heltec-stick-v3/sdkconfig
 firmware/heltec-stick-v3/sdkconfig.old
+firmware/heltec-v4/sdkconfig
+firmware/heltec-v4/sdkconfig.old
 
 # Desktop app (Rust build output and generated schemas)
 agents/desktop/src-tauri/target/

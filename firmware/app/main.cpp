@@ -15,7 +15,11 @@
 #else
 #include "board_profile.hpp"
 #endif
+#ifdef REAPER_USB_SERIAL_JTAG
+#include "driver/usb_serial_jtag.h"
+#else
 #include "driver/uart.h"
+#endif
 #include "driver/gpio.h"
 #include "esp_mac.h"
 #include "esp_random.h"
@@ -30,18 +34,27 @@
 namespace p = reaper::protocol;
 namespace d = reaper::device;
 namespace {
+// The agent's USB link is UART0 behind the board's USB serial bridge, or, on a board whose USB port
+// is the chip's own USB Serial/JTAG (REAPER_USB_SERIAL_JTAG), that. The bytes are the same.
+#ifndef REAPER_USB_SERIAL_JTAG
 constexpr auto kUart = UART_NUM_0;
 #ifdef REAPER_TBEAM_V12
 constexpr int kTx = 1, kRx = 3;
 #else
 constexpr int kTx = 43, kRx = 44;
 #endif
+#endif
 static BleLink ble;
 bool write_link(d::HostLink link, const std::uint8_t* data, std::size_t size, void*) {
   if (link == d::HostLink::Ble)
     return ble.write(data, size);
+#ifdef REAPER_USB_SERIAL_JTAG
+  // Queues the frame for the computer. A short bound, so a closed port can't stall the radio loop.
+  return usb_serial_jtag_write_bytes(data, size, pdMS_TO_TICKS(50)) == static_cast<int>(size);
+#else
   return uart_write_bytes(kUart, data, size) == static_cast<int>(size) &&
          uart_wait_tx_done(kUart, pdMS_TO_TICKS(500)) == ESP_OK;
+#endif
 }
 const char* radio_state(const d::RadioInfo& info) {
   auto is = [&](const char* state) {
@@ -76,6 +89,15 @@ static void run(void*) {
   gpio_set_level(reset_pin, 0);
   if (gpio_set_direction(reset_pin, GPIO_MODE_OUTPUT) != ESP_OK)
     halt();
+#ifdef REAPER_USB_SERIAL_JTAG
+  usb_serial_jtag_driver_config_t usb = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
+  usb.rx_buffer_size = 4096;
+  usb.tx_buffer_size = 4096;
+  if (usb_serial_jtag_driver_install(&usb) != ESP_OK)
+    halt();
+  const std::uint8_t delimiter = 0;
+  usb_serial_jtag_write_bytes(&delimiter, 1, 0);  // Align after ROM startup output.
+#else
   uart_config_t uart{};
   uart.baud_rate = 115200;
   uart.data_bits = UART_DATA_8_BITS;
@@ -90,6 +112,7 @@ static void run(void*) {
     halt();
   const std::uint8_t delimiter = 0;
   uart_write_bytes(kUart, &delimiter, 1);  // Align after unavoidable ROM startup output.
+#endif
 
   // Use the non-RF entropy source before ADC/radio use. No radio is initialized.
   std::array<std::uint8_t, 16> random{};
@@ -158,6 +181,14 @@ static void run(void*) {
   std::array<std::uint8_t, 256> input{};
   for (;;) {
     session.tick(static_cast<std::uint64_t>(esp_timer_get_time() / 1000));
+#ifdef REAPER_USB_SERIAL_JTAG
+    // Waits up to 10 ms for input, as the UART's event queue does. USB has flow control, so
+    // nothing overflows here.
+    for (int size = usb_serial_jtag_read_bytes(input.data(), input.size(), pdMS_TO_TICKS(10));
+         size > 0; size = usb_serial_jtag_read_bytes(input.data(), input.size(), 0))
+      links.feed(d::HostLink::Usb, input.data(), static_cast<std::size_t>(size),
+                 static_cast<std::uint64_t>(esp_timer_get_time() / 1000));
+#else
     uart_event_t event{};
     if (xQueueReceive(events, &event, pdMS_TO_TICKS(10))) {
       if (event.type == UART_DATA) {
@@ -175,6 +206,7 @@ static void run(void*) {
         links.closed(d::HostLink::Usb);
       }
     }
+#endif
     links.tick(static_cast<std::uint64_t>(esp_timer_get_time() / 1000));
     ble.tick(static_cast<std::uint64_t>(esp_timer_get_time() / 1000), links);
     d::Snapshot current{};

@@ -8,6 +8,7 @@ need, start with [Hardware](../guides/hardware.md).
 | --- | --- | --- | --- | --- |
 | [Heltec WiFi LoRa 32 V3](heltec-v3.md) | Supported | ESP32-S3 | SX1262 | The simplest, cheapest starting point, with a screen |
 | [Heltec Wireless Stick V3](heltec-stick-v3.md) | Supported | ESP32-S3 | SX1262 | Compact kits and cases |
+| [Heltec WiFi LoRa 32 V4](heltec-v4.md) | Experimental | ESP32-S3 | SX1262 | The V3's successor, with more flash and a front-end amplifier |
 | [LILYGO T-Beam V1.2](tbeam-v12.md) | Supported | ESP32 | SX1276 | Battery use, with an 18650 holder and fuel gauge |
 | [Seeed SenseCAP T1000-E](t1000-e.md) | Experimental | nRF52840 | LR1110 | A pocket radio used from the phone app |
 | [RAKwireless WisBlock RAK4631](rak4631.md) | Experimental | nRF52840 | SX1262 | A modular low-power node on a WisBlock base board |

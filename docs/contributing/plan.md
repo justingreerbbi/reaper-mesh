@@ -38,6 +38,7 @@ ranges and security advisories, without forcing routine upgrades just to keep co
 | `firmware/spikes/` | Throwaway bench firmware, such as the add-on's Phase 0 spike. Not built by CI or published |
 | `firmware/heltec-v3/` | ESP-IDF project for the Heltec V3 (ESP32-S3, SX1262): board profile, radio bus and display implementations, partitions and SDK defaults |
 | `firmware/heltec-stick-v3/` | ESP-IDF project for the Heltec Wireless Stick V3: reuses the V3's board files, with its own profile and a compact layout for its 64 × 32 screen (D55) |
+| `firmware/heltec-v4/` | ESP-IDF project for the Heltec WiFi LoRa 32 V4 (ESP32-S3, SX1262 with a front-end amplifier): reuses the V3's board files, with its own profile, a radio bus that powers the amplifier, native USB and a capped SX1262 setting (D64) |
 | `firmware/tbeam-v12/` | ESP-IDF project for the T-Beam V1.2 (ESP32, SX1276, AXP2101): the same pieces for that board |
 | `firmware/t1000-e/` | Zephyr application for the Seeed SenseCAP T1000-E (nRF52840, LR1110): its board definition, devicetree and the USB, storage, radio bus, Bluetooth, button, LED and battery adapters, built with the shared components and mesh service (D57) |
 | `firmware/rak4631/` | Zephyr application for the RAKwireless WisBlock RAK4631 (nRF52840, SX1262): reuses the T1000-E's Zephyr adapters, with its own board definition, devicetree, SX1262 bus, LED and profile (D62) |

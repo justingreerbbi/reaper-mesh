@@ -53,6 +53,7 @@ spans the whole project.
 | `firmware` | `firmware/components/` and changes shared by both boards |
 | `heltec` | `firmware/heltec-v3/` only |
 | `stick` | `firmware/heltec-stick-v3/` only |
+| `heltec-v4` | `firmware/heltec-v4/` only |
 | `tbeam` | `firmware/tbeam-v12/` only |
 | `t1000e` | `firmware/t1000-e/` only |
 | `rak4631` | `firmware/rak4631/` only |

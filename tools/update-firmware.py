@@ -16,7 +16,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 SDK = "735507283d5b2f9fb363a1901172dbd9e847945d"
-ESP32S3_BOARDS = ["Heltec WiFi LoRa 32 V3", "Heltec Wireless Stick V3"]
+# Each board's chip and flash size. Both Heltec V3 boards are an ESP32-S3FN8 with 8 MB; the WiFi
+# LoRa 32 V4 is an ESP32-S3R2 with 16 MB and keeps the same layout in its first 8 MB.
+BOARDS = {
+    "Heltec WiFi LoRa 32 V3": ("esp32s3", "8MB"),
+    "Heltec Wireless Stick V3": ("esp32s3", "8MB"),
+    "Heltec WiFi LoRa 32 V4": ("esp32s3", "16MB"),
+    "LILYGO T-Beam V1.2": ("esp32", "4MB"),
+}
+# The image header's flash size nibble, with DIO at 40 MHz.
+FLASH_BYTE = {"4MB": 0x20, "8MB": 0x30, "16MB": 0x40}
 OTADATA = 0x21A000
 FILES = {
     0: ("bootloader/bootloader.bin", 0x8000),
@@ -95,14 +104,10 @@ def validate(path, allow_dirty=False):
     path = Path(path).resolve()
     require(path.stat().st_size <= 65536, "manifest too large")
     manifest = json.loads(path.read_text())
-    tbeam = manifest.get("board") == "LILYGO T-Beam V1.2"
-    target = "esp32" if tbeam else "esp32s3"
-    # Both Heltec boards are an ESP32-S3FN8 with the same flash, layout and image format.
-    require(
-        manifest.get("board") in (["LILYGO T-Beam V1.2"] if tbeam else ESP32S3_BOARDS)
-        and manifest.get("target") == target,
-        "wrong board/target",
-    )
+    board = BOARDS.get(manifest.get("board"))
+    require(board is not None and manifest.get("target") == board[0], "wrong board/target")
+    target, size = board
+    tbeam = target == "esp32"
     files = dict(FILES)
     if tbeam:
         files[0x1000] = (files.pop(0)[0], 0x7000)
@@ -124,7 +129,7 @@ def validate(path, allow_dirty=False):
     )
     require(
         manifest.get("flash_settings")
-        == {"flash_mode": "dio", "flash_size": "4MB" if tbeam else "8MB", "flash_freq": "40m"},
+        == {"flash_mode": "dio", "flash_size": size, "flash_freq": "40m"},
         "unsupported flash settings",
     )
     require(
@@ -165,7 +170,7 @@ def validate(path, allow_dirty=False):
         elif offset == OTADATA:
             require(data == b"\xff" * 0x2000, "OTA data must be blank")
         else:
-            image(data, 0 if tbeam else 9, 0x20 if tbeam else 0x30)
+            image(data, 0 if tbeam else 9, FLASH_BYTE[size])
         artifacts[offset] = data
     return manifest, artifacts
 
@@ -203,10 +208,10 @@ def run_tool(python, port, command, *args, chip="esp32s3"):
     return result.stdout
 
 
-def preflight(flash, security, target="esp32s3"):
+def preflight(flash, security, target="esp32s3", size=None):
     require("esptool.py v4.12.0" in flash, "unexpected esptool version")
     pattern = r"Chip is ESP32-D0WD" if target == "esp32" else r"Chip is ESP32-S3(?:\s|\s*\()"
-    size = "4MB" if target == "esp32" else "8MB"
+    size = size or ("4MB" if target == "esp32" else "8MB")
     require(
         re.search(pattern, flash) is not None and f"Detected flash size: {size}" in flash,
         "target processor/flash mismatch",
@@ -330,7 +335,7 @@ def main():
             if manifest["target"] == "esp32"
             else run_tool(python, options.port, "get_security_info", chip=manifest["target"])
         )
-        preflight(flash, security, manifest["target"])
+        preflight(flash, security, manifest["target"], manifest["flash_settings"]["flash_size"])
         print("Installing; keep USB connected. NVS is outside every write range.")
         written = run_tool(
             python,
