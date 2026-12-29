@@ -39,7 +39,8 @@ export function shouldSendPosition(input: {
   const at: LngLat = [fromWire(saved.longitude, 180), fromWire(saved.latitude, 90)];
   if (distanceMeters(at, fix.lngLat) < MIN_MOVE_METERS) return false;
   const wait = (intervalSeconds ?? DEFAULT_BEACON_SECONDS) * 1100 + BEACON_MARGIN_MS;
-  return now - lastSentAt >= wait;
+  // A last send in the future means the clock was set back, so there is nothing to wait out.
+  return now < lastSentAt || now - lastSentAt >= wait;
 }
 
 // ---- Which boards follow this browser ----

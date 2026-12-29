@@ -19,7 +19,7 @@ import {
   trailSteps,
   type TrackPoint,
 } from '../../agents/web/trail.ts';
-import { TRACK_KEY, TrackStore } from '../../agents/web/track-store.ts';
+import { MAX_TRACK_POINTS, TRACK_KEY, TrackStore } from '../../agents/web/track-store.ts';
 import { NODE_CACHE_PREFIX, NodeCache } from '../../agents/web/node-cache.ts';
 import {
   DEFAULT_PREFERENCES,
@@ -176,7 +176,7 @@ test('the track store keeps good points across reloads and stops a track left re
   ]);
   assert.equal(kept, 2);
   for (let i = 0; i < 600; i++)
-    track.append([{ latitude: 39.701 + i * 1e-5, longitude: -105, time: t + 4000 + i * 1000 }]);
+    track.append([{ latitude: 39.7011 + i * 1e-4, longitude: -105, time: t + 4000 + i * 1000 }]);
   assert.equal(track.points.length, 602);
   assert.ok(store.getItem(`${TRACK_KEY}.1`), 'a long track is stored in chunks');
 
@@ -196,10 +196,71 @@ test('the track store keeps good points across reloads and stops a track left re
   // A damaged track starts empty rather than failing.
   store.setItem(TRACK_KEY, '{nope');
   assert.equal(new TrackStore(store).points.length, 0);
+  store.setItem(TRACK_KEY, '{"version":1,"chunks":1000000000,"recording":true}');
+  assert.equal(new TrackStore(store).points.length, 0, 'a damaged chunk count must not hang');
   // Nothing is written while storage is read-only.
   const frozen = new MemoryStorage();
   new TrackStore(frozen, () => false).start(t);
   assert.equal(frozen.length, 0);
+});
+
+test('a track skips a place it has not left, and survives full storage and a clock set back', () => {
+  const store = new MemoryStorage();
+  const track = new TrackStore(store);
+  const t = 1_700_000_000_000;
+  const at = (seconds: number, latitude: number) => ({
+    latitude,
+    longitude: -105,
+    accuracy: 5,
+    time: t + seconds * 1000,
+  });
+  track.start(t);
+  // Parked for two minutes at one fix a second: a point every 30 seconds, not 120.
+  for (let i = 1; i <= 120; i++) track.append([at(i, 39.7)], t + i * 1000);
+  assert.equal(track.points.length, 4);
+
+  // Storage fills: the points stay in memory, the track says so, and later all of them are saved.
+  const write = store.setItem.bind(store);
+  store.setItem = () => {
+    throw new Error('QuotaExceededError');
+  };
+  track.append([at(121, 39.71)], t + 121_000);
+  assert.equal(track.unsaved, true);
+  assert.equal(track.points.length, 5);
+  store.setItem = write;
+  track.append([at(122, 39.72)], t + 122_000);
+  assert.equal(track.unsaved, false);
+  assert.equal(new TrackStore(store).points.length, 6);
+
+  // An hour's step back in the computer's clock: recording carries on, in order.
+  assert.equal(track.append([at(-3477, 39.73)], t - 3_477_000), 1);
+  assert.equal(track.append([at(-3470, 39.74)], t - 3_470_000), 1);
+  const times = track.points.map(point => point[3]);
+  assert.deepEqual(
+    times,
+    [...times].sort((a, b) => a - b),
+  );
+  assert.equal(new Set(times).size, times.length);
+});
+
+test('a very long track halves its detail instead of taking all of browser storage', () => {
+  const store = new MemoryStorage();
+  const track = new TrackStore(store);
+  const t = 1_700_000_000_000;
+  track.start(t);
+  const fixes = Array.from({ length: MAX_TRACK_POINTS + 1 }, (_, i) => ({
+    latitude: 10 + i * 1e-4,
+    longitude: -105,
+    accuracy: 5,
+    time: t + 1000 + i * 1000,
+  }));
+  track.append(fixes, t + 1000 + MAX_TRACK_POINTS * 1000);
+  assert.equal(track.points.length, MAX_TRACK_POINTS / 2 + 1);
+  assert.equal(track.points[0][1], 10);
+  assert.equal(track.points.at(-1)![3], fixes.at(-1)!.time);
+  const reopened = new TrackStore(store);
+  assert.deepEqual(reopened.points, track.points);
+  assert.equal(track.recording, true);
 });
 
 test('heard nodes keep a trail of their reports across reloads', () => {

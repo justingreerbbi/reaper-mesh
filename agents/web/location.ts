@@ -27,10 +27,15 @@ export type Fix = Readonly<{
 /** Older than this, a fix says nothing about where this computer is now. */
 export const FIX_STALE_MS = 10000;
 
+/** A computer that isn't moving gets no new fixes from the service, so it is asked this often. */
+const REFRESH_MS = 60000;
+
 const wants = new Set<string>();
 const listeners = new Set<(fix: Fix) => void>();
 let latest: Fix | undefined;
 let watchId: number | undefined;
+let refreshTimer: ReturnType<typeof setInterval> | undefined;
+let watchingPermission = false;
 let problem = '';
 /** Re-renders the parts of the page that show location. Set by main.ts. */
 let changed: () => void = () => {};
@@ -41,7 +46,7 @@ export function onLocationChange(callback: () => void) {
 
 /** The latest fix from the chosen source, if it is recent enough to use. */
 export function currentFix(maxAgeMs = FIX_STALE_MS, now = Date.now()) {
-  return latest && now - latest.at <= maxAgeMs ? latest : undefined;
+  return latest && Math.abs(now - latest.at) <= maxAgeMs ? latest : undefined;
 }
 /** Why there is no location, for example a refused permission. Empty when there is no problem. */
 export const locationProblem = () => problem;
@@ -57,10 +62,10 @@ export function onFix(listener: (fix: Fix) => void) {
  * The browser's location service runs only while something does.
  */
 export function wantLocation(reason: string, on: boolean) {
-  const before = wants.size;
   if (on) wants.add(reason);
   else wants.delete(reason);
-  if (wants.size !== before) updateSource();
+  // Asked again even when already wanted: a refusal stopped the service, and may have been undone.
+  updateSource();
 }
 
 /** Called by gps.ts with each fix from the receiver, and when the source preference changes. */
@@ -109,12 +114,39 @@ export function updateSource() {
       { enableHighAccuracy: true, maximumAge: 5000 },
     );
   }
+  if (browser && watchId !== undefined) {
+    refreshTimer ??= setInterval(() => {
+      if (currentFix(REFRESH_MS / 2)) return;
+      navigator.geolocation.getCurrentPosition(
+        position => publishFix(browserFix(position)),
+        () => {},
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: REFRESH_MS / 2 },
+      );
+    }, REFRESH_MS);
+    watchPermission();
+  }
   if (!browser) stopBrowser();
+}
+
+/** Starts again on its own when a refused permission is allowed in the browser's site settings. */
+function watchPermission() {
+  if (watchingPermission || !navigator.permissions?.query) return;
+  watchingPermission = true;
+  navigator.permissions
+    .query({ name: 'geolocation' })
+    .then(status => {
+      status.onchange = () => {
+        if (status.state !== 'denied') updateSource();
+      };
+    })
+    .catch(() => {});
 }
 
 function stopBrowser() {
   if (watchId !== undefined) navigator.geolocation.clearWatch(watchId);
   watchId = undefined;
+  clearInterval(refreshTimer);
+  refreshTimer = undefined;
 }
 
 /**
@@ -126,9 +158,12 @@ function browserFix(position: GeolocationPosition): Fix {
   const { coords } = position;
   const known = (value: number | null) =>
     value === null || !Number.isFinite(value) ? null : value;
+  const now = Date.now();
+  // The browser can answer with an older position, which mustn't count as where this computer is.
+  const at = position.timestamp > 0 && position.timestamp < now ? position.timestamp : now;
   return {
     lngLat: [coords.longitude, coords.latitude],
-    at: Date.now(),
+    at,
     accuracy: known(coords.accuracy),
     altitude: null,
     speed: known(coords.speed),

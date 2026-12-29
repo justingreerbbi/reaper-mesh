@@ -112,14 +112,16 @@ export function renderTrack() {
   const usb = preferences.locationSource === 'gps';
   text(
     'track-detail',
-    track.recording
-      ? locationProblem() ||
+    track.unsaved
+      ? 'Browser storage is full, so the newest points are lost when this page closes. Save the track now.'
+      : track.recording
+        ? locationProblem() ||
           (usb
             ? 'Recording from the USB GPS while this page stays open.'
             : 'Recording while this page stays open and in front.')
-      : recorded
-        ? `Started ${formatTime(track.startedAt)}, ended ${formatTime(track.endedAt)}.`
-        : 'Records where this computer goes while the page is open.',
+        : recorded
+          ? `Started ${formatTime(track.startedAt)}, ended ${formatTime(track.endedAt)}.`
+          : 'Records where this computer goes while the page is open.',
   );
   element('track-start').hidden = track.recording;
   element('track-stop').hidden = !track.recording;

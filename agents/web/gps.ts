@@ -132,12 +132,15 @@ export async function connectGps(choose: boolean, options: { retry?: boolean } =
     try {
       await chosen.open({ baudRate });
     } catch (error) {
+      if (mine !== run) return;
       set({
         kind: 'error',
         message: /already open|InvalidState/i.test(String(error))
           ? 'That port is already in use, perhaps by the radio. Choose the GPS receiver.'
           : `Couldn't open the receiver: ${String(error instanceof Error ? error.message : error)}`,
       });
+      // Just plugged back in, a receiver can refuse for a moment before it is ready.
+      if (options.retry) scheduleRetry(mine);
       return;
     }
     port = chosen;
@@ -147,11 +150,13 @@ export async function connectGps(choose: boolean, options: { retry?: boolean } =
     }
     await closePort();
   }
-  if (mine === run)
+  if (mine === run) {
     set({
       kind: 'error',
       message: 'No GPS sentences arrived. Check this is a GPS receiver that sends NMEA.',
     });
+    if (options.retry) scheduleRetry(mine);
+  }
 }
 
 /**

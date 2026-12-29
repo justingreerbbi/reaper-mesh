@@ -84,6 +84,13 @@ export function trackSegments(points: readonly TrackPoint[]) {
   return segments;
 }
 
+/** Every other point, keeping the ends and both sides of each break so the segments stay the same. */
+export function thinTrack(points: readonly TrackPoint[]): TrackPoint[] {
+  return trackSegments(points).flatMap(segment =>
+    segment.filter((_, i) => i % 2 === 0 || i === segment.length - 1),
+  );
+}
+
 /** Length of a track along its segments, leaving out the breaks. */
 export function trackLength(points: readonly TrackPoint[]) {
   let total = 0;
