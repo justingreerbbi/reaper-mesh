@@ -8,11 +8,14 @@ export class BrowserRecovery {
   #store: Store | undefined;
   #held: boolean;
   #invalid: string | undefined;
+  #damaged = false;
+  #lockable: boolean;
   #text = '';
   #last = '';
   #release: (() => void) | undefined;
-  private constructor(store: Store | undefined, held: boolean, blocked?: string) {
+  private constructor(store: Store | undefined, held: boolean, blocked?: string, lockable = true) {
     this.#store = store;
+    this.#lockable = lockable;
     this.#held = held;
     this.#invalid = blocked;
     this.connection = new Connection();
@@ -24,6 +27,7 @@ export class BrowserRecovery {
         this.connection = Connection.fromJournal(JSON.parse(text));
       }
     } catch (error) {
+      this.#damaged = true;
       this.#invalid = `Saved recovery data cannot be loaded: ${error instanceof Error ? error.message : String(error)}`;
     }
     this.#bind();
@@ -38,6 +42,7 @@ export class BrowserRecovery {
           store,
           false,
           'This browser cannot lock recovery storage; USB writes are disabled.',
+          false,
         ),
       );
     return new Promise(resolve => {
@@ -76,6 +81,14 @@ export class BrowserRecovery {
       return false;
     }
   }
+  /** Saved history is unreadable. Only a reset fixes that, which needs this tab to own storage. */
+  get damaged() {
+    return this.#damaged && this.#held;
+  }
+  /** No tab of this browser can ever own storage, so closing the others would not help. */
+  get unlockable() {
+    return !this.#lockable;
+  }
   exportText() {
     return this.#invalid && this.#text
       ? this.#text
@@ -98,6 +111,7 @@ export class BrowserRecovery {
     this.connection = next;
     this.#text = this.#last = text;
     this.#invalid = undefined;
+    this.#damaged = false;
     this.#bind();
   }
   release() {

@@ -4,6 +4,7 @@
  * list, and a panel for the selected signal. The pieces are in signals-radar.ts, signals-panel.ts,
  * signals-hunt-ui.ts and signals-monitor-ui.ts.
  */
+import { onLocalAppStop } from './access-ui.ts';
 import { preferences, render } from './app-state.ts';
 import { element, text } from './dom.ts';
 import { formatAgo, type LngLat } from './geo.ts';
@@ -505,7 +506,7 @@ export async function connectSignalsFromClick(): Promise<boolean> {
   const port = await chooseSignalsPort();
   if (!port) return false;
   await connectSignals(port);
-  return true;
+  return signalsSource() !== 'none';
 }
 
 function initFilters() {
@@ -534,7 +535,7 @@ function initFilters() {
     newToday = today.checked;
     redraw();
   };
-  for (const control of [rssiSelect, sortSelect, hide, noted, today])
+  for (const control of [rssiSelect, sortSelect, hide, known, noted, today])
     control.addEventListener('change', read);
   element('signals-filter').addEventListener('click', () => {
     sheet.showModal();
@@ -583,7 +584,8 @@ export function initSignals() {
     redraw();
   });
   // Signals drop off the live view as they go quiet, even when nothing else changes.
-  setInterval(renderSignals, 5000);
+  const quiet = setInterval(renderSignals, 5000);
+  onLocalAppStop(() => clearInterval(quiet));
   element<HTMLInputElement>('signals-search').addEventListener('input', event => {
     search = (event.target as HTMLInputElement).value.trim().toLowerCase();
     redraw();

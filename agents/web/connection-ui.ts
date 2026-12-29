@@ -27,7 +27,7 @@ import { onLocalAppStop } from './access-ui.ts';
 import { icon, setNotice } from './ui.ts';
 import { formatAgo } from './geo.ts';
 import { gpsPort, setRadioPortSource } from './gps.ts';
-import { setSignalsRadioPortSource, signalsPort } from './signals.ts';
+import { setSignalsRadioPortSource, signalsPort, signalsProblem } from './signals.ts';
 import { connectSignalsFromClick } from './signals-ui.ts';
 import { setView } from './nav.ts';
 import {
@@ -48,7 +48,16 @@ const serial = (navigator as unknown as { serial?: SerialApi }).serial;
 
 /** A device the user wants to stay connected to, and how to reach it again. */
 type Target =
-  | { kind: 'usb'; port: UsbPort }
+  | {
+      kind: 'usb';
+      port: UsbPort;
+      /** The device ID this has to turn out to be. Unset when the person picked the port. */
+      expect?: string;
+      label?: string;
+      /** Other ports that could be that device, tried in turn. */
+      others?: UsbPort[];
+      quiet?: boolean;
+    }
   | { kind: 'ble'; device: BleDevice & { id?: string } }
   | { kind: 'demo' };
 
@@ -71,6 +80,15 @@ let devicesSignature = '';
 let connectProblem = '';
 /** The problem the user closed, which stays closed until there is a different one. */
 let dismissedProblem = '';
+/**
+ * Which device each port turned out to be. Boards with the same USB chip look alike until they
+ * answer, and opening a port can restart its board, so the wrong one is opened once at most.
+ */
+const portDevices = new WeakMap<UsbPort, string>();
+/** While reconnecting, the only board found was a different one. */
+let otherBoard = false;
+const NO_ANSWER =
+  "The board didn't answer. It may not have Reaper Mesh firmware yet, or it may need unplugging and plugging back in.";
 /** The browser's Bluetooth chooser is open, which is when the pairing steps are needed. */
 let choosing = false;
 
@@ -100,10 +118,13 @@ function useSource(target: Target) {
 }
 
 async function attemptConnect(target: Target, quiet: boolean) {
+  // A second click, or a click while a remembered device is connecting on its own.
+  if (busy || (wanted && modelFor(wanted).adapter.active)) return;
   const token = ++attempt;
   clearTimeout(reconnectTimer);
   reconnectTimer = undefined;
   wanted = target;
+  if (target.kind === 'usb') target.quiet = quiet;
   useSource(target);
   busy = true;
   connectProblem = '';
@@ -119,15 +140,17 @@ async function attemptConnect(target: Target, quiet: boolean) {
     else port = target.port;
     await model.adapter.connect(port, crypto.randomUUID());
   } catch (error) {
-    if (token === attempt && !everReady) {
+    if (token === attempt && !everReady && !nextPort(target)) {
       wanted = undefined;
       if (!quiet)
         connectProblem = String(
           target.kind === 'ble'
             ? bluetoothProblem(error)
-            : error instanceof Error
-              ? error.message
-              : error,
+            : /already open|Failed to open|InvalidState/i.test(String(error))
+              ? "Couldn't open the USB port. Close the installer or any other app using the board, then try again."
+              : error instanceof Error
+                ? error.message
+                : error,
         );
     }
   } finally {
@@ -139,19 +162,68 @@ async function attemptConnect(target: Target, quiet: boolean) {
   }
 }
 
-/** USB adapters can come back as a new port object after being unplugged. */
-async function findUsbPort(known?: { usbVendorId?: number; usbProductId?: number }) {
+/**
+ * The ports that could be this device, the likeliest first. USB adapters can come back as a new
+ * port object after being unplugged, so the chip is matched and the device's own ID settles it.
+ */
+async function findUsbPorts(
+  known: { usbVendorId?: number; usbProductId?: number } | undefined,
+  device: string | undefined,
+) {
   const ports = (await serial?.getPorts?.()) ?? [];
   // A USB GPS can use the same USB serial chip as a board; the signals add-on has its own port.
   const gps = gpsPort();
   const signals = signalsPort();
-  return ports.find(port => {
+  const matching = ports.filter(port => {
     if ((port as unknown) === gps || (port as unknown) === signals) return false;
+    const seen = portDevices.get(port);
+    if (device && seen && seen !== device) return false;
     const info = port.getInfo?.();
     return (
       info && info.usbVendorId === known?.usbVendorId && info.usbProductId === known?.usbProductId
     );
   });
+  const likelihood = (port: UsbPort) => (device && portDevices.get(port) === device ? 0 : 1);
+  return matching.sort((a, b) => likelihood(a) - likelihood(b));
+}
+
+/** Moves on to the next port that could be the wanted device. Returns false when none is left. */
+function nextPort(target: Target) {
+  if (target.kind !== 'usb') return false;
+  const port = target.others?.shift();
+  if (!port) return false;
+  target.port = port;
+  // After this turn, so the attempt that just ended finishes tidying up first. Still busy until
+  // then, so a redraw in between doesn't move on again.
+  const token = ++attempt;
+  busy = true;
+  setTimeout(() => {
+    if (token !== attempt) return;
+    busy = false;
+    void attemptConnect(target, !!target.quiet);
+  });
+  return true;
+}
+
+/** The board that answered is not the one asked for. Nothing was sent to it but the greeting. */
+async function leaveWrongBoard(target: Target & { kind: 'usb' }) {
+  const token = ++attempt;
+  busy = true;
+  try {
+    await models.usb.adapter.disconnect();
+  } catch {
+    // The adapter reports a port it couldn't close.
+  }
+  if (token !== attempt) return;
+  busy = false;
+  if (nextPort(target)) return;
+  otherBoard = everReady;
+  if (!everReady) {
+    wanted = undefined;
+    if (!target.quiet)
+      connectProblem = `${target.label ?? 'That device'} isn't plugged in, but another board like it is. Plug it in, or choose Connect over USB to use the other board.`;
+  }
+  render();
 }
 
 function scheduleReconnect() {
@@ -166,12 +238,15 @@ async function reconnect() {
   const target = wanted;
   if (!target || current().adapter.active || busy) return;
   if (target.kind === 'usb') {
-    const ports = (await serial?.getPorts?.()) ?? [];
-    if (!ports.includes(target.port)) {
-      const replacement = await findUsbPort(target.port.getInfo?.());
-      if (!replacement) return scheduleReconnect();
-      target.port = replacement;
-    }
+    const ports = await findUsbPorts(target.port.getInfo?.(), target.expect);
+    if (wanted !== target || busy) return;
+    // The same port comes first while it is still there.
+    const same = ports.indexOf(target.port);
+    if (same > 0) ports.unshift(...ports.splice(same, 1));
+    const [port, ...others] = ports;
+    if (!port) return scheduleReconnect();
+    target.port = port;
+    target.others = others;
   }
   // Never replays anything: the session only queries outcomes it isn't sure of.
   await attemptConnect(target, true);
@@ -187,6 +262,7 @@ export async function endSession() {
   busy = false;
   browsing = false;
   reconnectAttempt = 0;
+  otherBoard = false;
   rememberedSignature = '';
   connectProblem = '';
   clearError();
@@ -201,8 +277,11 @@ export async function endSession() {
 
 async function connectUsb(known?: RememberedDevice) {
   try {
-    const port = (known && (await findUsbPort(known))) ?? (await serial!.requestPort());
-    await attemptConnect({ kind: 'usb', port }, false);
+    const [port, ...others] = known ? await findUsbPorts(known, known.id) : [];
+    if (known && port) {
+      const label = deviceTitle(known);
+      await attemptConnect({ kind: 'usb', port, others, expect: known.id, label }, false);
+    } else await attemptConnect({ kind: 'usb', port: await serial!.requestPort() }, false);
   } catch (error) {
     // Closing the browser's chooser isn't a problem to report.
     if (!(error instanceof DOMException && error.name === 'NotFoundError')) {
@@ -246,8 +325,9 @@ export async function connectOnLoad() {
   if (!last) return;
   if (last.kind === 'simulated') return void attemptConnect({ kind: 'demo' }, true);
   if (last.kind === 'usb') {
-    const port = await findUsbPort(last);
-    if (port) await attemptConnect({ kind: 'usb', port }, true);
+    const [port, ...others] = await findUsbPorts(last, last.id);
+    const label = deviceTitle(last);
+    if (port) await attemptConnect({ kind: 'usb', port, others, expect: last.id, label }, true);
     return;
   }
   const granted = await (bluetooth as unknown as BluetoothDevices | undefined)?.getDevices?.();
@@ -366,7 +446,11 @@ function renderConnectScreen() {
   setNotice(
     'connect-support',
     !recovery.writable
-      ? 'Reaper Mesh is open in another tab. Close that tab and reload to connect here.'
+      ? recovery.damaged
+        ? "This browser's saved device history can't be read, so connecting is off. Choose Open without a device, then Device, Storage, to export a copy and reset it."
+        : recovery.unlockable
+          ? "This browser can't protect its saved history, so connecting is off. Use Chrome or Edge on a desktop."
+          : 'Reaper Mesh is open in another tab. Close that tab and reload to connect here.'
       : insecure
         ? 'USB and Bluetooth need HTTPS or localhost.'
         : usbMissing && bluetoothMissing
@@ -383,6 +467,7 @@ function renderConnectScreen() {
   if (!problem) dismissedProblem = '';
   element('connect-error').hidden = !problem || problem === dismissedProblem;
   text('connect-error-text', problem);
+  element('connect-error-install').hidden = problem !== NO_ANSWER;
   // Someone with a device already only needs these while looking for another.
   element('connect-pairing').hidden = !choosing && readDevices(localStorage).length > 0;
   drawDeviceArt(element('connect-art'), 'REAPER', 'Waiting', false);
@@ -410,7 +495,13 @@ function renderConnectingSheet(state: LinkState) {
 
 export function renderConnection(model: ConfigModel, active: boolean, cleanupError?: string) {
   const { connection } = model.adapter;
-  const ready = connection.sync.state === 'ready';
+  const answered = ['synchronizing', 'ready'].includes(connection.sync.state);
+  if (wanted?.kind === 'usb' && !busy && answered && connection.device) {
+    portDevices.set(wanted.port, connection.device);
+    if (wanted.expect && wanted.expect !== connection.device) void leaveWrongBoard(wanted);
+    else wanted.expect = connection.device; // Reconnecting must find this same board.
+  }
+  const ready = connection.sync.state === 'ready' && !busy;
 
   if (wanted && ready) {
     if (!everReady) {
@@ -418,19 +509,32 @@ export function renderConnection(model: ConfigModel, active: boolean, cleanupErr
       browsing = false;
     }
     reconnectAttempt = 0;
+    otherBoard = false;
     rememberCurrent();
   }
   // Whatever closed the link, the session decides here whether to keep trying.
   if (wanted && !busy && !active) {
-    if (everReady) scheduleReconnect();
-    else wanted = undefined;
+    if (everReady) {
+      if (!nextPort(wanted)) scheduleReconnect();
+    } else if (!nextPort(wanted)) {
+      if (wanted.kind === 'usb' && connection.error === 'connection timed out')
+        connectProblem = NO_ANSWER;
+      wanted = undefined;
+    }
   }
   const state = linkState();
   app.dataset.session = inSession() ? 'in' : 'out';
   element('rail-status').dataset.tone =
     state === 'ready' ? 'good' : state === 'lost' ? 'bad' : state === 'idle' ? 'muted' : 'warn';
   element('link-banner').hidden = !wanted || !everReady || state === 'ready';
-  text('link-banner-text', state === 'lost' ? 'Link lost. Reconnecting' : 'Reconnecting');
+  text(
+    'link-banner-text',
+    state !== 'lost'
+      ? 'Reconnecting'
+      : otherBoard
+        ? 'Link lost. Another board is plugged in. Disconnect to use it'
+        : 'Link lost. Reconnecting',
+  );
   renderConnectingSheet(state);
   renderConnectScreen();
   renderDevices();
@@ -474,7 +578,10 @@ export function initConnection() {
   });
   // For someone with only the signals add-on: open the app without a radio, on the Signals tab.
   element('connect-signals').addEventListener('click', async () => {
-    if (!(await connectSignalsFromClick())) return;
+    if (!(await connectSignalsFromClick())) {
+      connectProblem = signalsProblem();
+      return render();
+    }
     browsing = true;
     connectProblem = '';
     setView('signals');
@@ -494,6 +601,11 @@ export function initConnection() {
   element('toast-close').addEventListener('click', () => {
     clearError();
     render();
+  });
+  // Whatever is plugged into a port next may be another board.
+  serial?.addEventListener('disconnect', event => {
+    portDevices.delete(event.target as unknown as UsbPort);
+    otherBoard = false;
   });
   serial?.addEventListener('connect', () => {
     // Plugged back in: no need to wait out the backoff.
