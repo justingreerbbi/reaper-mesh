@@ -259,6 +259,8 @@ setting and the same radio network, and the other board must be in Mesh mode.
   other board, so give a fixed board a fixed position first.
 - Each result shows how well each board heard the other: signal strength in dBm, and how far above or
   below the noise in dB. Long range still works several dB below the noise.
+- With **Boost** on for either board, tests on Long range can be about 35 seconds apart, and the page
+  says so. Turn Boost off on both boards for a field test.
 - **Show on map** marks answered tests as green dots and unanswered ones as red rings. **Save CSV** has
   every result. The map's layers menu hides them.
 - If the link to your board drops, the test waits and carries on when it returns. Tests are not

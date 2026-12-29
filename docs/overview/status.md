@@ -61,7 +61,8 @@ the web portal at `/web/`, the firmware installer at `/flash/`, and the mobile a
 privacy pages the store listings link to. HTTPS works, and `www`, plain `http` and the old
 `justingreerbbi.github.io/reaper-mesh/` address redirect to it. The installer serves
 `v0.13.0` for all six boards, built by CI from a clean `ef4d07e` (checked December 29). Long range, its
-default, has not been tested over the air yet. Installing from the live
+default, answered field tests between the Heltec V4 and the T-Beam on December 29, at up to about 460 m.
+The signal was far weaker than expected both ways; the cause is not known yet. Installing from the live
 installer onto a board has not been reported yet.
 
 The iOS app is live on the [App Store](https://apps.apple.com/us/app/reaper-mesh/id6832375918)

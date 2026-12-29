@@ -206,3 +206,28 @@ test('a field test records places and results, waits out a lost link and sums up
   field.stop();
   assert.equal(field.tick(connection, 9999, 9999, far), false);
 });
+
+test("a field test keeps the other board's long pause after a lost test", () => {
+  const { connection, drain, status } = board();
+  const field = new FieldTest();
+  field.start(NODE, 'Base', 1000);
+  field.tick(connection, 10, 2000);
+  assert.equal(drain().length, 1);
+  status({ ...ANSWER, waitMs: 35000 }, 700);
+  field.tick(connection, 710, 2700);
+  assert.equal(field.slowMs, 35000);
+  field.tick(connection, 35710, 37700);
+  assert.equal(drain().length, 1);
+  // This board is ready again at once, but the other one may have answered and be out of airtime.
+  status({ state: 'lost', reason: 'no-answer', waitMs: 0 }, 40000);
+  assert.equal(field.tick(connection, 40010, 42000), true);
+  field.tick(connection, 71000, 73000);
+  assert.equal(drain().length, 0);
+  field.tick(connection, 71710, 73710);
+  assert.equal(drain().length, 1);
+  // Boost turned off: the next answer brings the usual pace back.
+  status(ANSWER, 72400);
+  field.tick(connection, 72410, 74400);
+  assert.equal(field.slowMs, undefined);
+  assert.equal(field.run!.points.length, 3);
+});
