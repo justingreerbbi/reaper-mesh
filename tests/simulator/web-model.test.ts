@@ -136,3 +136,18 @@ test('forgetting settled UI history releases the corresponding core capacity', a
   assert.equal(f.model.history.length, 0);
   assert.throws(() => f.model.adapter.connection.commands.status(id));
 });
+
+test('edits carry over a restart that changed nothing, and can be saved after it', async t => {
+  const f = setup();
+  t.after(() => f.model.adapter.disconnect());
+  await f.connect();
+  f.model.edit({ region: 'US', label: 'unsaved' });
+  await f.model.adapter.disconnect();
+  f.device.reboot();
+  await f.connect();
+  assert.equal(f.model.stale, false);
+  assert.equal(f.model.draft.label, 'unsaved');
+  f.model.save();
+  await settle();
+  assert.equal(f.device.config.commits, 1);
+});

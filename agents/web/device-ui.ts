@@ -228,7 +228,7 @@ function renderSetup() {
   hiddenSetup ??= hiddenSetups(localStorage);
   const show =
     !!config &&
-    needsSetup(config) &&
+    needsSetup(config, networkChoice()) &&
     !(connection.device && hiddenSetup.includes(connection.device));
   element('setup-card').hidden = !show;
   if (!show) return;

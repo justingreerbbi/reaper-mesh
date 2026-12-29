@@ -3,6 +3,9 @@ import type { Config } from '../../packages/agent-core/sync.ts';
 import type { ConfigModel } from './model.ts';
 import { setFollowsBrowser } from './position-feed.ts';
 
+/** The device may hold the change even though the save did not finish. */
+export class UncertainSave extends Error {}
+
 export type SaveOutcome = 'committed' | 'conflict' | 'rejected' | 'unknown';
 
 const waiting = new Map<string, (outcome: SaveOutcome) => void>();
@@ -57,6 +60,19 @@ export const settledMessage = {
   unknown:
     'A settings change may not have applied before the device restarted. The settings shown are what the device reports.',
 };
+export const LINK_LOST_MESSAGE =
+  "The link dropped before the device confirmed the save. It's checked when the device reconnects.";
+
+/** Whether two configurations hold the same settings, whatever order their fields are in. */
+export function sameConfig(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const left = a as Record<string, unknown>,
+    right = b as Record<string, unknown>;
+  return [...new Set([...Object.keys(left), ...Object.keys(right)])].every(key =>
+    sameConfig(left[key], right[key]),
+  );
+}
 
 /**
  * Releases settled configuration commands so the agent's bounded history never fills up.
@@ -68,13 +84,15 @@ export function settleCommands(
   model: ConfigModel,
   ready: boolean,
   report: (message: string) => void,
+  /** Told how a save ended when nobody was still waiting for it. Returns true if it said so. */
+  late: (outcome: SaveOutcome) => boolean = () => false,
 ) {
   const { connection } = model.adapter;
   const finish = (id: string, outcome: SaveOutcome, message?: string) => {
     const wait = waiting.get(id);
     waiting.delete(id);
     if (wait) wait(outcome);
-    else if (message) report(message);
+    else if (!late(outcome) && message) report(message);
   };
   for (const entry of model.history) {
     const { outcome, result } = connection.commands.status(entry.id);
@@ -95,9 +113,13 @@ export function settleCommands(
     if (queried.has(attempt)) continue;
     queried.add(attempt);
     try {
+      const sent = connection.commands.history.find(row => row.command.id === entry.id);
       if (!model.adapter.recover(entry.id)) {
+        // The receipt went with the restart, but the settings themselves say whether it applied.
+        const applied = !!sent && sameConfig(sent.command.config, connection.sync.config);
         model.forget(entry.id);
-        finish(entry.id, 'unknown', settledMessage.unknown);
+        if (applied) finish(entry.id, 'committed');
+        else finish(entry.id, 'unknown', settledMessage.unknown);
       }
     } catch {
       // Another device, or firmware without result queries: keep it for the original device.
@@ -107,7 +129,10 @@ export function settleCommands(
     if (wait.model !== model || (!ready && model.adapter.active)) continue;
     refreshing.delete(wait);
     if (ready) wait.resolve();
-    else wait.reject(new Error('The device disconnected before its settings could be refreshed.'));
+    else
+      wait.reject(
+        new UncertainSave('The device disconnected before its settings could be refreshed.'),
+      );
   }
   if (!ready) return;
   // One read-only message query per pass, so recovery can't flood the link. It never resends.

@@ -179,6 +179,9 @@ test('a new device lists its setup steps in order until it is in Mesh', () => {
     ['region', 'mode', 'name'],
   );
   assert.equal(needsSetup({ region: 'UNSET', label: '' }), false);
+  // Without a radio network the board can't send, whatever else is set.
+  assert.equal(needsSetup(relay, { chosen: false, name: 'Not chosen' }), true);
+  assert.equal(needsSetup(relay, { chosen: true, name: 'Open' }), false);
 });
 
 test('a hidden setup card stays hidden for that device only', () => {

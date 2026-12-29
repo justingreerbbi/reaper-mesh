@@ -21,7 +21,7 @@ import {
   showError,
   writableConfig,
 } from './app-state.ts';
-import { saveDraft, settledMessage } from './config-save.ts';
+import { LINK_LOST_MESSAGE, saveDraft, settledMessage, type SaveOutcome } from './config-save.ts';
 import { element, text } from './dom.ts';
 import { invalidateThread } from './messages-ui.ts';
 import { formatAgo } from './geo.ts';
@@ -378,6 +378,19 @@ export function renderGeneral() {
   element<HTMLButtonElement>('export-settings').disabled = !ready;
 }
 
+const savedResult = () =>
+  ({ tone: 'good', text: 'Saved to the device.', until: Date.now() + SAVED_NOTE_MS }) as const;
+
+/** A save whose link dropped has been settled since, so the page stops saying it is unsure. */
+export function settleLateSave(outcome: SaveOutcome) {
+  if (saveResult?.text !== LINK_LOST_MESSAGE) return false;
+  saveResult =
+    outcome === 'committed'
+      ? savedResult()
+      : { tone: 'bad', text: settledMessage[outcome as keyof typeof settledMessage], until: 0 };
+  return true;
+}
+
 async function saveGeneral() {
   const model = current();
   const fault = select('fault');
@@ -392,8 +405,15 @@ async function saveGeneral() {
     const outcome = await saving;
     saveResult =
       outcome === 'committed'
-        ? { tone: 'good', text: 'Saved to the device.', until: Date.now() + SAVED_NOTE_MS }
-        : { tone: 'bad', text: settledMessage[outcome], until: 0 };
+        ? savedResult()
+        : {
+            tone: 'bad',
+            text:
+              outcome === 'unknown' && model.history.length
+                ? LINK_LOST_MESSAGE
+                : settledMessage[outcome],
+            until: 0,
+          };
   } catch (error) {
     saveResult = { tone: 'bad', text: message(error), until: 0 };
   }
@@ -567,7 +587,9 @@ export function initSettings() {
     if (!yes) return;
     try {
       recovery.reset();
+      const { onReceive } = models.usb.adapter;
       models.usb = new ConfigModel(new SerialAdapter(recovery.connection));
+      models.usb.adapter.onReceive = onReceive;
       invalidateThread();
       clearError();
       render();
