@@ -12,6 +12,7 @@ export const PAGES = [
   'channel-share',
   'channel-scan',
   'bluetooth',
+  'field-test',
   'diagnostics',
   'plugins',
   'storage',

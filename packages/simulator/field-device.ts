@@ -66,7 +66,7 @@ export class FieldDevice {
     relay: 1,
     channels: 'Public|Team||||||',
     channelIds: '00000000|9c41e2a7|00000000|00000000|00000000|00000000|00000000|00000000',
-    preset: 'US915_LAB1',
+    preset: 'US915_LONG1',
     beacon: 1,
     respond: 1,
     beaconInterval: 300,
@@ -112,6 +112,8 @@ export class FieldDevice {
   #tx = 12;
   #rx = 48;
   #discovery: string | undefined;
+  #linkTest: { id: string; state: string } | undefined;
+  #linkTests = 0;
   #pairingOpenedAt = 0;
   network = new SimulatedNetwork();
   #scenarioStarted = false;
@@ -272,7 +274,7 @@ export class FieldDevice {
           maxVersion: 1,
           configSchema: 1,
           // Every feature through Bluetooth pairing, or only the read-only minimum.
-          features: this.readOnly ? 2 : 32767 | 65536 | 131072,
+          features: this.readOnly ? 2 : 32767 | 65536 | 131072 | 262144 | 524288,
           maxPayload: 2048,
           receiptCapacity: 32,
           ownerCapacity: 8,
@@ -340,6 +342,8 @@ export class FieldDevice {
           revision: this.revision,
           heapFree: 148320,
           stackFree: 2912,
+          lastRssi: 104,
+          lastSnr: 150,
         });
         return;
       case 'inboxQuery':
@@ -394,6 +398,9 @@ export class FieldDevice {
           sequence: 1,
         });
         return;
+      case 'linkTest':
+        this.#runLinkTest(message, send);
+        return;
       case 'nodeQuery':
         this.#nodeQuery(message, send);
         return;
@@ -423,6 +430,45 @@ export class FieldDevice {
       }
       default:
     }
+  }
+
+  /** Every eighth test goes unanswered. The readings are made up, and say nothing about range. */
+  #runLinkTest(
+    message: Extract<Message, { type: 'linkTest' }>,
+    send: (message: Record<string, unknown>) => void,
+  ) {
+    const base = { type: 'linkTestStatus', boot: this.boot, id: message.id, waitMs: 0 };
+    if (message.action === 1 && this.#linkTest?.id !== message.id) {
+      const reason =
+        this.config.radioMode !== 'mesh'
+          ? 'blocked'
+          : this.nodes.some(node => node.node === message.destination)
+            ? undefined
+            : 'invalid-destination';
+      if (reason) return send({ ...base, state: 'rejected', reason });
+      const test = { id: message.id, state: 'queued' };
+      const lost = ++this.#linkTests % 8 === 0;
+      this.#linkTest = test;
+      this.#tx++;
+      this.#later(() => (test.state = 'sent'), 300);
+      this.#later(() => (test.state = lost ? 'lost' : 'answered'), lost ? 3500 : 800);
+    }
+    const state = this.#linkTest?.id === message.id ? this.#linkTest.state : 'unknown';
+    send({
+      ...base,
+      state,
+      ...(state === 'lost' ? { reason: 'no-answer' } : {}),
+      ...(state === 'answered'
+        ? {
+            waitMs: Math.round(2000 * this.#pace),
+            roundTripMs: 690,
+            heardRssi: 92 - (this.#linkTests % 5),
+            heardSnr: 108 + (this.#linkTests % 7),
+            replyRssi: 95 - (this.#linkTests % 4),
+            replySnr: 112 + (this.#linkTests % 6),
+          }
+        : {}),
+    });
   }
 
   #configure(

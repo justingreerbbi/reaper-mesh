@@ -12,6 +12,7 @@ import {
   hideSetup,
   needsSetup,
   normalizeDraft,
+  rangeWarnings,
   settingsSummary,
   setupSteps,
   type SettingsDraft,
@@ -40,7 +41,7 @@ const FRESH: Config = {
   screen: { timeout: 60, wake: true },
   led: false,
 };
-const SUPPORTS = { boost: false, led: true };
+const SUPPORTS = { boost: false, led: true, presets: true };
 
 test('a draft loaded from the device has nothing pending, and names what is edited', () => {
   const saved = draftFrom(FRESH, false);
@@ -136,12 +137,19 @@ test('a save writes only what the device accepts, and checks what was typed', ()
 
   // Firmware without a section, a light or boost leaves each one out or off.
   const { position: _position, ...noPosition } = FRESH;
-  const partial = configFrom({ ...fixed, led: true }, noPosition, { boost: false, led: false });
+  const partial = configFrom({ ...fixed, led: true }, noPosition, {
+    boost: false,
+    led: false,
+    presets: false,
+  });
   assert.equal(partial.position, undefined);
   assert.equal('led' in partial, false);
   const boosted = { ...saved, region: 'US', radio: { ...saved.radio!, boost: true } };
   assert.equal(configFrom(boosted, FRESH, SUPPORTS).radio?.boost, false);
-  assert.equal(configFrom(boosted, FRESH, { boost: true, led: true }).radio?.boost, true);
+  assert.equal(
+    configFrom(boosted, FRESH, { boost: true, led: true, presets: true }).radio?.boost,
+    true,
+  );
 });
 
 test('a new device lists its setup steps in order until it is in Mesh', () => {
@@ -164,7 +172,7 @@ test('a new device lists its setup steps in order until it is in Mesh', () => {
     [true, false, true, false],
   );
   assert.match(steps[1].detail, /Listen/);
-  assert.equal(settingsSummary(listening), 'US · Listen');
+  assert.equal(settingsSummary(listening), 'US · Listen · Fast');
 
   const relay: Config = {
     ...listening,
@@ -172,7 +180,7 @@ test('a new device lists its setup steps in order until it is in Mesh', () => {
     radio: { ...FRESH.radio!, mode: 'mesh', relay: true },
   };
   assert.equal(needsSetup(relay), false);
-  assert.equal(settingsSummary(relay), 'US · Mesh · Relay');
+  assert.equal(settingsSummary(relay), 'US · Mesh · Fast · Relay');
   // Firmware with no radio network leaves that step out, and one with no radio has nothing to set up.
   assert.deepEqual(
     setupSteps(FRESH, undefined).map(step => step.id),
@@ -315,4 +323,21 @@ test('unsaved edits carry over a change made on another page, but not one to the
   } finally {
     await model.adapter.disconnect();
   }
+});
+
+test('the range setting is one choice in the radio section, with its effect said first', () => {
+  const saved = draftFrom({ ...FRESH, region: 'US' }, false);
+  const draft: SettingsDraft = { ...saved, radio: { ...saved.radio!, preset: 'US915_LONG1' } };
+  assert.deepEqual(changedSections(draft, saved), ['radio']);
+  assert.equal(configFrom(draft, FRESH, SUPPORTS).radio!.preset, 'US915_LONG1');
+  // Older firmware has one setting, so it is left as the board reported it.
+  assert.equal(
+    configFrom(draft, FRESH, { ...SUPPORTS, presets: false }).radio!.preset,
+    'US915_LAB1',
+  );
+  assert.deepEqual(rangeWarnings(saved, saved), []);
+  assert.match(rangeWarnings(draft, saved).join(), /Boards on Fast will not hear this one/);
+  const boosted = { ...draft, radio: { ...draft.radio!, boost: true } };
+  assert.equal(rangeWarnings(boosted, saved).length, 2);
+  assert.match(rangeWarnings(boosted, boosted).join(), /^Boost limits/);
 });

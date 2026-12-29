@@ -5,7 +5,11 @@ import type { Connection } from '../../packages/agent-core/connection.ts';
 import type { Config } from '../../packages/agent-core/sync.ts';
 import { validDiscovery, type DiscoveryConfig } from '../../packages/protocol/discovery-config.ts';
 import { coordinate, degrees } from '../../packages/protocol/position-config.ts';
-import { validRadio, type RadioConfig } from '../../packages/protocol/radio-config.ts';
+import {
+  validRadio,
+  type RadioConfig,
+  type RadioPreset,
+} from '../../packages/protocol/radio-config.ts';
 import { validScreen, type ScreenConfig } from '../../packages/protocol/screen-config.ts';
 
 /** The General page's sections, in the order a new device is set up. */
@@ -21,7 +25,9 @@ export const SECTION_LABELS: Readonly<Record<Section, string>> = {
 
 /** Off, a fixed point, or following this browser. The last is kept in the browser for each board (D49). */
 export type PositionChoice = 'off' | 'fixed' | 'browser';
-export type RadioDraft = Readonly<Pick<RadioConfig, 'mode' | 'level' | 'boost' | 'relay'>>;
+export type RadioDraft = Readonly<
+  Pick<RadioConfig, 'mode' | 'level' | 'boost' | 'relay' | 'preset'>
+>;
 export type PositionDraft = Readonly<{
   choice: PositionChoice;
   share: boolean;
@@ -59,7 +65,15 @@ export function draftFrom(config: Config, followsBrowser: boolean): SettingsDraf
     label: config.label,
     region: config.region,
     ...(radio
-      ? { radio: { mode: radio.mode, level: radio.level, boost: radio.boost, relay: radio.relay } }
+      ? {
+          radio: {
+            mode: radio.mode,
+            level: radio.level,
+            boost: radio.boost,
+            relay: radio.relay,
+            preset: radio.preset,
+          },
+        }
       : {}),
     ...(position
       ? {
@@ -114,6 +128,7 @@ export function changedSections(draft: SettingsDraft, saved: SettingsDraft): Sec
       (draft.radio.mode !== saved.radio.mode ||
         draft.radio.level !== saved.radio.level ||
         draft.radio.boost !== saved.radio.boost ||
+        draft.radio.preset !== saved.radio.preset ||
         draft.radio.relay !== saved.radio.relay),
     position:
       !!draft.position && !!saved.position && positionChanged(draft.position, saved.position),
@@ -182,12 +197,17 @@ export function draftProblem(draft: SettingsDraft, maxLabelBytes: number): strin
 export function configFrom(
   draft: SettingsDraft,
   writable: Config,
-  supports: Readonly<{ boost: boolean; led: boolean }>,
+  supports: Readonly<{ boost: boolean; led: boolean; presets: boolean }>,
 ): Config {
   const { region } = draft;
   let radio = writable.radio;
   if (radio && draft.radio)
-    radio = { ...radio, ...draft.radio, boost: supports.boost && draft.radio.boost };
+    radio = {
+      ...radio,
+      ...draft.radio,
+      boost: supports.boost && draft.radio.boost,
+      preset: supports.presets ? draft.radio.preset : radio.preset,
+    };
   if (radio && region !== 'US' && radio.mode !== 'off') radio = { ...radio, mode: 'off' };
   if (radio && !validRadio(radio, region)) throw new Error('These radio settings are not valid.');
 
@@ -289,11 +309,34 @@ export function setupSteps(config: Config, network: NetworkChoice | undefined): 
   return steps;
 }
 
+/** What the range settings are called, everywhere they are shown. */
+export const PRESET_LABELS: Readonly<Record<RadioPreset, string>> = {
+  US915_LONG1: 'Long range',
+  US915_LAB1: 'Fast',
+};
+
+/** What a change of range or Boost would do, said before it is saved. */
+export function rangeWarnings(draft: SettingsDraft, saved: SettingsDraft): string[] {
+  const { radio } = draft;
+  if (!radio || !saved.radio) return [];
+  const warnings: string[] = [];
+  if (radio.preset !== saved.radio.preset)
+    warnings.push(
+      `Boards on ${PRESET_LABELS[saved.radio.preset]} will not hear this one after you save. Set every board in your group to ${PRESET_LABELS[radio.preset]}.`,
+    );
+  if (radio.boost && radio.preset === 'US915_LONG1')
+    warnings.push(
+      'Boost limits this board to sending 1% of the time. On Long range that is about one short message every 30 seconds, and long messages will not finish. Turn Boost off unless you need it.',
+    );
+  return warnings;
+}
+
 /** A one-line summary of the board's settings, for the Device list. */
 export function settingsSummary(config: Config) {
   const parts = [config.region === 'UNSET' ? 'No region' : config.region];
   if (config.radio) {
     parts.push(MODES[config.radio.mode]);
+    if (config.radio.mode !== 'off') parts.push(PRESET_LABELS[config.radio.preset]);
     if (config.radio.mode === 'mesh' && config.radio.relay) parts.push('Relay');
   }
   return parts.join(' · ');

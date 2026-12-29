@@ -40,6 +40,7 @@ import {
   renderConnection,
   resumeBrowsing,
 } from './connection-ui.ts';
+import { initFieldTest, renderFieldTest, tickFieldTest } from './field-test-ui.ts';
 import { initNodes, renderNodes } from './nodes-ui.ts';
 import { initDevice, renderDevice } from './device-ui.ts';
 import { currentPage, currentView, initNavigation, openPage, setView } from './nav.ts';
@@ -59,6 +60,7 @@ initMap();
 initConnection();
 initNodes();
 initDevice();
+initFieldTest();
 
 const places = new PlaceKeeper(sessionStorage, localStorage, () => recovery.writable);
 /** Nothing is saved before the last place is back, or the starting screen would replace it. */
@@ -94,6 +96,7 @@ function renderApp() {
   model.followsBrowser = followsBrowser(localStorage, model.adapter.connection.device);
   model.refresh();
   const { connection, active, cleanupError } = model.adapter;
+  tickFieldTest();
   if (renderAccess(active)) {
     mapWorkspace.update();
     return;
@@ -111,6 +114,7 @@ function renderApp() {
   renderDevice();
   mapWorkspace.update();
   renderMap();
+  renderFieldTest();
   syncSegmented();
   settleCommands(model, ready, setError, settleLateSave);
 }
