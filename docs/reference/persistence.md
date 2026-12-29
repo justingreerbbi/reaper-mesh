@@ -84,6 +84,16 @@ writing the earlier applicable format, so a board that never turns it on keeps i
 Firmware that reads only records 1–7 fails closed on a record 8 after a downgrade, so turn the LED
 off before installing earlier firmware.
 
+## Radio preset record 9
+
+Record 9 (`v0.13.0`, D66) has the record 8 layout, with a profile byte that is meant: 1 for Fast, 2 for
+Long range. It is always written in full, so it is 71 bytes plus the label and channel names, at most
+204. Readers accept records 1–9.
+
+Earlier records hold only profile 1, because there was one preset. They load as Long range, and every
+other setting is kept, including power and Boost. The change is stored with the next save. Firmware
+that reads only records 1–8 fails closed on a record 9 after a downgrade, without erasing it.
+
 ## Boot counter
 
 The application keeps a 4-byte boot counter in `reaper_nvs` under the key `boot`, separate from the configuration record, and raises it once per boot before the radio can transmit (D50). A read, write or commit failure, or a counter at its maximum, returns zero, and the radio then transmits nothing. The counter is not part of configuration revisions or snapshots. A board with no saved counter starts from a random value, so erasing the partition does not repeat old message IDs. See [radio protocol](radio-protocol.md#identity-and-boot-counter).

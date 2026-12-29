@@ -3,6 +3,7 @@
 #include "reaper/messages.hpp"
 #include "reaper/inbox.hpp"
 #include "reaper/discovery.hpp"
+#include "reaper/link_test.hpp"
 
 namespace reaper::device {
 // Bluetooth pairing as seen over the host protocol (D47).
@@ -52,7 +53,7 @@ class Session {
   Session(Configuration& authority, Text<64> device, Text<64> boot,
           MessageQueue* messages = nullptr, RadioInfo* radio = nullptr, Inbox* inbox = nullptr,
           Discovery* discovery = nullptr, PairingControl* pairing = nullptr,
-          NetworkControl* network = nullptr);
+          NetworkControl* network = nullptr, LinkTest* link_test = nullptr);
   void tick(std::uint64_t now) {
     now_ = now;
     if (messages_)
@@ -78,6 +79,7 @@ class Session {
   Discovery* discovery_ = nullptr;
   PairingControl* pairing_ = nullptr;
   NetworkControl* network_ = nullptr;
+  LinkTest* link_test_ = nullptr;
   std::uint32_t agent_features_ = 0, alerted_ = 0;
   bool physical_ = false;
   struct NodeView {

@@ -7,6 +7,7 @@ import {
   validScreen,
 } from '../protocol/screen-config.ts';
 import { Discovery } from './discovery.ts';
+import { LinkTests } from './link-test.ts';
 import { discoveryFields, validDiscovery } from '../protocol/discovery-config.ts';
 import * as recovery from './recovery-data.ts';
 import { FrameDecoder, encodeFrame } from '../protocol/framing.ts';
@@ -15,6 +16,7 @@ import { Synchronizer, type Config } from './sync.ts';
 import {
   DEFAULT_TX_LEVEL,
   TX_LEVELS,
+  isRadioPreset,
   legacyChannelIds,
   radioFields,
   validRadio,
@@ -30,6 +32,7 @@ export class Connection {
   readonly commands: Commands;
   readonly messaging: Messaging;
   readonly discovery: Discovery;
+  readonly linkTests: LinkTests;
   readonly inbox = new InboxReader();
   radioInfo: Extract<Message, { type: 'radioStatus' }> | undefined;
   /** Held in memory only: it can carry a live passkey, so it is never journaled. */
@@ -79,6 +82,7 @@ export class Connection {
   constructor(incarnation: string = crypto.randomUUID()) {
     this.commands = new Commands(this.sync, incarnation);
     this.discovery = new Discovery(incarnation);
+    this.linkTests = new LinkTests(incarnation);
     this.messaging = new Messaging(this.sync, incarnation);
   }
 
@@ -257,6 +261,28 @@ export class Connection {
   get supportsTxBoost() {
     return this.supportsTxLevels && !!(this.capabilities!.features & 4096);
   }
+  /** The radio preset can be chosen. Other boards only have US915_LAB1. */
+  get supportsPresets() {
+    return !!((this.capabilities?.features ?? 0) & 262144);
+  }
+  /** The board can time a round trip to one node and report how each side heard the other. */
+  get supportsLinkTests() {
+    return !!((this.capabilities?.features ?? 0) & 524288);
+  }
+  /** Sends one test to one node. Results appear in `linkTests.last`. */
+  startLinkTest(destination: string, now: number) {
+    this.#time(now);
+    this.sync.mutationContext();
+    if (this.#expired(now) || this.writeBlockReason || !this.supportsLinkTests)
+      throw new Error(this.writeBlockReason ?? 'Update the device firmware to test the link');
+    const packet = this.linkTests.start(
+      { device: this.device!, boot: this.sync.boot!, session: this.sync.session },
+      destination,
+      now,
+    );
+    this.#send({ ...packet, link: this.#link });
+    return packet.id;
+  }
   get supportsScreen() {
     return this.capabilities?.screenVersion === 1 && !!(this.capabilities.features & 512);
   }
@@ -367,6 +393,8 @@ export class Connection {
       throw new Error(this.radioBlockReason || 'invalid radio/channel settings');
     if (config.radio?.boost && !this.supportsTxBoost)
       throw new Error('this device has no transmit boost');
+    if (config.radio && config.radio.preset !== 'US915_LAB1' && !this.supportsPresets)
+      throw new Error('update the device firmware to use this radio preset');
     const regionMask = { UNSET: 1, US: 2, EU: 4 }[config.region];
     if (!regionMask || !(this.capabilities!.regions & regionMask))
       throw new Error('device does not support this region');
@@ -465,6 +493,7 @@ export class Connection {
     this.radioInfo = undefined;
     this.radioError = undefined;
     this.discovery.tick(this.#now);
+    this.linkTests.tick(this.#now);
     this.messaging.tick(this.#now); // Disconnect immediately makes pending outcomes uncertain.
     this.#decoder.reset();
     this.#outgoing = [];
@@ -527,6 +556,13 @@ export class Connection {
         : undefined;
     for (const packet of this.discovery.tick(now, discovery))
       this.#send({ ...packet, link: this.#link });
+    const linkTest = this.linkTests.tick(
+      now,
+      this.supportsLinkTests && this.sync.state === 'ready'
+        ? { device: this.device!, boot: this.sync.boot!, session: this.sync.session }
+        : undefined,
+    );
+    if (linkTest) this.#send({ ...linkTest, link: this.#link });
     this.#checkpoint();
     if (this.sync.state !== 'ready') return;
     if (this.capabilities && this.capabilities.features & 32 && this.#radioTimeouts < 3) {
@@ -591,6 +627,10 @@ export class Connection {
   #dispatch(message: Message) {
     if (message.type === 'discoveryStatus' || message.type === 'nodeReply') {
       this.discovery.receive(this.sync.session, message, this.#now);
+      return;
+    }
+    if (message.type === 'linkTestStatus') {
+      this.linkTests.receive(this.sync.session, message, this.#now);
       return;
     }
     if (message.type === 'radioStatus') {
@@ -722,7 +762,7 @@ export class Connection {
           message.txLevel !== undefined &&
           message.relay !== undefined &&
           message.channels !== undefined &&
-          message.preset === 'US915_LAB1' &&
+          isRadioPreset(message.preset) &&
           message.relay <= 1 &&
           (!this.supportsTxLevels || (message.txLevel <= 2 && (message.txBoost ?? 0) <= 1))
             ? {
@@ -735,7 +775,7 @@ export class Connection {
                   channels: message.channels,
                   // Firmware without channel IDs uses slot numbers on air (D45).
                   channelIds: message.channelIds ?? legacyChannelIds(message.channels),
-                  preset: 'US915_LAB1' as const,
+                  preset: message.preset,
                 },
               }
             : {}),

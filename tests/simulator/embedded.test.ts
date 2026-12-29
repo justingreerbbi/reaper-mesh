@@ -154,6 +154,14 @@ const sampleValues: Record<string, unknown> = {
   transmitted: 0,
   heapFree: 200000,
   stackFree: 10000,
+  lastRssi: 88,
+  lastSnr: 98,
+  waitMs: 6200,
+  roundTripMs: 742,
+  heardRssi: 81,
+  heardSnr: 92,
+  replyRssi: 88,
+  replySnr: 98,
 };
 const messages = Object.entries(schema).map(
   ([type, message]) =>

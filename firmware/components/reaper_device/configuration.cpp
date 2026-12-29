@@ -120,7 +120,8 @@ bool valid(const Command& command) {
       !valid_channel_ids(command.settings.radio))
     return false;
   if (static_cast<unsigned>(command.settings.radio.mode) > 2 ||
-      command.settings.radio.level > mesh::TxLevel::High || command.settings.radio.profile != 1 ||
+      command.settings.radio.level > mesh::TxLevel::High ||
+      !mesh::valid_profile(command.settings.radio.profile) ||
       (command.has_radio && command.settings.radio.mode != RadioMode::Off &&
        command.settings.region != Region::Us))
     return false;
@@ -150,7 +151,8 @@ bool valid(const Command& command) {
     number(message.fields[protocol::kConfigureRelay], command.settings.radio.relay ? 1 : 0);
     text(message.fields[protocol::kConfigureChannels], command.settings.radio.channels);
     format_ids(message.fields[protocol::kConfigureChannelIds], command.settings.radio.channel_ids);
-    literal(message.fields[protocol::kConfigurePreset], "US915_LAB1");
+    literal(message.fields[protocol::kConfigurePreset],
+            mesh::preset_name(command.settings.radio.profile));
   }
   std::array<std::uint8_t, protocol::kMaxPayload> scratch{};
   std::size_t size = 0;
@@ -200,77 +202,44 @@ bool encode_record(const Snapshot& snapshot, std::uint8_t* output, std::size_t c
   size = 0;
   if (!output || !settings_valid(snapshot.settings))
     return false;
-  const auto& discovery = snapshot.settings.discovery;
-  // Record 7 changes the meaning of the power byte (level and boost instead of dBm), so any
-  // setting other than Medium without boost needs it. Earlier records load as Medium.
-  const auto& tx = snapshot.settings.radio;
-  // Record 8 appends the LED flag; only an LED turned on needs it. Earlier records load as off.
-  const bool led = snapshot.settings.led;
-  const bool levels = led || tx.level != mesh::TxLevel::Medium || tx.boost;
-  // Record 6 appends the slot channel IDs; IDs that match the slot numbers need no record 6.
-  const bool ids = levels || snapshot.settings.radio.channel_ids !=
-                                 legacy_channel_ids(snapshot.settings.radio.channels);
-  const bool screen = ids || !same_screen(snapshot.settings.screen, ScreenSettings{});
-  const bool position = screen || !same_position(snapshot.settings.position, PositionSettings{});
-  const bool presence =
-      position || discovery.beacon || discovery.respond || discovery.interval != 300;
-  const bool extended = presence || !equal(snapshot.settings.radio, RadioSettings{});
-  const auto length = 13 + snapshot.settings.label.length +
-                      (extended ? 5 + snapshot.settings.radio.channels.length : 0) +
-                      (presence ? 5 : 0) + (position ? 10 : 0) + (screen ? 5 : 0) + (ids ? 32 : 0) +
-                      (led ? 1 : 0);
-  const std::size_t led_bytes = led ? 1 : 0, id_bytes = ids ? 32 : 0,
-                    tail = (screen ? 5 : 0) + id_bytes + led_bytes;
+  // Always the whole of record 9 (D66). It is record 8 with a preset that is meant: earlier
+  // records stored Fast because there was nothing else. Firmware before v0.13.0 refuses it.
+  const auto& settings = snapshot.settings;
+  const auto& radio = settings.radio;
+  const auto length = 71 + settings.label.length + radio.channels.length;
   if (capacity < length)
     return false;
   output[0] = 'R';
   output[1] = 'C';
-  output[2] = led        ? 8
-              : levels   ? 7
-              : ids      ? 6
-              : screen   ? 5
-              : position ? 4
-              : presence ? 3
-              : extended ? 2
-                         : 1;
+  output[2] = 9;
   write32(output + 3, snapshot.revision);
-  output[7] = static_cast<std::uint8_t>(snapshot.settings.region);
-  output[8] = static_cast<std::uint8_t>(snapshot.settings.label.length);
-  std::memcpy(output + 9, snapshot.settings.label.bytes.data(), snapshot.settings.label.length);
-  if (extended) {
-    auto* extra = output + 9 + snapshot.settings.label.length;
-    const auto& radio = snapshot.settings.radio;
-    extra[0] = static_cast<std::uint8_t>(radio.mode);
-    extra[1] = static_cast<std::uint8_t>(radio.level) | (radio.boost ? 0x80 : 0);
-    extra[2] = radio.relay;
-    extra[3] = radio.channels.length;
-    std::memcpy(extra + 4, radio.channels.bytes.data(), radio.channels.length);
-    extra[4 + radio.channels.length] = radio.profile;
+  output[7] = static_cast<std::uint8_t>(settings.region);
+  output[8] = static_cast<std::uint8_t>(settings.label.length);
+  std::memcpy(output + 9, settings.label.bytes.data(), settings.label.length);
+  auto* next = output + 9 + settings.label.length;
+  next[0] = static_cast<std::uint8_t>(radio.mode);
+  next[1] = static_cast<std::uint8_t>(radio.level) | (radio.boost ? 0x80 : 0);
+  next[2] = radio.relay;
+  next[3] = static_cast<std::uint8_t>(radio.channels.length);
+  std::memcpy(next + 4, radio.channels.bytes.data(), radio.channels.length);
+  next += 4 + radio.channels.length;
+  *next++ = radio.profile;
+  next[0] = (settings.discovery.beacon ? 1 : 0) | (settings.discovery.respond ? 2 : 0);
+  write32(next + 1, settings.discovery.interval);
+  next += 5;
+  next[0] = settings.position.share;
+  next[1] = settings.position.source;
+  write32(next + 2, settings.position.latitude);
+  write32(next + 6, settings.position.longitude);
+  next += 10;
+  write32(next, settings.screen.timeout);
+  next[4] = settings.screen.wake;
+  next += 5;
+  for (const auto id : radio.channel_ids) {
+    write32(next, id);
+    next += 4;
   }
-  if (presence) {
-    auto* extra = output + length - 9 - (position ? 10 : 0) - tail;
-    extra[0] = (discovery.beacon ? 1 : 0) | (discovery.respond ? 2 : 0);
-    write32(extra + 1, discovery.interval);
-  }
-  if (position) {
-    auto* extra = output + length - 14 - tail;
-    const auto& p = snapshot.settings.position;
-    extra[0] = p.share;
-    extra[1] = p.source;
-    write32(extra + 2, p.latitude);
-    write32(extra + 6, p.longitude);
-  }
-  if (screen) {
-    auto* extra = output + length - 9 - id_bytes - led_bytes;
-    write32(extra, snapshot.settings.screen.timeout);
-    extra[4] = snapshot.settings.screen.wake;
-  }
-  if (ids)
-    for (std::size_t slot = 0; slot < 8; ++slot)
-      write32(output + length - 36 - led_bytes + 4 * slot,
-              snapshot.settings.radio.channel_ids[slot]);
-  if (led)
-    output[length - 5] = snapshot.settings.led ? 1 : 0;
+  *next = settings.led ? 1 : 0;
   write32(output + length - 4, protocol::crc32(output, length - 4));
   size = length;
   return true;
@@ -278,13 +247,16 @@ bool encode_record(const Snapshot& snapshot, std::uint8_t* output, std::size_t c
 
 bool decode_record(const std::uint8_t* data, std::size_t size, Snapshot& output) {
   if (!data || size < 13 || size > kMaxRecord || data[0] != 'R' || data[1] != 'C' ||
-      (data[2] < 1 || data[2] > 8) || data[7] > 2 || data[8] > 64 ||
+      (data[2] < 1 || data[2] > 9) || data[7] > 2 || data[8] > 64 ||
       (data[2] == 1 && size != std::size_t(data[8]) + 13) ||
       read32(data + size - 4) != protocol::crc32(data, size - 4))
     return false;
   Snapshot next{};
   const std::size_t led_bytes = data[2] >= 8 ? 1 : 0, id_bytes = data[2] >= 6 ? 32 : 0,
                     tail = (data[2] >= 5 ? 5 : 0) + id_bytes + led_bytes;
+  // Power levels came with record 7; earlier records load as Medium.
+  if (data[2] < 7)
+    next.settings.radio.level = mesh::TxLevel::Medium;
   next.revision = read32(data + 3);
   next.settings.region = static_cast<Region>(data[7]);
   next.settings.label.assign(data + 9, data[8]);
@@ -304,7 +276,13 @@ bool decode_record(const std::uint8_t* data, std::size_t size, Snapshot& output)
       next.settings.radio.boost = (extra[1] & 0x80) != 0;
     }
     next.settings.radio.relay = extra[2] != 0;
-    next.settings.radio.profile = extra[4 + names];
+    const auto profile = extra[4 + names];
+    // Before record 9 there was one preset. Those boards move to Long range, the default; only a
+    // choice of Fast made since then keeps a board on it.
+    if (data[2] >= 9)
+      next.settings.radio.profile = profile;
+    else if (profile != mesh::kFastProfile)
+      return false;
   }
   if (data[2] >= 3) {
     const auto* extra = data + size - 9 - (data[2] >= 4 ? 10 : 0) - tail;
@@ -390,7 +368,8 @@ bool decode_command(const protocol::Message& message, Command& output) {
     if (!next.settings.radio.channels.assign(names.text.data(), names.length) ||
         !parse_ids(message.fields[protocol::kConfigureChannelIds],
                    next.settings.radio.channel_ids) ||
-        preset.length != 10 || std::memcmp(preset.text.data(), "US915_LAB1", 10))
+        !mesh::valid_profile(next.settings.radio.profile =
+                                 mesh::preset_id(preset.text.data(), preset.length)))
       return false;
   }
   const auto& beacon = message.fields[protocol::kConfigureBeacon];

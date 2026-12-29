@@ -61,3 +61,6 @@ void RadioBus::off() {
   if (started_)
     gpio_pin_set_dt(&reset_pin, 1);
 }
+void RadioBus::pause(std::uint32_t ms) {
+  k_msleep(static_cast<std::int32_t>(ms));
+}

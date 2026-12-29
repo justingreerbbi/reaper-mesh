@@ -39,7 +39,7 @@ and the flash size (D64).
 | --- | --- |
 | USB serial | The ESP32-S3's USB Serial/JTAG (GPIO19 D−, GPIO20 D+), built with `REAPER_USB_SERIAL_JTAG`. There is no UART bridge |
 | Radio | As the V3: CS 8, SCK 9, MOSI 10, MISO 11, reset 12, busy 13, DIO1 14, 1.8 V TCXO on DIO3, DIO2 as the RF switch (it drives the amplifier's transmit input, CTX) |
-| Front-end amplifier | GPIO7 switches its supply (VFEM_Ctrl) and GPIO2 enables it (CSD), on every version. GPIO46 (GC1109) and GPIO5 (KCT8103L) select the amplifier for transmit; Heltec's library leaves them high, and so does Reaper. On the other version each is a free header pin, so do not wire anything to GPIO5 or GPIO46. The radio bus powers the module before releasing the SX1262 from reset, and powers it down whenever the radio stops |
+| Front-end amplifier | GPIO7 switches its supply (VFEM_Ctrl) and GPIO2 enables it (CSD), on every version. GPIO46 (GC1109) and GPIO5 (KCT8103L, hardware 4.3) select the amplifier for transmit. GPIO46 stays high, as in Heltec's library. GPIO5 is high only while transmitting, because high while receiving bypasses that module's low-noise amplifier (D66). On the other version each is a free header pin, so do not wire anything to GPIO5 or GPIO46. The radio bus powers the module before releasing the SX1262 from reset, and powers it down whenever the radio stops |
 | Transmit cap | `REAPER_SX1262_MAX_DBM=9` in `firmware/heltec-v4/CMakeLists.txt` |
 | Screen | SSD1315 (SSD1306-compatible) on I2C (SDA 17, SCL 18, reset 21), powered by Vext (GPIO36, active low) |
 | Battery sense | GPIO1 through a 390 kΩ / 100 kΩ divider, gated by GPIO37 (high to read) |

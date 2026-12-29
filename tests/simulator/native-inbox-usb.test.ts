@@ -39,6 +39,8 @@ execFileSync(
     'firmware/components/reaper_protocol/protocol.cpp',
     'firmware/components/reaper_device/configuration.cpp',
     'firmware/components/reaper_device/discovery.cpp',
+    'firmware/components/reaper_device/link_test.cpp',
+    'firmware/components/reaper_mesh/regional.cpp',
     'firmware/components/reaper_mesh/radio_packet.cpp',
     'firmware/components/reaper_device/session.cpp',
     'firmware/components/reaper_device/inbox.cpp',
@@ -444,7 +446,7 @@ test('a joined channel ID crosses TS/native USB, persists and gates native messa
   assert.ok(welcome.type === 'welcome' && (welcome.features ?? 0) & 2048);
   const snapshot = first.responses[1];
   assert.ok(snapshot.type === 'snapshot' && snapshot.channelIds === DEFAULT_CHANNEL_IDS);
-  assert.ok(snapshot.type === 'snapshot' && snapshot.txLevel === 1 && snapshot.txBoost === 0);
+  assert.ok(snapshot.type === 'snapshot' && snapshot.txLevel === 2 && snapshot.txBoost === 0);
 
   // The actual agent joins a channel by its ID in a free slot (here slot 3, not slot 1).
   const agent = new Connection('agent-A');
@@ -455,7 +457,7 @@ test('a joined channel ID crosses TS/native USB, persists and gates native messa
   assert.equal(agent.supportsChannelIds, true);
   assert.equal(agent.supportsTxLevels, true);
   assert.equal(agent.supportsTxBoost, false);
-  assert.equal(agent.sync.config!.radio!.level, 'medium');
+  assert.equal(agent.sync.config!.radio!.level, 'high');
   const joined = withChannel(agent.sync.config!.radio!, 3, 'Ridge', 0x9c41e2a7);
   agent.configure({ ...agent.sync.config!, radio: joined }, 1);
   const sent: Message[] = [];

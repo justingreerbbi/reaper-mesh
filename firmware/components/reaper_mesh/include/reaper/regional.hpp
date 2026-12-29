@@ -8,7 +8,44 @@ struct RegionalProfile {
   std::uint8_t spreading_factor = 7, coding_rate = 1, max_power_dbm = 22;
   std::uint16_t preamble = 8;
 };
+// The two presets (D66), which differ only in spreading factor. SF11 at 500 kHz hears about 12 dB
+// weaker signals than SF7 and takes about ten times as long on air.
 inline constexpr RegionalProfile kUs915Lab1{};
+inline constexpr RegionalProfile kUs915Long1{915000000, 500000, 11};
+// The preset as settings and stored records hold it.
+inline constexpr std::uint8_t kFastProfile = 1, kLongProfile = 2, kDefaultProfile = kLongProfile;
+constexpr bool valid_profile(std::uint8_t id) {
+  return id == kFastProfile || id == kLongProfile;
+}
+constexpr const RegionalProfile& radio_profile(std::uint8_t id) {
+  return id == kFastProfile ? kUs915Lab1 : kUs915Long1;
+}
+constexpr const char* preset_name(std::uint8_t id) {
+  return id == kFastProfile ? "US915_LAB1" : "US915_LONG1";
+}
+// Zero for a name this firmware does not know.
+std::uint8_t preset_id(const std::uint8_t* name, std::size_t size);
+// Every wait that depends on how long a frame is on air. A full frame takes 86 ms on Fast and
+// 903 ms on Long range.
+struct Timing {
+  std::uint32_t seen_ms = 750;            // An echo of a frame can arrive this long after it.
+  std::uint32_t jitter_ms = 100;          // Longest random wait before a relay forwards a frame.
+  std::uint32_t gap_slack_ms = 50;        // For polling and the channel check, between fragments.
+  std::uint32_t ack_ms = 1000;            // Shortest time between ACKs of one message.
+  std::uint32_t reassembly_ms = 20000;    // For all fragments, over all rounds.
+  std::uint32_t complete_ms = 120000;     // A finished message still answers repeats this long.
+  std::uint32_t retry_ms = 4000;          // Wait for an ACK before another round, plus
+  std::uint32_t retry_airtimes = 0;       // this many airtimes of the last fragment sent.
+  std::uint32_t deadline_ms = 60000;      // For a whole message.
+  std::uint32_t pending_ms = 10000;       // For one frame to get airtime and a quiet channel.
+  std::uint32_t test_interval_ms = 2000;  // Shortest time between link tests.
+};
+inline constexpr Timing kFastTiming{};
+inline constexpr Timing kLongTiming{10000, 200, 150,    4000,  120000, 120000,
+                                    4000,  6,   180000, 30000, 5000};
+constexpr const Timing& radio_timing(std::uint8_t id) {
+  return id == kFastProfile ? kFastTiming : kLongTiming;
+}
 // Transmit power levels: Low is the radio's minimum, High its maximum, Medium halfway between
 // them in dBm, rounded up.
 enum class TxLevel : std::uint8_t { Low, Medium, High };
@@ -19,16 +56,27 @@ constexpr int tx_level_dbm(TxLevel level, int min_dbm, int max_dbm) {
 }
 // Rounded up in microseconds, explicit header, CRC on, non-inverted IQ.
 std::uint32_t airtime_us(std::size_t packet_bytes, const RegionalProfile& = kUs915Lab1);
-// Project courtesy budget (1% replenishment, one-second burst), not a claim of
-// regional compliance. Charge all original/relay/retry/ACK transmissions equally.
+// In milliseconds, rounded up.
+inline std::uint32_t airtime_ms(std::size_t packet_bytes, const RegionalProfile& profile) {
+  return (airtime_us(packet_bytes, profile) + 999) / 1000;
+}
+// Project courtesy budget (D66), not a claim of regional compliance: 10% of the time with a
+// 20-second burst, which fits three rounds of the longest message on Long range. Charge all
+// original/relay/retry/ACK transmissions equally. Boost keeps 1% and one second, because the
+// SX1276 datasheet allows +20 dBm for only 1% of the time.
 class AirtimeBudget {
  public:
+  static constexpr std::uint32_t kBurstUs = 20000000, kRate = 100;  // Rate in us per ms.
+  static constexpr std::uint32_t kBoostBurstUs = 1000000, kBoostRate = 10;
+  void boost(bool);
   bool reserve(std::uint64_t now_ms, std::uint32_t airtime_us);
+  // How long until reserve() would accept this; UINT32_MAX if it never will.
+  std::uint32_t wait_ms(std::uint64_t now_ms, std::uint32_t airtime_us);
   std::uint32_t available(std::uint64_t now_ms);
 
  private:
   std::uint64_t time_ = 0;
-  std::uint32_t tokens_ = 1000000;
+  std::uint32_t burst_ = kBurstUs, rate_ = kRate, tokens_ = kBurstUs;
   bool update(std::uint64_t now_ms);
 };
 }  // namespace reaper::mesh

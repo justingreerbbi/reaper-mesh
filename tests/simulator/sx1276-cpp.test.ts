@@ -36,7 +36,7 @@ execFileSync(
   ],
   { stdio: 'pipe', timeout: 30000 },
 );
-for (const scenario of ['receive', 'tx', 'faults'])
+for (const scenario of ['receive', 'tx', 'range', 'faults'])
   test(`SX1276 bounded register driver ${scenario}`, () => {
     assert.equal(
       execFileSync(binary, [scenario], { encoding: 'utf8', timeout: 10000 }).trim(),

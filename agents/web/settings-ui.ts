@@ -40,6 +40,7 @@ import { onLocalAppStop } from './access-ui.ts';
 import {
   SECTION_LABELS,
   draftProblem,
+  rangeWarnings,
   type PositionChoice,
   type RadioDraft,
   type Section,
@@ -166,6 +167,7 @@ function readForm(): SettingsDraft {
             level: select('radio-power').value as RadioDraft['level'],
             boost: input('radio-boost').checked,
             relay: input('radio-relay').checked,
+            preset: select('radio-preset').value as RadioDraft['preset'],
           },
         }
       : {}),
@@ -252,8 +254,19 @@ export function renderGeneral() {
     select('radio-power').value = draft.radio.level;
     input('radio-boost').checked = draft.radio.boost;
     input('radio-relay').checked = draft.radio.relay;
+    select('radio-preset').value = draft.radio.preset;
   }
-  text('radio-preset', sync.config?.radio?.preset ?? '—');
+  text(
+    'radio-preset-note',
+    connection.supportsPresets || !ready
+      ? 'Long range reaches much farther. Fast sends about nine times quicker. Boards hear each other only on the same setting.'
+      : 'This firmware only has Fast. Boards on Long range cannot hear it until it is updated.',
+  );
+  setNotice(
+    'radio-range-warning',
+    ready ? rangeWarnings(draft, model.saved).join(' ') || undefined : undefined,
+    'warn',
+  );
   element('radio-boost-row').hidden = !connection.supportsTxBoost;
   setNotice(
     'radio-support',
@@ -267,6 +280,7 @@ export function renderGeneral() {
     'warn',
   );
   enable(['radio-power', 'radio-boost', 'radio-relay'], radioEditable);
+  enable(['radio-preset'], radioEditable && connection.supportsPresets);
   enable(['radio-mode'], radioEditable && draft.region === 'US');
 
   // Position.

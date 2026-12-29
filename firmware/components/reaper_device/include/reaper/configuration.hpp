@@ -22,10 +22,10 @@ enum class Region : std::uint8_t { Unset = 0, Us = 1, Eu = 2 };
 enum class RadioMode : std::uint8_t { Off, Receive, Mesh };
 struct RadioSettings {
   RadioMode mode = RadioMode::Off;
-  mesh::TxLevel level = mesh::TxLevel::Medium;
+  mesh::TxLevel level = mesh::TxLevel::High;
   bool boost = false;  // Boards without a boost mode refuse it (Session).
   bool relay = false;
-  std::uint8_t profile = 1;
+  std::uint8_t profile = mesh::kDefaultProfile;  // The radio preset.
   Text<71> channels{};
   // On-air channel ID per slot (D45): Public is 0, a named slot has a unique ID, an empty slot 0.
   std::array<std::uint32_t, 8> channel_ids{};

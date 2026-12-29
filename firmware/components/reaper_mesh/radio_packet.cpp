@@ -56,6 +56,14 @@ bool valid_packet(const Packet& p) {
     return false;
   if (p.kind == PacketKind::Ack)
     return p.destination != kBroadcast && !p.count && !p.index && !p.total && !p.size;
+  if (p.kind == PacketKind::LinkTest || p.kind == PacketKind::LinkTestReply) {
+    const bool reply = p.kind == PacketKind::LinkTestReply;
+    // One frame to one node, never relayed.
+    return p.destination != kBroadcast && !p.channel && !p.hops && p.count == 1 && !p.index &&
+           p.size == (reply ? kLinkReplyBytes : kLinkTestBytes) && p.total == p.size &&
+           p.bytes[0] == 1 &&
+           (!reply || (read(p.bytes.data() + 1, 4) != 0 && read(p.bytes.data() + 5, 4) != 0));
+  }
   if (p.kind == PacketKind::Beacon || p.kind == PacketKind::Discover ||
       p.kind == PacketKind::Presence) {
     const bool reply = p.kind == PacketKind::Presence;

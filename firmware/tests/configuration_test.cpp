@@ -70,6 +70,44 @@ d::Command command(std::uint32_t sequence = 1, std::uint32_t revision = 0,
   return result;
 }
 
+// A record as firmware before v0.13.0 wrote it: each version adds a section, and power is a level
+// from version 7 on. Those boards only had Fast, so the preset byte is always 1.
+std::size_t earlier_record(unsigned version, const d::Settings& settings, std::uint8_t power,
+                           std::array<std::uint8_t, d::kMaxRecord>& out) {
+  std::size_t size = 0;
+  const auto byte = [&](unsigned value) { out[size++] = static_cast<std::uint8_t>(value); };
+  const auto word = [&](std::uint32_t value) {
+    for (unsigned i = 0; i < 4; ++i)
+      byte(value >> (8 * i) & 0xff);
+  };
+  byte('R'), byte('C'), byte(version), word(7);
+  byte(static_cast<unsigned>(settings.region)), byte(settings.label.length);
+  for (std::size_t i = 0; i < settings.label.length; ++i)
+    byte(settings.label.bytes[i]);
+  if (version >= 2) {
+    byte(static_cast<unsigned>(settings.radio.mode)), byte(power), byte(settings.radio.relay);
+    byte(settings.radio.channels.length);
+    for (std::size_t i = 0; i < settings.radio.channels.length; ++i)
+      byte(settings.radio.channels.bytes[i]);
+    byte(1);
+  }
+  if (version >= 3)
+    byte(settings.discovery.beacon | settings.discovery.respond << 1),
+        word(settings.discovery.interval);
+  if (version >= 4)
+    byte(settings.position.share), byte(settings.position.source), word(settings.position.latitude),
+        word(settings.position.longitude);
+  if (version >= 5)
+    word(settings.screen.timeout), byte(settings.screen.wake);
+  if (version >= 6)
+    for (const auto id : settings.radio.channel_ids)
+      word(id);
+  if (version >= 8)
+    byte(settings.led);
+  word(p::crc32(out.data(), size));
+  return size;
+}
+
 int main(int argc, char** argv) {
   if (argc != 2)
     return 2;
@@ -162,7 +200,7 @@ int main(int argc, char** argv) {
     original.settings.label = text<64>(std::string(64, 'x'));
     std::array<std::uint8_t, d::kMaxRecord> encoded{};
     std::size_t size = 0;
-    CHECK(d::encode_record(original, encoded.data(), encoded.size(), size) && size == 77);
+    CHECK(d::encode_record(original, encoded.data(), encoded.size(), size) && size == 148);
     for (std::size_t length = 0; length < size; ++length)
       CHECK(!d::decode_record(encoded.data(), length, snapshot));
     CHECK(d::decode_record(encoded.data(), size, snapshot) && snapshot.revision == 0xffffffff);
@@ -181,8 +219,8 @@ int main(int argc, char** argv) {
     radio.settings.radio.level = reaper::mesh::TxLevel::Medium;
     radio.settings.radio.relay = true;
     radio.settings.radio.channels = text<71>("Public|Camp|Team|||||");
-    radio.settings.radio.channel_ids = {0, 1, 2};  // slot numbers as IDs need no record 6
-    CHECK(authority.apply(radio).outcome == d::Outcome::Committed && store.data[2] == 2);
+    radio.settings.radio.channel_ids = {0, 1, 2};
+    CHECK(authority.apply(radio).outcome == d::Outcome::Committed && store.data[2] == 9);
     CHECK(authority.apply(radio).outcome == d::Outcome::Committed && store.writes == 2);
     d::Configuration restarted(store, text<64>("boot-B"));
     CHECK(restarted.snapshot(snapshot) &&
@@ -207,73 +245,98 @@ int main(int argc, char** argv) {
     snapshot.settings.radio.channel_ids = {0, 0x100, 0x200, 0x300, 0x400, 0x500, 0x600, 0xfffffffe};
     std::array<std::uint8_t, d::kMaxRecord> encoded{};
     std::size_t size = 0;
-    // Random-style IDs force record 6 and every earlier section. Only the LED byte is larger.
     CHECK(d::encode_record(snapshot, encoded.data(), encoded.size(), size) &&
-          size == d::kMaxRecord - 1 && encoded[2] == 6);
+          size == d::kMaxRecord && encoded[2] == 9);
     for (std::size_t n = 0; n < size; ++n) {
       d::Snapshot out{};
       CHECK(!d::decode_record(encoded.data(), n, out));
     }
   } else if (scenario == "levels") {
     namespace mesh = reaper::mesh;
-    // Medium without boost is the default and keeps the earlier record formats.
-    CHECK(d::RadioSettings{}.level == mesh::TxLevel::Medium && !d::RadioSettings{}.boost);
-    d::Snapshot sample{};
+    // New boards start on High and Long range, without boost.
+    CHECK(d::RadioSettings{}.level == mesh::TxLevel::High && !d::RadioSettings{}.boost &&
+          d::RadioSettings{}.profile == mesh::kLongProfile);
+    d::Snapshot sample{}, loaded{};
     sample.settings.region = d::Region::Us;
     sample.settings.label = text<64>("tx");
     sample.settings.radio.relay = true;
     std::array<std::uint8_t, d::kMaxRecord> encoded{};
     std::size_t size = 0;
-    CHECK(d::encode_record(sample, encoded.data(), encoded.size(), size) && encoded[2] == 2);
-    // A record from before levels holds dBm in this byte. It loads as Medium without boost.
-    const std::size_t power_byte = 9 + 2 + 1;
-    const auto reseal = [&](std::uint8_t value) {
-      encoded[power_byte] = value;
-      const auto crc = p::crc32(encoded.data(), size - 4);
-      for (unsigned i = 0; i < 4; ++i)
-        encoded[size - 4 + i] = static_cast<std::uint8_t>(crc >> (8 * i));
-    };
-    d::Snapshot loaded{};
-    reseal(10);
-    CHECK(d::decode_record(encoded.data(), size, loaded) &&
-          loaded.settings.radio.level == mesh::TxLevel::Medium && !loaded.settings.radio.boost);
-    reseal(11);
-    CHECK(!d::decode_record(encoded.data(), size, loaded));
-    // Every other choice needs record 7 and survives a reload.
     for (const auto level : {mesh::TxLevel::Low, mesh::TxLevel::Medium, mesh::TxLevel::High})
-      for (const bool boost : {false, true}) {
-        if (level == mesh::TxLevel::Medium && !boost)
-          continue;
-        sample.settings.radio.level = level;
-        sample.settings.radio.boost = boost;
-        CHECK(d::encode_record(sample, encoded.data(), encoded.size(), size) && encoded[2] == 7);
-        CHECK(d::decode_record(encoded.data(), size, loaded) &&
-              loaded.settings.radio.level == level && loaded.settings.radio.boost == boost);
-      }
-    // Record 7 refuses a level that does not exist.
-    reseal(3);
-    CHECK(!d::decode_record(encoded.data(), size, loaded));
-    reseal(0x83);
-    CHECK(!d::decode_record(encoded.data(), size, loaded));
-    // Record 7 is no larger than record 6, and record 8 adds only the LED byte.
-    sample.settings.label = text<64>(std::string(64, 'x'));
-    sample.settings.radio.channels =
-        text<71>("Public|Channel1|Channel2|Channel3|Channel4|Channel5|Channel6|Channel7");
-    sample.settings.radio.channel_ids = {0, 0x100, 0x200, 0x300, 0x400, 0x500, 0x600, 0xfffffffe};
-    CHECK(d::encode_record(sample, encoded.data(), encoded.size(), size) &&
-          size == d::kMaxRecord - 1 && encoded[2] == 7);
-    sample.settings.led = true;
-    CHECK(d::encode_record(sample, encoded.data(), encoded.size(), size) && size == d::kMaxRecord &&
-          encoded[2] == 8);
-    d::Snapshot largest{};
-    CHECK(d::decode_record(encoded.data(), size, largest) && largest.settings.led &&
-          largest.settings.radio.channel_ids[7] == 0xfffffffe);
-    sample.settings.led = false;
+      for (const bool boost : {false, true})
+        for (const auto profile : {mesh::kFastProfile, mesh::kLongProfile}) {
+          sample.settings.radio.level = level;
+          sample.settings.radio.boost = boost;
+          sample.settings.radio.profile = profile;
+          CHECK(d::encode_record(sample, encoded.data(), encoded.size(), size) && encoded[2] == 9);
+          CHECK(d::decode_record(encoded.data(), size, loaded) &&
+                loaded.settings.radio.level == level && loaded.settings.radio.boost == boost &&
+                loaded.settings.radio.profile == profile);
+        }
+    // Refuses a level or preset that does not exist, even with a valid checksum.
+    const auto resealed = [&](std::size_t at, std::uint8_t value) {
+      auto copy = encoded;
+      copy[at] = value;
+      const auto crc = p::crc32(copy.data(), size - 4);
+      for (unsigned i = 0; i < 4; ++i)
+        copy[size - 4 + i] = static_cast<std::uint8_t>(crc >> (8 * i));
+      return d::decode_record(copy.data(), size, loaded);
+    };
+    const std::size_t power = 9 + 2 + 1, preset = 9 + 2 + 4 + sample.settings.radio.channels.length;
+    CHECK(encoded[preset] == mesh::kLongProfile && resealed(preset, mesh::kFastProfile));
+    CHECK(!resealed(power, 3) && !resealed(power, 0x83));
+    CHECK(!resealed(preset, 0) && !resealed(preset, 3));
+    sample.settings.radio.profile = 3;
+    CHECK(!d::encode_record(sample, encoded.data(), encoded.size(), size));
     // A level or boost value outside the range fails the configure message.
     auto invalid = command();
     invalid.has_radio = true;
     invalid.settings.radio.level = static_cast<mesh::TxLevel>(3);
     CHECK(authority.apply(invalid).outcome == d::Outcome::Rejected);
+  } else if (scenario == "upgrade") {
+    namespace mesh = reaper::mesh;
+    // A board from any earlier version moves to Long range and keeps everything else (D66).
+    d::Settings before{};
+    before.region = d::Region::Us;
+    before.label = text<64>("Base");
+    before.radio.mode = d::RadioMode::Mesh;
+    before.radio.relay = true;
+    before.radio.channels = text<71>("Public|Camp||||||");
+    before.discovery = {true, true, 120};
+    before.position = {true, 1, 900000000, 1800000000};
+    before.screen = {60, true};
+    before.led = true;
+    for (unsigned version = 1; version <= 8; ++version) {
+      before.radio.channel_ids = {0, version >= 6 ? 0x9c41e2a7u : 1u};
+      const std::uint8_t power = version >= 7 ? 0x82 : 10;  // High with Boost, or an old dBm value.
+      Store old{};
+      old.size = earlier_record(version, before, power, old.data);
+      const auto bytes = old.data;
+      d::Configuration upgraded(old, text<64>("boot-A"));
+      CHECK(upgraded.snapshot(snapshot) && snapshot.revision == 7);
+      const auto& now = snapshot.settings;
+      CHECK(now.radio.profile == mesh::kLongProfile && now.region == d::Region::Us &&
+            now.label.length == 4);
+      CHECK(now.radio.level == (version >= 7 ? mesh::TxLevel::High : mesh::TxLevel::Medium) &&
+            now.radio.boost == (version >= 7));
+      CHECK(now.radio.mode == (version >= 2 ? d::RadioMode::Mesh : d::RadioMode::Off) &&
+            now.radio.relay == (version >= 2));
+      CHECK(now.radio.channel_ids[1] == (version >= 2 ? before.radio.channel_ids[1] : 0u));
+      CHECK(now.discovery.interval == (version >= 3 ? 120u : 300u) &&
+            now.position.share == (version >= 4) && now.screen.wake == (version >= 5) &&
+            now.led == (version >= 8));
+      // Loading writes nothing, so a power cut cannot interrupt the change.
+      CHECK(old.writes == 0 && old.data == bytes);
+      // A label change keeps it on Long range. Choosing Fast afterwards is remembered.
+      CHECK(upgraded.apply(command(1, 7)).outcome == d::Outcome::Committed && old.data[2] == 9);
+      auto fast = command(2, 8);
+      fast.has_radio = true;
+      fast.settings.radio = now.radio;
+      fast.settings.radio.profile = mesh::kFastProfile;
+      CHECK(upgraded.apply(fast).outcome == d::Outcome::Committed);
+      d::Configuration restarted(old, text<64>("boot-B"));
+      CHECK(restarted.snapshot(snapshot) && snapshot.settings.radio.profile == mesh::kFastProfile);
+    }
   } else if (scenario == "validation") {
     CHECK(!authority.admit(text<64>("bad:owner")));
     auto bad = command();
@@ -316,7 +379,7 @@ int main(int argc, char** argv) {
     auto change = command();
     change.has_position = true;
     change.settings.position = {true, 1, 0, 3600000000U};
-    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 4);
+    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 9);
     CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.writes == 1);
     auto reuse = change;
     reuse.settings.position.share = false;
@@ -342,7 +405,7 @@ int main(int argc, char** argv) {
     store.definite_failure = false;
     auto disable = command(4, 2);
     disable.has_position = true;
-    CHECK(authority.apply(disable).outcome == d::Outcome::Committed && store.data[2] < 4);
+    CHECK(authority.apply(disable).outcome == d::Outcome::Committed && store.data[2] == 9);
     CHECK(authority.snapshot(snapshot) && !snapshot.settings.position.share);
     change = command(5, 3);
     change.has_position = true;
@@ -359,7 +422,7 @@ int main(int argc, char** argv) {
     auto change = command();
     change.has_discovery = true;
     change.settings.discovery = {true, true, 60};
-    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 3);
+    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 9);
     d::Configuration reloaded(store, text<64>("boot-A"));
     CHECK(reloaded.snapshot(snapshot) && snapshot.settings.discovery.beacon &&
           snapshot.settings.discovery.respond);
@@ -376,16 +439,16 @@ int main(int argc, char** argv) {
     legacy.has_radio = true;
     legacy.settings.radio.channels = text<71>("Public|Camp||Team||||");
     legacy.settings.radio.channel_ids = {0, 1, 0, 3};
-    CHECK(authority.apply(legacy).outcome == d::Outcome::Committed && store.data[2] == 2);
+    CHECK(authority.apply(legacy).outcome == d::Outcome::Committed && store.data[2] == 9);
     d::Configuration upgraded(store, text<64>("boot-B"));
     CHECK(upgraded.snapshot(snapshot) && snapshot.settings.radio.channel_ids[1] == 1 &&
           !snapshot.settings.radio.channel_ids[2] && snapshot.settings.radio.channel_ids[3] == 3);
-    // A joined channel keeps its own ID in any free slot; that needs record 6.
+    // A joined channel keeps its own ID in any free slot; as given.
     auto joined = command(2, 1);
     joined.has_radio = true;
     joined.settings.radio.channels = text<71>("Public|Camp|Ridge|Team||||");
     joined.settings.radio.channel_ids = {0, 1, 0x9c41e2a7, 3};
-    CHECK(authority.apply(joined).outcome == d::Outcome::Committed && store.data[2] == 6);
+    CHECK(authority.apply(joined).outcome == d::Outcome::Committed && store.data[2] == 9);
     d::Configuration rebooted(store, text<64>("boot-C"));
     CHECK(rebooted.snapshot(snapshot) && snapshot.settings.radio.channel_ids[2] == 0x9c41e2a7);
     const auto members = d::channel_set(snapshot.settings.radio);
@@ -435,6 +498,13 @@ int main(int argc, char** argv) {
         "00000000|9c41e2a7|00000000|00000000|00000000|00000000|00000000|00000000";
     put(p::kConfigureChannelIds, ids);
     CHECK(d::decode_command(message, parsed) && parsed.settings.radio.channel_ids[1] == 0x9c41e2a7);
+    CHECK(parsed.settings.radio.profile == reaper::mesh::kFastProfile);
+    put(p::kConfigurePreset, "US915_LONG1");
+    CHECK(d::decode_command(message, parsed) &&
+          parsed.settings.radio.profile == reaper::mesh::kLongProfile);
+    put(p::kConfigurePreset, "US915_LONG2");
+    CHECK(!d::decode_command(message, parsed));
+    put(p::kConfigurePreset, "US915_LONG1");
     p::FieldValue formatted{};
     d::format_channel_ids(formatted, parsed.settings.radio);
     CHECK(std::string(reinterpret_cast<const char*>(formatted.text.data()), formatted.length) ==
@@ -443,12 +513,11 @@ int main(int argc, char** argv) {
         "00000000|9C41E2A7|00000000|00000000|00000000|00000000|00000000|00000000");
     CHECK(!d::decode_command(message, parsed));
   } else if (scenario == "screen") {
-    // Default screen settings keep the earlier record format.
-    CHECK(authority.apply(command()).outcome == d::Outcome::Committed && store.data[2] == 1);
+    CHECK(authority.apply(command()).outcome == d::Outcome::Committed && store.data[2] == 9);
     auto change = command(2, 1);
     change.has_screen = true;
     change.settings.screen = {60, true};
-    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 5);
+    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 9);
     d::Configuration rebooted(store, text<64>("boot-B"));
     CHECK(rebooted.snapshot(snapshot) && snapshot.settings.screen.timeout == 60 &&
           snapshot.settings.screen.wake &&
@@ -459,7 +528,7 @@ int main(int argc, char** argv) {
     other.has_position = other.has_discovery = true;
     other.settings.position = {true, 1, 900000000, 1800000000};
     other.settings.discovery = {true, false, 120};
-    CHECK(authority.apply(other).outcome == d::Outcome::Committed && store.data[2] == 5);
+    CHECK(authority.apply(other).outcome == d::Outcome::Committed && store.data[2] == 9);
     d::Configuration reloaded(store, text<64>("boot-C"));
     CHECK(reloaded.snapshot(snapshot) && snapshot.settings.screen.timeout == 60 &&
           snapshot.settings.screen.wake && snapshot.settings.position.share &&
@@ -477,18 +546,17 @@ int main(int argc, char** argv) {
     never.has_screen = true;
     never.settings.screen = {0, false};
     CHECK(authority.apply(never).outcome == d::Outcome::Committed);
-    // Returning to the defaults drops back to the earlier format.
     auto reset = command(6, 5);
     reset.has_screen = true;
     reset.settings.screen = {30, false};
-    CHECK(authority.apply(reset).outcome == d::Outcome::Committed && store.data[2] == 4);
+    CHECK(authority.apply(reset).outcome == d::Outcome::Committed && store.data[2] == 9);
     // An invalid stored wake flag fails closed.
     change = command(7, 6);
     change.has_screen = true;
     change.settings.screen = {300, true};
-    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 5);
+    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 9);
     auto corrupt = store;
-    corrupt.data[corrupt.size - 5] = 2;
+    corrupt.data[corrupt.size - 38] = 2;
     const auto crc = p::crc32(corrupt.data.data(), corrupt.size - 4);
     for (unsigned i = 0; i < 4; ++i)
       corrupt.data[corrupt.size - 4 + i] = static_cast<std::uint8_t>(crc >> (8 * i));
@@ -517,19 +585,19 @@ int main(int argc, char** argv) {
           parsed.settings.screen.timeout == 10 && parsed.settings.screen.wake);
     CHECK(authority.apply(parsed).outcome == d::Outcome::Committed);
   } else if (scenario == "led") {
-    // The LED defaults off, and off keeps the earlier record format.
+    // The LED defaults off.
     CHECK(authority.snapshot(snapshot) && !snapshot.settings.led);
-    CHECK(authority.apply(command()).outcome == d::Outcome::Committed && store.data[2] == 1);
+    CHECK(authority.apply(command()).outcome == d::Outcome::Committed && store.data[2] == 9);
     d::Configuration earlier(store, text<64>("boot-E"));
     CHECK(earlier.snapshot(snapshot) && !snapshot.settings.led);
     auto turn_on = command(2, 1);
     turn_on.has_led = true;
     turn_on.settings.led = true;
-    CHECK(authority.apply(turn_on).outcome == d::Outcome::Committed && store.data[2] == 8);
+    CHECK(authority.apply(turn_on).outcome == d::Outcome::Committed && store.data[2] == 9);
     d::Configuration rebooted(store, text<64>("boot-B"));
     CHECK(rebooted.snapshot(snapshot) && snapshot.settings.led &&
           snapshot.settings.screen.timeout == 30 &&
-          snapshot.settings.radio.level == reaper::mesh::TxLevel::Medium);
+          snapshot.settings.radio.level == reaper::mesh::TxLevel::High);
     for (std::size_t n = 0; n < store.size; ++n)
       CHECK(!d::decode_record(store.data.data(), n, snapshot));
     // A write without the LED field preserves it, and every other section survives beside it.
@@ -541,7 +609,7 @@ int main(int argc, char** argv) {
     other.settings.radio.level = reaper::mesh::TxLevel::High;
     other.settings.radio.channels = text<71>("Public|Camp||||||");
     other.settings.radio.channel_ids = {0, 0x9c41e2a7, 0, 0, 0, 0, 0, 0};
-    CHECK(authority.apply(other).outcome == d::Outcome::Committed && store.data[2] == 8);
+    CHECK(authority.apply(other).outcome == d::Outcome::Committed && store.data[2] == 9);
     d::Configuration reloaded(store, text<64>("boot-C"));
     CHECK(reloaded.snapshot(snapshot) && snapshot.settings.led &&
           snapshot.settings.screen.timeout == 60 && snapshot.settings.screen.wake &&
@@ -555,10 +623,10 @@ int main(int argc, char** argv) {
     for (unsigned i = 0; i < 4; ++i)
       corrupt.data[corrupt.size - 4 + i] = static_cast<std::uint8_t>(crc >> (8 * i));
     CHECK(!d::decode_record(corrupt.data.data(), corrupt.size, snapshot));
-    // Turning it back off, with the other settings back at their defaults, leaves record 8.
+    // Turning it back off is stored too.
     auto off = command(4, 3, "off");
     off.has_led = off.has_screen = off.has_position = off.has_discovery = off.has_radio = true;
-    CHECK(authority.apply(off).outcome == d::Outcome::Committed && store.data[2] == 1);
+    CHECK(authority.apply(off).outcome == d::Outcome::Committed && store.data[2] == 9);
     d::Configuration restored(store, text<64>("boot-D"));
     CHECK(restored.snapshot(snapshot) && !snapshot.settings.led);
     // A framed command accepts only 0 or 1, and a repeat must match the original request.

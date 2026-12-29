@@ -110,7 +110,7 @@ Use bounded managed flooding with deterministic-testable jitter, duplicate suppr
 
 A relay forwards the frame's exact bytes apart from the hop count, so it needs no team key. Duplicate suppression uses the frame nonce, and forwarding jitter comes from the nonce and node ID. A team radio relays any valid frame of its team, including channels it has not joined, and delivers only channels in its table. A team radio does not forward a frame that fails the team tag.
 
-The fixed-buffer codec and serialized Mesh core are implemented and host-tested. Eight outgoing and eight incoming records, sixteen forwarding slots and sixty-four short-lived duplicate marks bound memory. Local boot/sequence high-water suppression protects outgoing receipt reclamation. Reassembly expires at 20 seconds, outgoing work at 60 seconds, and complete incoming records are retained for 120 seconds. Saturation drops traffic without false ACKs. Relays decrement hops and use bounded 10–100 ms jitter. A 750 ms forwarding duplicate horizon permits later end-to-end retries; origins make at most three fragment rounds separated by four seconds, each with a new nonce. Within a round, an origin waits after each fragment so relays can forward it before the next one arrives, since a radio cannot listen while it sends: 2T + 150 ms with a hop limit of 1 and 3T + 250 ms with a hop limit of 2 or more, where T is the fragment's airtime (about 86 ms for a full fragment on US915_LAB1). Hop limit 0 waits nothing. A 1,024-byte message's round takes about 4 seconds. Transport completion and destination ACK are distinct, including ACK-before-completion and exact-deadline races.
+The fixed-buffer codec and serialized Mesh core are implemented and host-tested. Eight outgoing and eight incoming records, sixteen forwarding slots and sixty-four short-lived duplicate marks bound memory. Local boot/sequence high-water suppression protects outgoing receipt reclamation. Reassembly expires at 20 seconds, outgoing work at 60 seconds, and complete incoming records are retained for 120 seconds. Saturation drops traffic without false ACKs. Relays decrement hops and use bounded 10–100 ms jitter. A 750 ms forwarding duplicate horizon permits later end-to-end retries; origins make at most three fragment rounds separated by four seconds, each with a new nonce. These times are for the Fast preset; Long range uses longer ones ([presets](radio-configuration.md#presets)), such as 180 seconds for outgoing work and a 10-second duplicate horizon. Within a round, an origin waits after each fragment so relays can forward it before the next one arrives, since a radio cannot listen while it sends: 2T + 150 ms with a hop limit of 1 and 3T + 250 ms with a hop limit of 2 or more, where T is the fragment's airtime (about 86 ms for a full fragment on US915_LAB1). Hop limit 0 waits nothing. A 1,024-byte message's round takes about 4 seconds. Transport completion and destination ACK are distinct, including ACK-before-completion and exact-deadline races.
 
 Deterministic simulations execute this actual C++ core and byte codec for line/hidden-link and triangle topologies, half-duplex radios with real airtime and collisions, relay-only radios, outsider and relay-key-forgery frames, loss, duplication, reordering, lost ACK return paths, hop exhaustion, bounded queues, conflicts, and ACK/expiry races. These are not RF evidence. Physical multi-node qualification remains pending.
 
@@ -121,3 +121,25 @@ Beacon (3), discovery request (4) and presence reply (5) use channel 0 and one f
 The payload is control version 1, name byte length and UTF-8 label bytes (0–64). A presence reply appends the requester's boot counter and sequence, 4 bytes each. Version 2 is used for beacons and presence replies only when fixed-position sharing is enabled, and appends source (1 byte), offset latitude, offset longitude and fixed age (always 0), 4 bytes each, for a maximum payload of 87 bytes. Reject invalid ranges, unsupported sources, nonzero fixed age, malformed lengths and version 2 requests. Manual requests always stay version 1.
 
 In Open mode, location in these frames is readable by anyone and unauthenticated. Privacy/source/coordinate changes cancel queued/selected controls before subsequent TX; prior emitted RF cannot be recalled. Exact fields/bounds are in protocol.md and tests in discovery/mesh-service targets.
+
+## Link tests
+
+A link test (6) and its answer (7) measure one direct link (D66). Both use channel 0 and one fragment,
+with hops and hop limit zero, so nothing relays them. Their bodies are under the same key as other
+control frames. A radio drops any other shape.
+
+| Frame | Body | Total |
+| --- | --- | ---: |
+| Link test (6) | version 1 | 59 bytes |
+| Link test answer (7) | version 1; the tester's boot counter and sequence, 4 bytes each; RSSI and SNR of the test as this radio heard it, 1 byte each; whole seconds until this radio can answer again, 1 byte | 70 bytes |
+
+RSSI is dBm + 200 and SNR is quarter-decibels + 128, as over [USB](protocol.md#link-tests-d66).
+
+- **Any board in Mesh mode with a network answers, with or without an agent attached.** This differs
+  from beacons and presence replies. A test must decrypt, so only a radio with the same network keys
+  gets an answer. The answer says nothing beyond that the board is in range and how it heard the test.
+- **Limits.** A board answers each tester at most once per test interval, tracks eight testers, and
+  answers only when its airtime budget has room for the answer and a full frame after it (with Boost,
+  for the answer alone). It drops a test it cannot answer soon.
+- **Nothing is repeated.** The tester waits for one answer, about 1.4 seconds on Fast and 3.2 on Long
+  range, then reports the test as lost. A radio change cancels a test and an owed answer.

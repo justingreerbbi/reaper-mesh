@@ -23,7 +23,7 @@ target_sources(app PRIVATE
   ${t1000e}/src/usb_serial.cpp ${t1000e}/src/ble_link.cpp ${t1000e}/src/ble_gatt.c
   ${fw}/app/mesh_service.cpp ${fw}/app/device_ui.cpp
   ${components}/reaper_protocol/protocol.cpp
-  ${components}/reaper_device/discovery.cpp ${components}/reaper_device/configuration.cpp
+  ${components}/reaper_device/discovery.cpp ${components}/reaper_device/link_test.cpp ${components}/reaper_device/configuration.cpp
   ${components}/reaper_device/session.cpp ${components}/reaper_device/messages.cpp
   ${components}/reaper_device/inbox.cpp ${components}/reaper_device/host_links.cpp
   ${components}/reaper_device/network.cpp

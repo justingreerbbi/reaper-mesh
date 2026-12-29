@@ -6,19 +6,18 @@ tests pass, new portal features are paused (decision D37). Detailed results go i
 pull request, a summary in the [Changelog](../overview/changelog.md), and [Status](../overview/status.md) is updated in place.
 
 Every test here transmits. Use only the US/915 boards with their antennas attached, the
-configured `US915_LAB1` preset and the configured power. Never transmit with no antenna or
+configured range setting and power. Never transmit with no antenna or
 load connected.
 
 ## What the radio settings mean for testing
 
-`US915_LAB1` is a lab preset tuned for speed, not range: 915 MHz, 500 kHz bandwidth, spreading
-factor 7, coding rate 4/5, at low, medium or high power ([levels per board](../reference/radio-configuration.md#transmit-power)). Range results
-describe this preset only. A long-range preset would be a separate radio protocol decision.
+Boards have two [presets](../reference/radio-configuration.md#presets), Long range (the default) and
+Fast. A range result describes the preset and [power level](../reference/radio-configuration.md#transmit-power)
+it was measured with, so record both. The desk runs below were on Fast.
 
-The firmware's airtime budget refills at 1% per second with a one-second burst. Using the
-firmware's airtime formula, a full 1,024-byte message (7 fragments) takes about 0.56 s of
-airtime, so each node can send roughly one full-size message per minute after its first
-burst. A relay spends its own budget on every fragment it forwards. Plan message counts and
+The firmware's airtime budget refills at 10% with a 20-second burst, or 1% with a one-second burst while
+Boost is on, so leave Boost off for these tests. By the firmware's airtime formula a full 1,024-byte
+message (7 fragments) takes about 6 s of airtime on Long range and 0.56 s on Fast. A relay spends its own budget on every fragment it forwards. Plan message counts and
 test durations around this limit, or use short messages for delivery-rate runs.
 
 ## Hardware needed
@@ -115,16 +114,15 @@ one relay and the separated-boards run are not done.
 
 ## 2. Outdoor range
 
-**Goal:** measure direct delivery against distance for `US915_LAB1`, and find where relaying
+**Goal:** measure direct delivery against distance on Fast and on Long range, and find where relaying
 becomes necessary.
 
 **Procedure**
 
 1. Pick an open, line-of-sight route. Note antenna height, weather and obstructions.
-2. Keep one board fixed. Move the other in steps (for example 50 m, 100 m, 200 m, then
-   further until delivery fails), recording each distance with a phone GPS or a map.
-3. At each step send 10 short unicast messages and 1 full 1,024-byte message, and record ACKs,
-   failures and latency.
+2. Keep one board fixed, with its position saved. Carry the other, and run **Field test** in the app
+   against the fixed board. It records the distance, result and signal of each test. Save the CSV.
+3. At a few distances also send 1 full 1,024-byte message, and record its ACK and latency.
 4. Repeat at the lowest and highest configured power.
 5. If a third board is available, place it at the edge distance and repeat a relay run.
 

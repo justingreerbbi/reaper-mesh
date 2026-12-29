@@ -4,7 +4,7 @@
 #include <cstdint>
 namespace reaper::protocol {
 enum class Kind : std::uint8_t { U32, Id, CommandId, Region, Label, Outcome, Hex, MessageState, RadioMode, Channels, Version, ChannelIds };
-enum class MessageType : std::uint8_t { Hello = 1, Welcome = 2, Sync = 3, Snapshot = 4, Event = 5, Ping = 6, Pong = 7, Configure = 8, Result = 9, Query = 10, Error = 11, Submit = 12, MessageStatus = 13, MessageQuery = 14, RadioQuery = 15, RadioStatus = 16, InboxQuery = 17, InboxHead = 18, InboxRead = 19, InboxItem = 20, InboxMissing = 21, Discover = 22, DiscoveryStatus = 23, NodeQuery = 24, NodeReply = 25, PairingRequest = 26, PairingStatus = 27, NetworkQuery = 28, NetworkStatus = 29, NetworkFill = 30, TeamLoad = 31, NetworkErase = 32, InboxChanged = 33, NetworkAdvance = 34 };
+enum class MessageType : std::uint8_t { Hello = 1, Welcome = 2, Sync = 3, Snapshot = 4, Event = 5, Ping = 6, Pong = 7, Configure = 8, Result = 9, Query = 10, Error = 11, Submit = 12, MessageStatus = 13, MessageQuery = 14, RadioQuery = 15, RadioStatus = 16, InboxQuery = 17, InboxHead = 18, InboxRead = 19, InboxItem = 20, InboxMissing = 21, Discover = 22, DiscoveryStatus = 23, NodeQuery = 24, NodeReply = 25, PairingRequest = 26, PairingStatus = 27, NetworkQuery = 28, NetworkStatus = 29, NetworkFill = 30, TeamLoad = 31, NetworkErase = 32, InboxChanged = 33, NetworkAdvance = 34, LinkTest = 35, LinkTestStatus = 36 };
 struct FieldDescriptor { Kind kind; bool optional; };
 struct MessageDescriptor { MessageType type; const FieldDescriptor* fields; std::size_t count; };
 inline constexpr std::size_t kMaxFields = 27;
@@ -165,7 +165,7 @@ inline constexpr FieldDescriptor kRadioQueryFields[] = { {Kind::Id, false}, {Kin
 inline constexpr std::size_t kRadioQueryLink = 0;
 inline constexpr std::size_t kRadioQueryBoot = 1;
 inline constexpr std::size_t kRadioQueryRequest = 2;
-inline constexpr FieldDescriptor kRadioStatusFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false} };
+inline constexpr FieldDescriptor kRadioStatusFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, true}, {Kind::U32, true} };
 inline constexpr std::size_t kRadioStatusLink = 0;
 inline constexpr std::size_t kRadioStatusBoot = 1;
 inline constexpr std::size_t kRadioStatusRequest = 2;
@@ -177,6 +177,8 @@ inline constexpr std::size_t kRadioStatusReceived = 7;
 inline constexpr std::size_t kRadioStatusRevision = 8;
 inline constexpr std::size_t kRadioStatusHeapFree = 9;
 inline constexpr std::size_t kRadioStatusStackFree = 10;
+inline constexpr std::size_t kRadioStatusLastRssi = 11;
+inline constexpr std::size_t kRadioStatusLastSnr = 12;
 inline constexpr FieldDescriptor kInboxQueryFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false} };
 inline constexpr std::size_t kInboxQueryLink = 0;
 inline constexpr std::size_t kInboxQueryBoot = 1;
@@ -307,6 +309,24 @@ inline constexpr std::size_t kNetworkAdvanceBoot = 1;
 inline constexpr std::size_t kNetworkAdvanceRequest = 2;
 inline constexpr std::size_t kNetworkAdvanceEpoch = 3;
 inline constexpr std::size_t kNetworkAdvanceProof = 4;
+inline constexpr FieldDescriptor kLinkTestFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::CommandId, false}, {Kind::U32, false}, {Kind::Id, true} };
+inline constexpr std::size_t kLinkTestLink = 0;
+inline constexpr std::size_t kLinkTestBoot = 1;
+inline constexpr std::size_t kLinkTestId = 2;
+inline constexpr std::size_t kLinkTestAction = 3;
+inline constexpr std::size_t kLinkTestDestination = 4;
+inline constexpr FieldDescriptor kLinkTestStatusFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::CommandId, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::Id, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true} };
+inline constexpr std::size_t kLinkTestStatusLink = 0;
+inline constexpr std::size_t kLinkTestStatusBoot = 1;
+inline constexpr std::size_t kLinkTestStatusId = 2;
+inline constexpr std::size_t kLinkTestStatusState = 3;
+inline constexpr std::size_t kLinkTestStatusWaitMs = 4;
+inline constexpr std::size_t kLinkTestStatusReason = 5;
+inline constexpr std::size_t kLinkTestStatusRoundTripMs = 6;
+inline constexpr std::size_t kLinkTestStatusHeardRssi = 7;
+inline constexpr std::size_t kLinkTestStatusHeardSnr = 8;
+inline constexpr std::size_t kLinkTestStatusReplyRssi = 9;
+inline constexpr std::size_t kLinkTestStatusReplySnr = 10;
 inline constexpr MessageDescriptor kMessages[] = {
   {MessageType::Hello, kHelloFields, 5},
   {MessageType::Welcome, kWelcomeFields, 27},
@@ -323,7 +343,7 @@ inline constexpr MessageDescriptor kMessages[] = {
   {MessageType::MessageStatus, kMessageStatusFields, 7},
   {MessageType::MessageQuery, kMessageQueryFields, 3},
   {MessageType::RadioQuery, kRadioQueryFields, 3},
-  {MessageType::RadioStatus, kRadioStatusFields, 11},
+  {MessageType::RadioStatus, kRadioStatusFields, 13},
   {MessageType::InboxQuery, kInboxQueryFields, 3},
   {MessageType::InboxHead, kInboxHeadFields, 5},
   {MessageType::InboxRead, kInboxReadFields, 5},
@@ -342,5 +362,7 @@ inline constexpr MessageDescriptor kMessages[] = {
   {MessageType::NetworkErase, kNetworkEraseFields, 3},
   {MessageType::InboxChanged, kInboxChangedFields, 3},
   {MessageType::NetworkAdvance, kNetworkAdvanceFields, 5},
+  {MessageType::LinkTest, kLinkTestFields, 5},
+  {MessageType::LinkTestStatus, kLinkTestStatusFields, 11},
 };
 } // namespace reaper::protocol

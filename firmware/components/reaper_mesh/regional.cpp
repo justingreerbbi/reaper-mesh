@@ -1,5 +1,15 @@
 #include "reaper/regional.hpp"
+#include <cstring>
+#include <limits>
 namespace reaper::mesh {
+std::uint8_t preset_id(const std::uint8_t* name, std::size_t size) {
+  for (const auto id : {kFastProfile, kLongProfile}) {
+    const char* known = preset_name(id);
+    if (size == std::strlen(known) && !std::memcmp(name, known, size))
+      return id;
+  }
+  return 0;
+}
 std::uint32_t airtime_us(std::size_t size, const RegionalProfile& p) {
   if (!size || size > kMaxPacketBytes || p.spreading_factor < 7 || p.spreading_factor > 12 ||
       (p.bandwidth_hz != 125000 && p.bandwidth_hz != 250000 && p.bandwidth_hz != 500000) ||
@@ -21,11 +31,22 @@ bool AirtimeBudget::update(std::uint64_t now) {
     return false;
   const auto elapsed = now - time_;
   time_ = now;
-  if (elapsed >= 100000 || elapsed * 10 >= 1000000 - tokens_)
-    tokens_ = 1000000;
+  if (elapsed >= burst_ / rate_ || elapsed * rate_ >= burst_ - tokens_)
+    tokens_ = burst_;
   else
-    tokens_ += elapsed * 10;
+    tokens_ += static_cast<std::uint32_t>(elapsed) * rate_;
   return true;
+}
+void AirtimeBudget::boost(bool on) {
+  burst_ = on ? kBoostBurstUs : kBurstUs;
+  rate_ = on ? kBoostRate : kRate;
+  if (tokens_ > burst_)
+    tokens_ = burst_;
+}
+std::uint32_t AirtimeBudget::wait_ms(std::uint64_t now, std::uint32_t cost) {
+  if (!update(now) || cost > burst_)
+    return std::numeric_limits<std::uint32_t>::max();
+  return cost <= tokens_ ? 0 : (cost - tokens_ + rate_ - 1) / rate_;
 }
 bool AirtimeBudget::reserve(std::uint64_t now, std::uint32_t cost) {
   if (!update(now) || !cost || cost > tokens_)

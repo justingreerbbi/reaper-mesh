@@ -198,7 +198,7 @@ MessageReceipt MessageQueue::submit(const Text<64>& owner, const Text<75>& id,
       literal(r.reason, "invalid-payload");
     } else {
       r.state = MessageState::Queued;
-      r.deadline = now + 60000;
+      r.deadline = now + deadline_ms_;
     }
   }
   return receipt(r);

@@ -30,6 +30,7 @@ execFileSync(
     '-Ifirmware/components/reaper_mesh/include',
     'firmware/components/reaper_protocol/protocol.cpp',
     'firmware/components/reaper_device/configuration.cpp',
+    'firmware/components/reaper_mesh/regional.cpp',
     'firmware/tests/configuration_test.cpp',
     '-o',
     binary,
@@ -53,11 +54,11 @@ const scenarios = {
   validation: 'malformed commands are rejected without consuming a request sequence',
   position: 'preserves opt-in position across legacy writes, reboot, failed and uncertain commits',
   discovery: 'persists discovery atomically and preserves it for legacy writes',
-  screen: 'persists screen settings in record 5, preserves them for other writes and fails closed',
-  led: 'keeps the LED off in earlier records, stores on in record 8 and preserves it for other writes',
+  screen: 'persists screen settings, preserves them for other writes and fails closed',
+  led: 'keeps the LED off by default, stores it and preserves it for other writes',
   radio: 'migrates radio settings, preserves them for legacy writes and enforces regional disable',
-  levels:
-    'keeps Medium in earlier records, loads their dBm as Medium and stores other levels in record 7',
+  levels: 'stores every power level and preset, and refuses ones that do not exist',
+  upgrade: 'moves boards from every earlier record to Long range and keeps their other settings',
   wire: 'validated framed USB commands reach configuration without exposing partial decodes',
 };
 for (const [scenario, description] of Object.entries(scenarios)) {

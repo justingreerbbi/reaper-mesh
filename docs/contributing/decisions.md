@@ -328,6 +328,32 @@ gate, and decided to list the V4 as supported before the radio link and Bluetoot
 [Adding a board](adding-a-board.md#4-qualify-it-on-hardware). Those checks stay open.
 See [Hardware](../boards/heltec-v4.md).
 
+### D66. Long range by default, and the field test
+Dec 29 · **Confirmed**. Owner request and approval, after a walk with a Heltec V4 lost a T-Beam 30 feet up
+at 223 m, both on High. It is an owner-directed exception to the pause on portal features (D37), like D49.
+
+- **Long range is the default.** The only preset was SF7, chosen for speed. SF11 at the same 500 kHz and
+  frequency is received about 10 dB weaker for about nine to ten times the airtime. The bandwidth stays
+  at 500 kHz because a single US channel has to be at least that wide. Fast stays as a choice, not the
+  default. New boards start on High power.
+- **Upgraded boards move once.** A group half on each preset would look broken, so the first `v0.13.0`
+  start moves every board and keeps its other settings. Boards on different presets cannot hear each
+  other, which the portal says before a change is saved.
+- **Airtime is 10% with a 20-second burst**, up from 1%. The old limit was a project choice, not a rule
+  for this band, and a full message would not fit it on Long range. Boost keeps 1%, its datasheet
+  limit. Radios now listen before they send.
+- **Receivers.** The T-Beam's driver cleared a bit that Semtech's errata needs set at 500 kHz. The V4's
+  held its amplifier module in transmit while receiving. The SX1262 and LR1110 now use their more
+  sensitive receive setting. Which of these caused the 223 m limit is not proven until the walk is
+  repeated.
+- **Link tests are in the firmware** because an app cannot do this (D41): the far board has to answer
+  with nobody there, and only the radio knows how well it heard a frame. The firmware sends one test and
+  answers one. Repeating them, the map and the CSV are in the apps. A board that answers can be found by
+  anyone with its network's keys, which in Open mode is anyone.
+
+Details: [presets](../reference/radio-configuration.md#presets), [link tests](../reference/radio-protocol.md#link-tests),
+[persistence](../reference/persistence.md#radio-preset-record-9).
+
 ### D65. Signals removed
 Dec 29 · **Confirmed**. Owner direction. The Signals tab and its ESP32 scanner add-on (D60, D61) are
 removed: Reaper Mesh is an off-grid messaging system, not a tool for finding and tracking nearby
@@ -615,7 +641,7 @@ gives boards without screens a route. USB and Bluetooth share one history in the
 reach the same device. Safari has no Web Bluetooth and Brave may need it turned on.
 
 ### D46. Transmit power levels
-Nov 4 · **Confirmed**. Owner request. Transmit power is low, medium or high instead of a dBm number,
+Nov 4 · **Confirmed**; [D66](#d66-long-range-by-default-and-the-field-test) makes high the default and changes the airtime limit. Owner request. Transmit power is low, medium or high instead of a dBm number,
 because a person choosing power needs the choice and not the radio's scale. Low is the radio's
 minimum, high its maximum, medium halfway between them in dBm. The default is medium with boost off.
 

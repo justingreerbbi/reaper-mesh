@@ -12,8 +12,8 @@ void literal(d::Text<N>& text, const char* value) {
 }
 bool changed(const d::Settings& a, const d::Settings& b) {
   return a.region != b.region || a.radio.mode != b.radio.mode || a.radio.level != b.radio.level ||
-         a.radio.boost != b.radio.boost || a.radio.relay != b.radio.relay ||
-         a.radio.channels.bytes != b.radio.channels.bytes ||
+         a.radio.boost != b.radio.boost || a.radio.profile != b.radio.profile ||
+         a.radio.relay != b.radio.relay || a.radio.channels.bytes != b.radio.channels.bytes ||
          a.radio.channel_ids != b.radio.channel_ids;
 }
 std::uint64_t destination(const d::Text<64>& text) {
@@ -104,14 +104,16 @@ MeshService::MeshService(d::MessageQueue& messages, d::Inbox& inbox, d::RadioInf
       radio_(bus_),
 #endif
       mesh_(node),
-      discovery_(node, boot) {
+      discovery_(node, boot),
+      link_test_(node, boot) {
   literal(info_.state, "off");
   literal(info_.reason, "radio-off");
   info_.tx_boost = Driver::kHasBoost;
 }
 void MeshService::begin() {
   mesh_.link().seed(nonce_seed_);
-  info_.probe = bus_.begin() && radio_.configure(m::TxLevel::Low, false, false, false);
+  info_.probe =
+      bus_.begin() && radio_.configure(m::kDefaultProfile, m::TxLevel::Low, false, false, false);
   radio_.stop();
   if (!info_.probe) {
     char reason[64]{};
@@ -122,6 +124,14 @@ void MeshService::begin() {
     literal(info_.reason, reason);
   }
 }
+void MeshService::sent(bool success, std::uint64_t now) {
+  if (sender_ == Sender::Discovery)
+    discovery_.complete_tx(success, now);
+  else if (sender_ == Sender::LinkTest)
+    link_test_.complete_tx(success, now);
+  else
+    mesh_.complete_tx(success, now);
+}
 void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool attached) {
   // New keys cancel everything queued under the old ones, then the radio restarts below.
   if (applied_network_ != network_.revision()) {
@@ -129,6 +139,7 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
     if (configured_)
       messages_.quiesce();
     mesh_.quiesce();
+    link_test_.quiesce();
     network_.apply(mesh_.link());
     configured_ = false;
   }
@@ -142,11 +153,9 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
   if (!snapshot) {
     radio_.stop();
     mesh_.quiesce();
+    link_test_.quiesce();
     if (pending_ || tx_) {
-      if (control_)
-        discovery_.complete_tx(false, now);
-      else
-        mesh_.complete_tx(false, now);
+      sent(false, now);
     }
     pending_ = tx_ = false;
     literal(info_.state, "blocked");
@@ -160,7 +169,7 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
                       settings_.discovery.beacon != snapshot->settings.discovery.beacon ||
                       settings_.discovery.respond != snapshot->settings.discovery.respond ||
                       settings_.discovery.interval != snapshot->settings.discovery.interval);
-  if (discovery_changed && control_ && (pending_ || tx_)) {
+  if (discovery_changed && sender_ == Sender::Discovery && (pending_ || tx_)) {
     radio_.stop();
     discovery_.complete_tx(false, now);
     pending_ = tx_ = false;
@@ -168,13 +177,12 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
   }
   const bool policy_changed = configured_ && changed(settings_, snapshot->settings);
   if (!configured_ || policy_changed) {
-    if (policy_changed)
+    if (policy_changed) {
       messages_.quiesce();
+      link_test_.quiesce();
+    }
     if (pending_ || tx_) {
-      if (control_)
-        discovery_.complete_tx(false, now);
-      else
-        mesh_.complete_tx(false, now);
+      sent(false, now);
     }
     pending_ = tx_ = false;
     radio_.stop();
@@ -183,11 +191,12 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
     configured_ = true;
     mesh_.policy(
         settings_.radio.relay && settings_.radio.mode == d::RadioMode::Mesh && antenna_verified_,
-        d::channel_set(settings_.radio));
+        d::channel_set(settings_.radio), settings_.radio.profile);
+    messages_.deadline(m::radio_timing(settings_.radio.profile).deadline_ms);
     const bool receive =
         settings_.region == d::Region::Us && settings_.radio.mode != d::RadioMode::Off;
     if (receive && info_.probe)
-      radio_.configure(settings_.radio.level, settings_.radio.boost, true,
+      radio_.configure(settings_.radio.profile, settings_.radio.level, settings_.radio.boost, true,
                        settings_.radio.mode == d::RadioMode::Mesh && antenna_verified_);
   }
   if (!info_.probe) {
@@ -208,16 +217,27 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
                                                                         : "ready");
   }
   discovery_.policy(&snapshot->settings, attached && may_originate(), now);
+  // Boards answer link tests with no agent attached. An answer leaves room for a full message
+  // frame, except under Boost's limit, which has no room for both.
+  const std::uint32_t spare =
+      settings_.radio.boost
+          ? 0
+          : m::airtime_us(m::kMaxPacketBytes, m::radio_profile(settings_.radio.profile));
+  link_test_.policy(
+      may_originate() && settings_.radio.mode == d::RadioMode::Mesh, settings_.radio.profile,
+      {radio_.wait_ms(now, m::kLinkTestFrameBytes),
+       radio_.wait_ms(now, m::kLinkReplyFrameBytes, spare),
+       radio_.wait_ms(now, m::kLinkReplyFrameBytes,
+                      spare + m::airtime_us(m::kLinkReplyFrameBytes,
+                                            m::radio_profile(settings_.radio.profile)))},
+      now);
   settings_.position = snapshot->settings.position;
   settings_.discovery = snapshot->settings.discovery;
   settings_.label = snapshot->settings.label;
   mesh_.tick(now);
   auto event = radio_.poll(now);
   if (event.tx_done) {
-    if (control_)
-      discovery_.complete_tx(event.tx_success, now);
-    else
-      mesh_.complete_tx(event.tx_success, now);
+    sent(event.tx_success, now);
     tx_ = false;
     if (event.tx_success)
       increment(info_.transmitted);
@@ -234,10 +254,15 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
 #endif
   if (event.received) {
     increment(info_.received);
+    info_.heard = true;
+    info_.signal = event.signal;
     m::Packet control{};
     const auto result = mesh_.receive(event.bytes.data(), event.size, now, control);
     if (result == m::Received::Control) {
-      discovery_.receive(control, now);
+      if (control.kind == m::PacketKind::LinkTest || control.kind == m::PacketKind::LinkTestReply)
+        link_test_.receive(control, event.signal, now);
+      else
+        discovery_.receive(control, now);
     } else if (result == m::Received::Proof) {
       m::FrameRoute route{};
       // Forwarded only when it was news, so each radio sends each proof at most once.
@@ -306,27 +331,30 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
   }
   if (may_transmit() && settings_.radio.mode == d::RadioMode::Mesh && !tx_) {
     if (!pending_) {
-      control_ = false;
+      sender_ = Sender::Mesh;
       m::Packet report{};
       if (mesh_.next_tx(now, frame_)) {
         pending_ = true;
         pending_at_ = now;
-      } else if (discovery_.next_tx(now, report)) {
-        control_ = true;
+      } else if (link_test_.next_tx(now, report) || discovery_.next_tx(now, report)) {
+        sender_ =
+            report.kind == m::PacketKind::LinkTest || report.kind == m::PacketKind::LinkTestReply
+                ? Sender::LinkTest
+                : Sender::Discovery;
         if (mesh_.link().seal(report, frame_)) {
           pending_ = true;
           pending_at_ = now;
         } else {
-          discovery_.complete_tx(false, now);
+          sent(false, now);
         }
       }
     }
     if (pending_) {
-      if (control_ ? now >= discovery_.flight_deadline() : now - pending_at_ >= 10000) {
-        if (control_)
-          discovery_.complete_tx(false, now);
-        else
-          mesh_.complete_tx(false, now);
+      if (sender_ == Sender::Mesh
+              ? now - pending_at_ >= m::radio_timing(settings_.radio.profile).pending_ms
+              : now >= (sender_ == Sender::Discovery ? discovery_.flight_deadline()
+                                                     : link_test_.flight_deadline())) {
+        sent(false, now);
         pending_ = false;
       } else {
         const auto result = radio_.transmit(frame_.bytes.data(), frame_.size, now);
@@ -334,10 +362,7 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
           tx_ = true;
           pending_ = false;
         } else if (result == r::Start::Rejected || result == r::Start::Fault) {
-          if (control_)
-            discovery_.complete_tx(false, now);
-          else
-            mesh_.complete_tx(false, now);
+          sent(false, now);
           pending_ = false;
         }
       }

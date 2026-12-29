@@ -1460,6 +1460,29 @@ a.setting-row {
   width: 40px;
   height: 40px;
 }
+.field-test-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.field-test-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.field-test-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.field-test-row small {
+  grid-column: 2;
+}
 .facts {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

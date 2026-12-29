@@ -2,6 +2,7 @@ import { Synchronizer } from './sync.ts';
 import type { Message } from '../protocol/messages.ts';
 import * as recovery from './recovery-data.ts';
 import { encodeMessage, validateField } from '../protocol/messages.ts';
+import { MESSAGE_FOLLOW_MS } from '../protocol/radio-config.ts';
 import { isMessagePayload, MAX_MESSAGE_BYTES } from '../protocol/encrypted-message.ts';
 type Status = Extract<Message, { type: 'messageStatus' }>;
 export type Upload = Omit<Extract<Message, { type: 'submit' }>, 'link'>;
@@ -88,6 +89,10 @@ export class Messaging {
       return '32 messages still have unresolved delivery · check delivery or explicitly delete an unresolved sent message';
     return undefined;
   }
+  get #followMs() {
+    const preset = this.sync.config?.radio?.preset;
+    return MESSAGE_FOLLOW_MS[preset ?? 'US915_LAB1'];
+  }
   exportState() {
     return {
       counter: this.#counter,
@@ -149,7 +154,7 @@ export class Messaging {
         attempts: 1,
         deadline: 0,
         pollAt: 0,
-        expiresAt: 70000,
+        expiresAt: MESSAGE_FOLLOW_MS.US915_LONG1,
         state:
           status === 'receiving' ||
           status === 'queued' ||
@@ -207,7 +212,7 @@ export class Messaging {
       attempts: 1,
       deadline: now + 1000,
       pollAt: now + 2000,
-      expiresAt: now + 70000,
+      expiresAt: now + this.#followMs,
       state: 'receiving',
     };
     const packet = this.#packet(entry);
@@ -306,7 +311,7 @@ export class Messaging {
     if (device !== entry.device) throw new Error('message belongs to another device');
     if (context.boot !== entry.boot) return;
     entry.session = context.session;
-    entry.expiresAt = now + 70000;
+    entry.expiresAt = now + this.#followMs;
     return { type: 'messageQuery', boot: entry.boot, id };
   }
   forget(id: string) {

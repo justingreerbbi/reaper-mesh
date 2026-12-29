@@ -71,7 +71,7 @@ bool Mesh::enqueue(const MessageKey& key, std::uint64_t destination, std::uint32
       r.size = size;
       std::memcpy(r.bytes.data(), bytes, size);
       r.due = now;
-      r.deadline = now + 60000;
+      r.deadline = now + timing().deadline_ms;
       return true;
     }
   }
@@ -93,7 +93,7 @@ bool Mesh::seen(const std::uint8_t* frame, std::uint64_t now) {
     return true;  // Saturation drops traffic; it never allocates/evicts active marks.
   free->used = true;
   std::memcpy(free->nonce.data(), nonce, free->nonce.size());
-  free->until = now + 750;
+  free->until = now + timing().seen_ms;
   return false;
 }
 bool Mesh::queue_frame(const Frame& frame, std::uint64_t now) {
@@ -104,7 +104,7 @@ bool Mesh::queue_frame(const Frame& frame, std::uint64_t now) {
     if (!f.used) {
       f.used = true;
       f.frame = frame;
-      f.due = now + 10 + jitter % 91;
+      f.due = now + 10 + jitter % (timing().jitter_ms - 9);
       return true;
     }
   return false;
@@ -141,7 +141,7 @@ void Mesh::ack(Inbound& r, std::uint64_t now) {
     return;
   seen(frame.bytes.data(), now);  // An ACK names the original sender, so an echo needs this mark.
   if (queue_frame(frame, now))
-    r.next_ack = now + 1000;
+    r.next_ack = now + timing().ack_ms;
 }
 Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_t now,
                        Packet& control) {
@@ -202,7 +202,7 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
           r.channel = p.channel;
           r.size = p.total;
           r.count = p.count;
-          r.deadline = now + 20000;
+          r.deadline = now + timing().reassembly_ms;
           record = &r;
           break;
         }
@@ -230,7 +230,7 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
           return Received::Dropped;
         }
         r.complete = true;
-        r.deadline = now + 120000;
+        r.deadline = now + timing().complete_ms;
         ack(r, now);
       }
     }
@@ -302,15 +302,17 @@ void Mesh::complete_tx(bool success, std::uint64_t now) {
       r.due = now + 200;
     return;
   }
+  const auto airtime = airtime_us(flight_size_, radio_profile(profile_));
   if (++r.part == (r.size + kFragmentBytes - 1) / kFragmentBytes) {
     r.part = 0;
     ++r.rounds;
     r.state = r.early_ack ? SendState::Acknowledged : SendState::Transmitted;
-    r.due = now + 4000;
+    r.due =
+        now + timing().retry_ms + std::uint64_t(timing().retry_airtimes) * ((airtime + 999) / 1000);
   } else {
     // Leave the air to relays forwarding this fragment; otherwise a relay is still sending it
     // when the next one arrives, and misses it the same way every round.
-    r.due = now + fragment_gap_ms(airtime_us(flight_size_), hops_);
+    r.due = now + fragment_gap_ms(airtime, hops_, timing());
   }
 }
 }  // namespace reaper::mesh

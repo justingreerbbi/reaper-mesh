@@ -85,7 +85,7 @@ An inbox item may hold bytes that are neither text nor a known envelope. See
 
 Welcome feature bit 5 advertises diagnostics. A radio query returns the settings revision,
 probe result, effective state and reason, RX and TX counters, free heap and the minimum free
-main-task stack. It uses its own request counter, and only a matching outstanding request can
+main-task stack. Since `v0.13.0` it also returns the RSSI and SNR of the last valid frame heard. It uses its own request counter, and only a matching outstanding request can
 update the app's view. Three unanswered probes stop polling. Counters do not prove delivery.
 
 The radio driver works behind bounded SPI operations and fails closed if a transfer times out.

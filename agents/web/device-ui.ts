@@ -1,4 +1,5 @@
 // The Device tab's home page, Diagnostics, and This app.
+import { readSignal } from '../../packages/protocol/link-test.ts';
 import {
   access,
   clearError,
@@ -172,12 +173,17 @@ export function renderDevice() {
     ],
     ['This app admitted', c ? (c.ownerAdmitted === 1 ? 'Yes' : 'No, read-only') : undefined],
   ]);
+  const heard = r && readSignal(r.lastRssi, r.lastSnr);
   renderFacts('diagnostics-radio', [
     ['State', r?.state ?? connection.radioError],
     ['Reason', r?.reason],
     ['Hardware probe', r ? (r.probe === 1 ? 'OK' : 'Failed') : undefined],
     ['Packets sent', r?.transmitted],
     ['Packets heard', r?.received],
+    [
+      'Last heard at',
+      heard ? `${heard.rssi} dBm, ${heard.snr.toFixed(1)} dB above noise` : undefined,
+    ],
     ['Free memory', r ? `${r.heapFree} bytes` : undefined],
     ['Free stack', r ? `${r.stackFree} bytes` : undefined],
     [

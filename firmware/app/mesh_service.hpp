@@ -29,6 +29,7 @@ class MeshService {
               const reaper::crypto::Key& nonce_seed, std::uint64_t node,
               bool antenna_verified = false);
   reaper::device::Discovery& discovery() { return discovery_; }
+  reaper::device::LinkTest& link_test() { return link_test_; }
   void begin();
   // `attached` means an agent is connected. Without one, the radio relays and sends nothing of its
   // own (D50).
@@ -49,7 +50,10 @@ class MeshService {
   Driver radio_;
   reaper::mesh::Mesh mesh_;
   reaper::device::Discovery discovery_;
-  bool control_ = false;
+  reaper::device::LinkTest link_test_;
+  // Who the frame being sent belongs to.
+  enum class Sender : std::uint8_t { Mesh, Discovery, LinkTest } sender_ = Sender::Mesh;
+  void sent(bool success, std::uint64_t now);
   reaper::device::Settings settings_{};
   bool configured_ = false, pending_ = false, tx_ = false;
   reaper::mesh::Frame frame_{};

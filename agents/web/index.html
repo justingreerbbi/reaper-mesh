@@ -375,6 +375,9 @@
             <label class="toggle-row">
               <span>Devices</span><input id="map-show-devices" type="checkbox" checked />
             </label>
+            <label id="map-tests-row" class="toggle-row" hidden>
+              <span>Field test</span><input id="map-show-tests" type="checkbox" checked />
+            </label>
           </div>
           <div id="map-items-panel" class="map-popover map-drawer" hidden>
             <label class="sr-only" for="map-item-search">Search map items</label>
@@ -649,6 +652,13 @@
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
               <h2 class="list-label">Tools</h2>
+              <button class="setting-row" data-page-target="field-test" type="button">
+                <span class="setting-icon"><i data-icon="radar"></i></span>
+                <span class="setting-text"
+                  ><span>Field test</span><small id="row-field-test" class="muted"></small
+                ></span>
+                <i data-icon="chevron-right" class="faint"></i>
+              </button>
               <button class="setting-row" data-page-target="diagnostics" type="button">
                 <span class="setting-icon"><i data-icon="activity"></i></span>
                 <span class="setting-text"><span>Diagnostics</span></span>
@@ -769,13 +779,15 @@
                     >
                     <input id="radio-relay" type="checkbox" />
                   </label>
-                  <div class="toggle-row">
-                    <span
-                      ><span>Radio profile</span
-                      ><small class="muted">Fixed by the firmware.</small></span
-                    >
-                    <span id="radio-preset" class="muted">US915_LAB1</span>
+                  <div class="field">
+                    <label for="radio-preset">Range</label>
+                    <small id="radio-preset-note" class="muted"></small>
+                    <select id="radio-preset" data-segmented>
+                      <option value="US915_LONG1">Long range</option>
+                      <option value="US915_LAB1">Fast</option>
+                    </select>
                   </div>
+                  <p id="radio-range-warning" class="notice" data-tone="warn" hidden></p>
                   <button class="setting-row inset" data-page-target="network" type="button">
                     <span class="setting-icon"><i data-icon="lock"></i></span>
                     <span class="setting-text"
@@ -1354,6 +1366,60 @@
                   <button id="pairing-browser" type="button">Pair this browser</button>
                 </div>
                 <small id="pairing-browser-status" class="muted" role="status"></small>
+              </div>
+            </div>
+          </section>
+
+          <section class="device-page" data-page="field-test" hidden>
+            <header class="page-head">
+              <button class="round" data-page-back type="button" aria-label="Back">
+                <i data-icon="chevron-left"></i>
+              </button>
+              <h1 class="grow">Field test</h1>
+            </header>
+            <div class="page-body">
+              <div class="card field-card">
+                <p class="muted">
+                  Sends a small test to one board again and again while you move, and records where
+                  it was answered. Nobody needs to be at the other board. Tests are not messages,
+                  and other boards do not relay them.
+                </p>
+                <div class="field">
+                  <label for="field-test-target">Board to test</label>
+                  <select id="field-test-target"></select>
+                </div>
+                <p id="field-test-problem" class="notice" data-tone="warn" hidden></p>
+                <button id="field-test-start" class="primary" type="button">Start</button>
+                <button id="field-test-stop" class="danger" type="button" hidden>Stop</button>
+                <p id="field-test-state" class="muted" role="status"></p>
+                <p id="field-test-location" class="notice" data-tone="warn" hidden></p>
+                <p id="field-test-unsaved" class="notice" data-tone="warn" hidden></p>
+              </div>
+              <div id="field-test-results" class="field-stack" hidden>
+                <div class="stat-row">
+                  <article class="card stat">
+                    <small class="muted">Answered</small>
+                    <strong id="field-test-rate" class="stat-value">—</strong>
+                    <small id="field-test-count" class="faint"></small>
+                  </article>
+                  <article class="card stat">
+                    <small class="muted">Last ten</small>
+                    <strong id="field-test-recent-rate" class="stat-value">—</strong>
+                  </article>
+                  <article class="card stat">
+                    <small class="muted">Farthest answered</small>
+                    <strong id="field-test-farthest" class="stat-value">—</strong>
+                  </article>
+                </div>
+                <div class="card field-card">
+                  <div class="field-test-actions">
+                    <button id="field-test-map" class="compact" type="button">Show on map</button>
+                    <button id="field-test-save" class="compact" type="button">Save CSV</button>
+                    <button id="field-test-clear" class="compact" type="button">Clear</button>
+                  </div>
+                  <small id="field-test-unmeasured" class="faint"></small>
+                  <ul id="field-test-recent" class="field-test-list"></ul>
+                </div>
               </div>
             </div>
           </section>

@@ -1,5 +1,6 @@
 import type { MapItem } from '../../packages/protocol/map-item.ts';
 import L from 'leaflet';
+import type { FieldTestPoint, FieldTestRun } from '../../packages/agent-core/field-test.ts';
 import type { LngLat } from './geo.ts';
 
 export type MapPoint = Readonly<{
@@ -78,6 +79,9 @@ export class FieldMap {
   #me: L.Marker | undefined;
   #trails: L.LayerGroup;
   #trailSignature = '';
+  #tests = L.featureGroup();
+  #testRenderer = L.canvas({ padding: 0.5 });
+  #testRun: FieldTestRun | undefined;
   /** Moving the map to follow this computer, which the user's own drag ends. */
   #following = false;
   #drawing = false;
@@ -107,6 +111,7 @@ export class FieldMap {
     L.control.scale({ position: 'bottomleft' }).addTo(this.map);
     this.setBasemap('dark');
     this.#trails = L.layerGroup().addTo(this.map);
+    this.#tests.addTo(this.map);
     this.#layer = L.layerGroup().addTo(this.map);
     this.#annotations = L.layerGroup().addTo(this.map);
     this.#tool = L.layerGroup().addTo(this.map);
@@ -358,6 +363,44 @@ export class FieldMap {
         interactive: false,
       }).addTo(this.#trails);
     }
+  }
+
+  /** Field test results: a filled dot where a test was answered, and a ring where it was not. */
+  setTests(run: FieldTestRun | undefined, label: (point: FieldTestPoint) => string) {
+    const drawn = this.#testRun;
+    if (run === drawn) return;
+    this.#testRun = run;
+    const last = drawn?.points.at(-1);
+    // Results are only added to the end, so a long test does not redraw every dot each time.
+    const from =
+      run && drawn && run.startedAt === drawn.startedAt && last && run.points.includes(last)
+        ? run.points.indexOf(last) + 1
+        : 0;
+    if (!from) this.#tests.clearLayers();
+    for (const point of run?.points.slice(from) ?? []) {
+      if (!point.position || !['answered', 'lost'].includes(point.result)) continue;
+      const answered = point.result === 'answered';
+      L.circleMarker([point.position.latitude, point.position.longitude], {
+        renderer: this.#testRenderer,
+        radius: 6,
+        weight: answered ? 1.5 : 3,
+        color: answered ? '#050505' : '#ff5a4f',
+        fillColor: '#57d98a',
+        fillOpacity: answered ? 0.95 : 0,
+        bubblingMouseEvents: true,
+      })
+        .bindTooltip(label(point))
+        .addTo(this.#tests);
+    }
+  }
+  /** Frames the field test's results, if any have a place. */
+  fitTests() {
+    const bounds = this.#tests.getBounds();
+    if (!bounds.isValid()) return false;
+    this.#userMoved = true;
+    this.map.invalidateSize({ animate: false });
+    this.map.fitBounds(bounds, { padding: [60, 60], maxZoom: 17 });
+    return true;
   }
 
   setPoints(points: readonly MapPoint[]) {

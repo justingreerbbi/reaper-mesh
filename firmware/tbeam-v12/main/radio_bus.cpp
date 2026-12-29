@@ -75,3 +75,6 @@ bool RadioBus::reset() {
 void RadioBus::off() {
   gpio_set_level(GPIO_NUM_23, 0);
 }
+void RadioBus::pause(std::uint32_t ms) {
+  vTaskDelay(pdMS_TO_TICKS(ms) ? pdMS_TO_TICKS(ms) : 1);
+}

@@ -111,9 +111,9 @@ apply.
 | --- | --- | --- |
 | Message length | 1,024 bytes of UTF-8 text | About 947 bytes on an encrypted channel |
 | Channels per board | 8, including Public | Channels share one radio frequency; they are groups, not separate radios |
-| Radio preset | `US915_LAB1`: 915 MHz, 500 kHz bandwidth, spreading factor 7 | A fast, short-range preset. Range has not been measured yet |
-| Transmit power | Low, medium (default) or high | Up to +22 dBm, depending on the board's radio chip. See [Radio configuration](../reference/radio-configuration.md#transmit-power) |
-| Airtime budget | 1% average with a one-second burst | Roughly one full-length message per node per minute once the burst is used |
+| Range setting | Long range (default) or Fast | Every board in a group needs the same one. Fast is about nine times quicker and reaches much less far. See [presets](../reference/radio-configuration.md#presets) |
+| Transmit power | Low, medium or high (default) | Up to +22 dBm, depending on the board's radio chip. See [Radio configuration](../reference/radio-configuration.md#transmit-power) |
+| Airtime budget | 10% average with a 20-second burst; 1% with Boost on | On Long range, roughly one full-length message per node per minute once the burst is used |
 | Nodes remembered | 32 on the board | The app remembers more |
 | Board inbox | 8 messages | The app keeps its own history |
 | Paired Bluetooth devices | 4 per board | |
