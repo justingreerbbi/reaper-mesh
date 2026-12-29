@@ -20,18 +20,31 @@ import {
   renderPinSettings,
   resumeWipe,
 } from './access-ui.ts';
-import { initMessages, renderInbox, renderMessages } from './messages-ui.ts';
-import { initChannels, renderChannels } from './channels-ui.ts';
+import {
+  initMessages,
+  openConversation,
+  renderInbox,
+  renderMessages,
+  returnToConversation,
+} from './messages-ui.ts';
+import { initChannels, openChannelId, renderChannels, returnToChannel } from './channels-ui.ts';
 import { initNetwork, renderNetwork } from './network-ui.ts';
 import { initSettings, renderBluetooth, renderGeneral, settleLateSave } from './settings-ui.ts';
 import { settleCommands } from './config-save.ts';
 import { followsBrowser } from './position-feed.ts';
 import { fieldMap, initMap, mapWorkspace, renderMap } from './map-ui.ts';
-import { connectOnLoad, initConnection, renderConnection } from './connection-ui.ts';
+import {
+  connectOnLoad,
+  initConnection,
+  isBrowsing,
+  renderConnection,
+  resumeBrowsing,
+} from './connection-ui.ts';
 import { initNodes, renderNodes } from './nodes-ui.ts';
 import { initSignals, renderSignals } from './signals-ui.ts';
 import { initDevice, renderDevice } from './device-ui.ts';
-import { initNavigation } from './nav.ts';
+import { currentPage, currentView, initNavigation, openPage, setView } from './nav.ts';
+import { PlaceKeeper } from './place.ts';
 import { hydrateIcons, syncSegmented } from './ui.ts';
 
 applyTheme();
@@ -49,8 +62,35 @@ initNodes();
 initSignals();
 initDevice();
 
+const places = new PlaceKeeper(sessionStorage, localStorage, () => recovery.writable);
+/** Nothing is saved before the last place is back, or the starting screen would replace it. */
+let placed = false;
+function returnToPlace() {
+  const place = places.read();
+  if (place) {
+    if (place.page === 'channel') returnToChannel(place.channel!);
+    else if (place.page !== 'home') openPage(place.page);
+    setView(place.view);
+    returnToConversation(place.conversation);
+    if (place.browsing) resumeBrowsing();
+  }
+  placed = true;
+}
+function keepPlace() {
+  if (!placed || isAppStopped()) return;
+  places.save({
+    view: currentView(),
+    page: currentPage(),
+    channel: openChannelId(),
+    conversation: openConversation(),
+    browsing: isBrowsing(),
+  });
+}
+returnToPlace();
+
 function renderApp() {
   if (isAppStopped()) return;
+  keepPlace();
   const model = current();
   // Following this browser is kept here for each board, and the draft shows it as a position choice.
   model.followsBrowser = followsBrowser(localStorage, model.adapter.connection.device);
@@ -96,6 +136,7 @@ window.addEventListener('pageshow', event => {
   if (event.persisted) location.reload();
 });
 window.addEventListener('pagehide', () => {
+  keepPlace();
   clearInterval(timer);
   encryption?.lock();
   void models.demo.adapter.disconnect();

@@ -48,6 +48,10 @@ is the default theme; switch to Day in **Device → This app**.
   and the map.
 - **Rejoin on load** (on by default) reconnects to the last board when the page opens. Opening
   a USB port restarts some boards (the Heltec's CP2102 does), so turn this off if that matters.
+- **Reloading keeps your place:** the tab, the Device page or channel, and the conversation you had
+  open. A new window or the reopened desktop app starts there too, once a device is connected. A page
+  showing a QR code comes back as the page before it, because the code can hold a key. Typed drafts,
+  unsaved settings, the map's position and the Signals filters are not kept.
 
 If the link drops, you stay in the app. A banner shows while the portal retries after 2, 4, 8,
 15 and 30 seconds, or at once when you plug the cable back in. It rejoins only the board you were

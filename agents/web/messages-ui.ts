@@ -61,6 +61,7 @@ import { accessDialog, onLocalAppStop } from './access-ui.ts';
 import { channelBlockReason, openChannel, removeChannelFromDevice } from './channels-ui.ts';
 import { mapWorkspace, selectNode, setSelectedNode } from './map-ui.ts';
 import { currentView, setView } from './nav.ts';
+import type { OpenConversation } from './place.ts';
 import { channelSendBlock, sendOver } from './outgoing.ts';
 import { confirmSheet, icon } from './ui.ts';
 import { alertFor, Announcer, away, show as showAlerts, type Alert } from './notifications.ts';
@@ -94,6 +95,8 @@ let lastDevice: string | undefined =
   recovery.connection.messaging.history.at(-1)?.device ??
   recovery.connection.inbox.history.at(-1)?.device;
 let lastScope = '';
+/** The conversation from before a reload, until its device is back or another is chosen. */
+let returning: OpenConversation | undefined;
 let conversationFilter: 'all' | 'channel' | 'direct' = 'all';
 let conversationRows: Conversation[] = [];
 /** Sent messages with their delivery details open. */
@@ -126,6 +129,20 @@ export function setConnectAction(action: () => void) {
   connectAction = action;
 }
 export const lastDeviceId = () => lastDevice;
+/** Opens this conversation once its device is known, which can take until it connects. */
+export function returnToConversation(conversation: OpenConversation | undefined) {
+  returning = conversation;
+}
+/** The conversation to come back to after a reload. */
+export function openConversation(): OpenConversation | undefined {
+  if (returning || !lastDevice || !lastScope) return returning;
+  return {
+    scope: lastScope,
+    destination: element<HTMLInputElement>('message-destination').value,
+    channel: Number(element<HTMLSelectElement>('message-channel').value),
+    open: app.classList.contains('has-conversation'),
+  };
+}
 /** Quick phrases need two taps in one conversation, so changing it starts over. */
 function disarmPhrase() {
   clearTimeout(armTimer);
@@ -341,6 +358,14 @@ export function preparePublicClear() {
   };
 }
 
+/** Selects a channel the list may not have yet, since the device's own list arrives later. */
+function selectChannel(channel: number) {
+  const select = element<HTMLSelectElement>('message-channel');
+  if (![...select.options].some(o => o.value === String(channel)))
+    select.add(new Option(`Channel ${channel}`, String(channel)));
+  select.value = String(channel);
+}
+
 export function chooseConversation(destination: string, channel = 0) {
   const kind = destination === 'broadcast' ? 'channel' : 'direct';
   if (sendError && currentError() === sendError) clearError();
@@ -358,10 +383,8 @@ export function chooseConversation(destination: string, channel = 0) {
   }
   if (draftKey) drafts.save(draftKey, element<HTMLTextAreaElement>('message-body').value);
   element<HTMLInputElement>('message-destination').value = destination;
-  const select = element<HTMLSelectElement>('message-channel');
-  if (![...select.options].some(o => o.value === String(channel)))
-    select.add(new Option(`Channel ${channel}`, String(channel)));
-  select.value = String(channel);
+  selectChannel(channel);
+  returning = undefined;
   draftKey = `${mode.value}:${lastDevice ?? ''}:${conversationKey(destination, channel)}`;
   recentConversations.set(draftKey, { destination, channel });
   while (recentConversations.size > 64)
@@ -383,9 +406,13 @@ export function renderMessages() {
     if (draftKey) drafts.save(draftKey, element<HTMLTextAreaElement>('message-body').value);
     lastScope = scope;
     setSelectedNode('');
-    element<HTMLInputElement>('message-destination').value = 'broadcast';
-    element<HTMLSelectElement>('message-channel').value = '0';
-    draftKey = `${scope}:0:broadcast`;
+    const back = returning?.scope === scope ? returning : undefined;
+    if (back) returning = undefined;
+    const target = back ?? { destination: 'broadcast', channel: 0 };
+    element<HTMLInputElement>('message-destination').value = target.destination;
+    selectChannel(target.channel);
+    if (back?.open) app.classList.add('has-conversation');
+    draftKey = `${scope}:${conversationKey(target.destination, target.channel)}`;
     element<HTMLTextAreaElement>('message-body').value = drafts.get(draftKey) || unboundDraft;
     messageSignature = '';
   }
