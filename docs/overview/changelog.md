@@ -22,6 +22,19 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Breaking:** Long range is the default radio setting, in firmware `v0.13.0` (D66). Boards move to it
+  once when they are updated and keep their other settings. A board on earlier firmware cannot hear one
+  on Long range, so update every board in a group, and update the apps first. **Device → General →
+  Radio → Range** switches between Long range and Fast. New boards start on High power, and the airtime
+  limit is 10% instead of 1%, except with Boost.
+- **Added:** **Device → Field test** sends a small test to one board again and again while you move. It
+  shows how many were answered, the farthest answer and the signal both ways, marks each on the map and
+  saves a CSV. The other board needs nobody at it. Both boards need `v0.13.0`.
+- **Fixed:** receiver settings that cost range: a T-Beam radio setting for 500 kHz, the Heltec V4's
+  amplifier module held in transmit while receiving, and the more sensitive receive setting on the
+  SX1262 and LR1110 boards. Radios also listen before they send. Verified on a Heltec V4: the update
+  kept its settings, moved it to Long range and its radio started. Not verified: anything over the air,
+  including range on either setting, and the other boards.
 - **Removed:** the Signals tab and the ESP32 scanner add-on behind it, with its firmware, protocol and
   WiGLE lookups (D65). Reaper Mesh is an off-grid messaging system, and scanning for nearby devices
   is not part of that. It was never in a numbered release. The code is kept on the

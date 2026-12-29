@@ -12,13 +12,14 @@ which is cheaper to do now than after more features depend on it.
 
 Until relay and range testing pass, new web portal features are paused. Portal work is limited
 to bug fixes, testing on real devices, and keeping the portal in step with the mobile app
-(D49), including team setup (D51) and key rotation controls (D52).
+(D49), including team setup (D51), key rotation controls (D52) and the field test (D66).
 
 ## Next, in order
 
 1. **Finish the three-node relay test with separated boards.** The desk runs pass in Open mode,
    in Team mode, with a relay-key-only relay and for key rotation through a relay.
-2. **Outdoor range test.**
+2. **Outdoor range test**, on Fast and then Long range, with the portal's Field test (D66). The first
+   walk, on Fast before the receiver fixes, stopped at 223 m.
 3. **Power-loss, interrupted-flash and 24-hour soak tests.**
 4. **Rekey and relay status** (security step 2b), with portal controls. The protocol freeze
    depends on it. See the [rotation and rekey design](../contributing/rotation-design.md).

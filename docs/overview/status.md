@@ -80,7 +80,7 @@ the current settings from the board rather than this table.
 | LILYGO T-Beam V1.2, second unit (ESP32, SX1276, AXP2101) | `tbeam-reaper-mesh-v0.12.0`, the published CI build (December 10, replacing Meshtastic) | `/dev/cu.wchusbserial57700003121` |
 | Heltec Wireless Stick V3 (ESP32-S3, SX1262, US/915) | `heltec-stick-reaper-mesh-v0.11.1` | `/dev/cu.usbserial-0001` (the same name the Heltec V3 gets) |
 | Seeed SenseCAP T1000-E (nRF52840, LR1110, US/915) | `t1000e-reaper-mesh-v0.11.1` (local development build) | `/dev/cu.usbmodem2101` |
-| Heltec WiFi LoRa 32 V4 (ESP32-S3R2, SX1262 with a front-end amplifier, US/915) | `heltec-v4-reaper-mesh-v0.12.0` a local build of `4fd72d2` (December 29); the factory test image's first 2.6 MB are backed up | `/dev/cu.usbmodem101` (the name the RAK4631 gets when it is plugged in instead) |
+| Heltec WiFi LoRa 32 V4 (ESP32-S3R2, SX1262 with a front-end amplifier, US/915) | `heltec-v4-reaper-mesh-v0.13.0`, a local build of `125569f` (December 29), hardware 4.3; the factory test image's first 2.6 MB are backed up | `/dev/cu.usbmodem101` (the name the RAK4631 gets when it is plugged in instead) |
 | RAKwireless WisBlock RAK4631 (nRF52840, SX1262, US/915), base board not identified | `rak4631-reaper-mesh-v0.12.0`, a local build of the `feat/rak4631` branch (December 10, replacing Meshtastic 2.5.8) | `/dev/cu.usbmodem101` |
 
 The Heltec V3 and T-Beam run local development builds on `9e17ca9` with uncommitted changes
@@ -101,15 +101,15 @@ New portal features are paused until these pass. Procedures are in the
 | Test | State |
 | --- | --- |
 | Three-node relay | **Desk runs pass** in Open mode, in Team mode, with a relay-key-only relay and for key rotation through a relay, after a fragment-spacing fix. Separated boards are next ([details](../contributing/field-qualification.md#1-three-node-relay)) |
-| Outdoor range (`US915_LAB1`) | Not started |
+| Outdoor range | A walk on Fast with `v0.12.0` (December 29, owner-reported) lost contact at 223 m. The repeat with `v0.13.0`, on Fast and then Long range, is not done |
 | Power loss and interrupted flash | Not started |
 | 24-hour soak | Not started |
 
 ## Automated checks
 
-`npm run check` passes all 476 tests on macOS (December 29): strict TypeScript, generated-schema
+`npm run check` passes all 496 tests on macOS (December 29): strict TypeScript, generated-schema
 and vendor checks, compiler-backed host tests and the web and installer builds. The standalone
-firmware CTest suite passes 136 tests. CI runs all of these plus formatting, shell lint and all
+firmware CTest suite passes 147 tests. CI runs all of these plus formatting, shell lint and all
 three board builds, and passed on `main` at `31abc1b`, which the site deploys only after; see
 [Development and CI](../contributing/development.md).
 
@@ -136,7 +136,8 @@ These all recovered, and they are inputs to future soak and interruption testing
   reconnected at the computer.
 - One Heltec install stopped at 70%. Running the same install again succeeded.
 - The Heltec V4's USB link stopped answering twice while a test tool repeatedly reconnected to it
-  (December 29). Several hundred other reconnects worked. The cause is not known. A USB port reset
-  brought it back the second time; replugging the cable should too.
+  (December 29), and once more right after a `v0.13.0` install. Several hundred other reconnects
+  worked. The cause is not known. A USB port reset brought it back the last two times, with no board
+  restart; replugging the cable should too.
 - If the startup logo ever appears when a message arrives, the board restarted. Check the reset
   reason on the screen's Debug page.

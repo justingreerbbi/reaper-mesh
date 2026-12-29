@@ -177,7 +177,7 @@ then a list in three groups. The groups say where a setting lives:
 | | **Bluetooth** | Start pairing over USB, see the passkey, pair this browser |
 | **This app** | **This app** | Theme, units, coordinate format, bearings in degrees or mils, true or magnetic heading, keeping the screen on, message notifications, your location source (this browser or a USB GPS), Rejoin on load, your devices, PIN lock, erasing local data, and which version this is |
 | | **Plugins** | JSON plugins |
-| **Tools** | **Diagnostics**, **Storage** | Technical status, history export and recovery tools |
+| **Tools** | **[Field test](#field-test)**, **Diagnostics**, **Storage** | Technical status, history export and recovery tools |
 | | **Install or update firmware** | Opens the [firmware installer](flashing-firmware.md#install-from-your-browser) in this tab. Flashing needs the USB port, so the portal disconnects |
 
 One rule covers saving. **General is the only page with a Save button.** Everything on it waits for
@@ -192,7 +192,7 @@ of buttons at the top jumps to a section.
 | Section | Settings |
 | --- | --- |
 | **Identity** | Device name and region. Only US is implemented; any other region turns the radio off |
-| **Radio** | Mode (Off, Listen, Mesh), transmit power, boost (on boards that have it) and relay. It also shows the radio profile, which the firmware fixes, and links to **Radio network** |
+| **Radio** | Mode (Off, Listen, Mesh), transmit power, boost (on boards that have it), relay and range. **Range** is Long range or Fast, and every board in a group needs the same one. It also links to **Radio network** |
 | **Position** | Off, a fixed point, or this browser's location, and whether to share it |
 | **Discovery** | Automatic announcements and replies, each off by default, every 1, 5 or 15 minutes or hourly |
 | **Screen and light** | Screen timeout, wake on message, and the status light |
@@ -246,6 +246,24 @@ when the board confirms the save. Connecting another board, such as a new repeat
 to it and leaves its sharing as it was, until you choose **This browser** on that board too. Saving
 **Off** or **Fixed point** stops it for that board, and erasing local data forgets it for every
 board.
+
+### Field test
+
+**Device → Field test** finds how far your board reaches another one. Choose the other board and press
+**Start**, then walk or drive. The portal sends a small test every few seconds, whichever tab is open,
+and nobody has to be at the other board. Both boards need firmware `v0.13.0` or later, the same range
+setting and the same radio network, and the other board must be in Mesh mode.
+
+- **Answered** is the share of tests that came back, with the last ten apart, and **Farthest answered**
+  is the longest distance that worked. Distances need this computer's location and a position from the
+  other board, so give a fixed board a fixed position first.
+- Each result shows how well each board heard the other: signal strength in dBm, and how far above or
+  below the noise in dB. Long range still works several dB below the noise.
+- **Show on map** marks answered tests as green dots and unanswered ones as red rings. **Save CSV** has
+  every result. The map's layers menu hides them.
+- If the link to your board drops, the test waits and carries on when it returns. Tests are not
+  messages: they never appear in Comms, and other boards do not relay them.
+- The last test is kept in this browser until you clear it or start another.
 
 ## Notifications
 
