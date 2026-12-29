@@ -112,7 +112,7 @@ apply.
 | Message length | 1,024 bytes of UTF-8 text | About 947 bytes on an encrypted channel |
 | Channels per board | 8, including Public | Channels share one radio frequency; they are groups, not separate radios |
 | Range setting | Long range (default) or Fast | Every board in a group needs the same one. Fast is about nine times quicker and reaches much less far. See [presets](../reference/radio-configuration.md#presets) |
-| Transmit power | Low, medium or high (default) | Up to +22 dBm, depending on the board's radio chip. See [Radio configuration](../reference/radio-configuration.md#transmit-power) |
+| Transmit power | Low, medium or high (default) | Up to +22 dBm, or about +28.7 dBm on the Heltec V4, depending on the board's radio. See [Radio configuration](../reference/radio-configuration.md#transmit-power) |
 | Airtime budget | 10% average with a 20-second burst; 1% with Boost on | On Long range, roughly one full-length message per node per minute once the burst is used |
 | Nodes remembered | 32 on the board | The app remembers more |
 | Board inbox | 8 messages | The app keeps its own history |

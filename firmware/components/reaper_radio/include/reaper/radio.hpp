@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 // The highest SX1262 setting. A board with a front-end amplifier after the chip sets it lower in
-// its build, so High does not overdrive the amplifier (D64); other boards use the chip's +22 dBm.
+// its build, where the amplifier stops gaining (D67); other boards use the chip's +22 dBm.
 #ifndef REAPER_SX1262_MAX_DBM
 #define REAPER_SX1262_MAX_DBM 22
 #endif
@@ -107,7 +107,15 @@ class Radio {
   std::uint8_t chip_mode_ = 0, command_status_ = 0;
   std::uint16_t errors_ = 0;
   std::uint64_t deadline_ = 0;
+  mesh::TxLevel level_ = mesh::TxLevel::Low;
+  // When a frame was last heard and sent. Timing starts with the first poll after configure.
+  bool timed_ = false;
+  std::uint64_t heard_ = 0, sent_ = 0;
   bool check(int status);
+  bool start();
+  bool setup();
+  bool settled();
+  void refresh(std::uint64_t now);
   mesh::Signal signal();
   bool channel_busy(std::uint64_t now);
   std::uint32_t cost(std::size_t size) const {

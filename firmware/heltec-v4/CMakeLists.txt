@@ -1,8 +1,9 @@
 cmake_minimum_required(VERSION 3.16)
 set(IDF_TARGET esp32s3)
 # The V4's USB-C port is the ESP32-S3's own USB Serial/JTAG, with no serial bridge, and its SX1262
-# feeds a front-end amplifier, so the chip's setting is capped well below +22 dBm (D64).
-add_compile_definitions(REAPER_HELTEC_V4=1 REAPER_USB_SERIAL_JTAG=1 REAPER_SX1262_MAX_DBM=9)
+# feeds a front-end amplifier. Heltec measured +28.7 dBm out at a setting of +18 and 0.3 dB more at
+# +22, so High stops at +18 (D67).
+add_compile_definitions(REAPER_HELTEC_V4=1 REAPER_USB_SERIAL_JTAG=1 REAPER_SX1262_MAX_DBM=18)
 # tools/build-firmware.sh sets this for the desk relay test build only.
 if(REAPER_TEST_RELAYED_ONLY)
   add_compile_definitions(REAPER_TEST_RELAYED_ONLY=1)

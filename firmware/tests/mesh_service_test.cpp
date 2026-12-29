@@ -1,6 +1,7 @@
 #include "mesh_service.hpp"
 #include <algorithm>
 #include <iostream>
+#include <map>
 #include <string>
 #include <vector>
 #include <cstring>
@@ -40,6 +41,14 @@ bool RadioBus::transfer(const std::uint8_t* tx, std::uint8_t* rx, std::size_t si
   if (failure)
     return false;
   std::memset(rx, 0, size);
+  static std::map<unsigned, std::uint8_t> registers;
+  const unsigned address = tx[1] << 8 | tx[2];
+  if (tx[0] == 0x0d)
+    for (std::size_t i = 3; i < size; ++i)
+      registers[address + i - 3] = tx[i];
+  if (tx[0] == 0x1d)
+    for (std::size_t i = 4; i < size; ++i)
+      rx[i] = registers[address + i - 4];
   if (tx[0] == 0xc0)
     rx[1] = 0x24;
   if (tx[0] == 0x12) {

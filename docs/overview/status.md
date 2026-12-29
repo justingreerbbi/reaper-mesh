@@ -62,7 +62,8 @@ privacy pages the store listings link to. HTTPS works, and `www`, plain `http` a
 `justingreerbbi.github.io/reaper-mesh/` address redirect to it. The installer serves
 `v0.13.0` for all six boards, built by CI from a clean `ef4d07e` (checked December 29). Long range, its
 default, answered field tests between the Heltec V4 and the T-Beam on December 29, at up to about 460 m.
-The signal was far weaker than expected both ways; the cause is not known yet. Installing from the live
+The signal was weaker than expected both ways. A comparison with Meshtastic found the V4 capped about
+6.5 dB low and SX1262 receive settings missing (D67); the fix is built but has not run on a board. Installing from the live
 installer onto a board has not been reported yet.
 
 The iOS app is live on the [App Store](https://apps.apple.com/us/app/reaper-mesh/id6832375918)
