@@ -23,17 +23,15 @@ test('an encrypted channel stays blocked after its messages are gone and the pag
   assert.equal(reloaded.blocked(4, false), false);
 });
 
-test('choosing to send unencrypted holds against later traffic, and removing a key blocks again', () => {
+test('choosing to send unencrypted holds against later traffic', () => {
   const storage = new MemoryStorage();
   const guard = new ClearTextGuard(storage);
-  guard.sawEncrypted(0);
-  guard.allow(0);
-  guard.sawEncrypted(0);
-  assert.equal(new ClearTextGuard(storage).blocked(0, false), false);
-  guard.keyRemoved(0);
-  assert.equal(guard.blocked(0, false), true);
-  guard.clear(0);
-  assert.equal(new ClearTextGuard(storage).blocked(0, false), false);
+  guard.sawEncrypted(5);
+  guard.allow(5);
+  guard.sawEncrypted(5);
+  assert.equal(new ClearTextGuard(storage).blocked(5, false), false);
+  guard.clear(5);
+  assert.equal(new ClearTextGuard(storage).encryptedByOthers(5), false);
 });
 
 test('damaged or read-only storage never lifts the block in this page', () => {

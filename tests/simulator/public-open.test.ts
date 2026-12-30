@@ -4,8 +4,8 @@ import { parseChannelCode, planJoin, shareCodeFor } from '../../agents/web/chann
 import { createKey, needsCode } from '../../agents/web/channel-keys.ts';
 import { ClearTextGuard } from '../../agents/web/clear-text.ts';
 import { privacyText } from '../../agents/web/conversations.ts';
-import { EncryptionVault } from '../../agents/web/encryption.ts';
-import { PUBLIC_OPEN_KEY, PublicNotice, isPublic } from '../../agents/web/public-open.ts';
+import { ENCRYPTION_VAULT_KEY, EncryptionVault } from '../../agents/web/encryption.ts';
+import { isPublic } from '../../agents/web/public-open.ts';
 import { SendRules } from '../../agents/web/send-rules.ts';
 import { memoryStore, savePublicKey } from './public-key.ts';
 
@@ -17,8 +17,7 @@ const TEAM = 0x9c41e2a7;
 function open(store = memoryStore()) {
   const vault = new EncryptionVault(store);
   const guard = new ClearTextGuard(store);
-  const notice = new PublicNotice(store);
-  return { store, vault, guard, notice, rules: new SendRules(vault, guard, notice) };
+  return { store, vault, guard, rules: new SendRules(vault, guard) };
 }
 
 test('only Public itself is open, not direct messages sent over it', () => {
@@ -28,7 +27,7 @@ test('only Public itself is open, not direct messages sent over it', () => {
   assert.equal(isPublic('broadcast', TEAM), false);
 });
 
-test('Public sends in the clear without asking anyone who never had a key for it', () => {
+test('Public always sends in the clear, without asking', () => {
   const { rules, guard } = open();
   assert.equal(rules.encrypts('broadcast', 0), false);
   assert.equal(rules.clearTextBlock('broadcast', 0), undefined);
@@ -37,7 +36,7 @@ test('Public sends in the clear without asking anyone who never had a key for it
   assert.equal(rules.clearTextBlock('broadcast', 0), undefined);
 });
 
-test('no key for Public can be made, taken in or given out', () => {
+test('no key for Public can be made, taken in, given out or used', () => {
   const { store, vault, guard } = open();
   const code = savePublicKey(memoryStore());
   assert.throws(() => vault.generate(0), /open to everyone/);
@@ -53,50 +52,12 @@ test('no key for Public can be made, taken in or given out', () => {
 
   savePublicKey(store);
   const old = open(store).vault;
-  assert.equal(old.hasKey(0), true);
+  assert.equal(old.hasKey(0), false);
   assert.throws(() => old.exportBundle(0), /open to everyone/);
   assert.equal(shareCodeFor({ id: 0, name: 'Public' }, old), null);
 });
 
-test('someone with an old Public key is told once, and nothing goes out on Public before that', () => {
-  for (const required of [true, false]) {
-    const store = memoryStore();
-    savePublicKey(store, { required });
-    assert.equal(open(store).rules.clearTextBlock('broadcast', 0), 'public');
-    // Closing the notice changes nothing, and neither does a restart.
-    const app = open(store);
-    assert.equal(app.rules.clearTextBlock('broadcast', 0), 'public');
-    app.notice.acknowledge();
-    assert.equal(app.rules.clearTextBlock('broadcast', 0), undefined);
-    assert.equal(app.rules.encrypts('broadcast', 0), false);
-    assert.equal(open(store).rules.clearTextBlock('broadcast', 0), undefined);
-    // The key is still there for reading.
-    assert.equal(open(store).vault.hasKey(0), true);
-  }
-});
-
-test('the notice is needed while a PIN hides the key, and asked again if it could not be saved', () => {
-  const store = memoryStore();
-  savePublicKey(store);
-  new EncryptionVault(store).setPin('1234', '1234');
-  const locked = open(store);
-  assert.equal(locked.vault.hasKey(0), false);
-  assert.equal(locked.rules.clearTextBlock('broadcast', 0), 'public');
-
-  const full = {
-    getItem: store.getItem,
-    setItem(key: string, value: string) {
-      if (key === PUBLIC_OPEN_KEY) throw new Error('quota');
-      store.setItem(key, value);
-    },
-  };
-  const notice = new PublicNotice(full);
-  notice.acknowledge();
-  assert.equal(notice.due(true), false);
-  assert.equal(new PublicNotice(full).due(true), true);
-});
-
-test('direct messages have keys of their own, whatever Public has or had', () => {
+test('direct messages have keys of their own, whatever is saved for Public', () => {
   const store = memoryStore();
   savePublicKey(store);
   for (const app of [open(store), open()]) {
@@ -111,30 +72,33 @@ test('direct messages have keys of their own, whatever Public has or had', () =>
   }
 });
 
-test('encrypted Public messages stay readable with the old key, saved or from an older app', () => {
+test('a saved Public key changes nothing, and is not erased', () => {
   const store = memoryStore();
-  const code = savePublicKey(store);
-  const olderStore = memoryStore();
-  savePublicKey(olderStore, { key: code });
-  const older = new EncryptionVault(olderStore).encrypt('hello', 0, PEER, 'broadcast');
+  savePublicKey(store);
+  const saved = store.getItem(ENCRYPTION_VAULT_KEY)!;
   const app = open(store);
-  app.notice.acknowledge();
-  assert.equal(open(store).vault.decrypt(older, 0, PEER, 'broadcast').text, 'hello');
-  assert.equal(open().vault.decrypt(older, 0, PEER, 'broadcast').state, 'key-needed');
+  assert.equal(app.vault.isRequired(0), false);
+  assert.deepEqual(app.vault.requiredChannels, []);
+  assert.equal(app.rules.encrypts('broadcast', 0), false);
+  assert.equal(app.rules.clearTextBlock('broadcast', 0), undefined);
+  assert.equal(app.rules.canSendAgain({ destination: 'broadcast', channel: 0 }), true);
+  app.vault.generate(TEAM);
+  const kept = JSON.parse(store.getItem(ENCRYPTION_VAULT_KEY)!).record.keys;
+  assert.deepEqual(kept[0], JSON.parse(saved).record.keys[0]);
 });
 
 test('a message that was encrypted is never offered again in the clear', () => {
   const store = memoryStore();
-  savePublicKey(store);
-  const { rules, notice, vault } = open(store);
-  notice.acknowledge();
+  const { rules, vault } = open(store);
   const encrypted = { channel: 0, payloadHex: '00' };
   assert.equal(rules.canSendAgain({ ...encrypted, destination: 'broadcast' }), false);
   assert.equal(rules.canSendAgain({ destination: 'broadcast', channel: 0 }), true);
   assert.equal(rules.canSendAgain({ ...encrypted, destination: PEER }), true);
-  vault.reset(0);
-  // This goes again under the person's own key, never open.
-  assert.equal(rules.canSendAgain({ ...encrypted, destination: PEER }), true);
+  vault.generate(TEAM);
+  assert.equal(
+    rules.canSendAgain({ channel: TEAM, payloadHex: '00', destination: 'broadcast' }),
+    true,
+  );
 });
 
 test('private channels keep their rules', () => {

@@ -157,10 +157,6 @@ const CRYPTO_NOTES: Record<string, string> = {
 };
 /** What a message not on show is called, in the list and in notifications. */
 const UNREADABLE_TEXT = 'Private message';
-/** Nobody can be given the key for this one, so it says why instead. */
-const PUBLIC_KEY_NOTE =
-  "Encrypted message, not readable here. Public is open now, so the sender's app is out of date or is using encryption.";
-
 export function setConnectAction(action: () => void) {
   connectAction = action;
 }
@@ -538,16 +534,6 @@ export function otherKeyNotice(destination: string, channel: number) {
   return `${who} a different key, so you can't read each other. Choose one key, and have everyone else scan its QR code.`;
 }
 
-/** Whether encrypted messages sent over Public are still here, such as direct messages. */
-export function publicStillEncrypted() {
-  return hasEncryptedTraffic(
-    current().adapter.connection.inbox.history.filter(
-      m => !messageState?.deleted(receivedKey(mode.value, m)),
-    ),
-    0,
-  );
-}
-
 /** Selects a channel the list may not have yet, since the device's own list arrives later. */
 function selectChannel(channel: number) {
   const select = element<HTMLSelectElement>('message-channel');
@@ -668,10 +654,6 @@ export function renderMessages() {
   const received = inbox.filter(m => !messageState?.deleted(receivedKey(mode.value, m)));
   for (const id of new Set(received.map(m => m.channel)))
     if (!encryption?.hasKey(id) && hasEncryptedTraffic(received, id)) clearText.sawEncrypted(id);
-  // Someone who already sends here unencrypted has nothing left to be asked.
-  for (const m of connection.messaging.history)
-    if (!m.payloadHex && clearText.unconfirmed(m.channel, !!encryption?.hasKey(m.channel)))
-      clearText.allow(m.channel);
   const incoming = received.map(readReceived);
   for (const id of new Set(received.map(m => m.channel)))
     otherKeys.set(id, otherKeySenders(incoming, id));
@@ -766,9 +748,8 @@ export function renderMessages() {
                 : ''))),
   );
   const clearBlock = clearTextBlock(destination.value, selectedChannel);
-  element('message-scan').hidden = !clearBlock || selectedChannel === 0;
+  element('message-scan').hidden = !clearBlock;
   element('message-allow-clear').hidden = !clearBlock || encryptedRequired || !encryption?.unlocked;
-  text('message-allow-clear', clearBlock === 'public' ? 'Continue…' : 'Send unencrypted…');
   element('message-network').hidden = !!channelBlock || !ready || !offNetwork;
   const otherKey = otherKeyNotice(destination.value, selectedChannel);
   setNotice('thread-other-key', otherKey, 'warn');
@@ -1027,11 +1008,9 @@ export function renderMessages() {
       ? PRIVATE_NOTES[state.slice(8) as keyof typeof PRIVATE_NOTES]
       : state === 'not-kept'
         ? "Private message you sent. Its words aren't kept here any more."
-        : state === 'key-needed' && isPublic(destination.value, selectedChannel)
-          ? PUBLIC_KEY_NOTE
-          : state && state !== 'decrypted'
-            ? CRYPTO_NOTES[state]
-            : undefined;
+        : state && state !== 'decrypted'
+          ? CRYPTO_NOTES[state]
+          : undefined;
     const mapCard = m.mapWire
       ? mapWorkspace.messageCard(
           m.mapWire,

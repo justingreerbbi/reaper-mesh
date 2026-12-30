@@ -20,13 +20,12 @@ import {
   encryption,
   encryptionError,
   knownConfig,
-  publicNotice,
   recovery,
   render,
   writableConfig,
 } from './app-state.ts';
 import { element, text } from './dom.ts';
-import { chooseConversation, otherKeyNotice, publicStillEncrypted } from './messages-ui.ts';
+import { chooseConversation, otherKeyNotice } from './messages-ui.ts';
 import { clearTextBlock, looksEncrypted } from './outgoing.ts';
 import { findCode } from './channel-invite.ts';
 import {
@@ -137,20 +136,8 @@ function nameProblem(name: string, others: readonly { name: string }[]) {
   return undefined;
 }
 
-/** Tells someone who had a key for Public that it is open now, before anything goes out on it. */
-export async function askPublicOpen() {
-  const yes = await confirmSheet({
-    title: 'Public is open to everyone',
-    body: 'You have a key for Public from an earlier version. Public is no longer encrypted, so anyone nearby can read what you send there. Messages you can already read stay readable. For a private group, make a new channel instead.',
-    confirm: 'Got it',
-  });
-  if (yes) publicNotice.acknowledge();
-  render();
-}
-
 /** Asks before sending without encryption where others encrypt, or may. The one way past the block. */
 export async function askSendUnencrypted(destination: string, id: number) {
-  if (clearTextBlock(destination, id) === 'public') return askPublicOpen();
   const name = table().find(channel => channel.id === id)?.name ?? 'this channel';
   const yes = await confirmSheet({
     title: `Send unencrypted on ${name}?`,
@@ -195,7 +182,6 @@ export const openChannelId = () => selected;
 export function openChannel(id: number) {
   selected = id;
   setNotice('channel-error', undefined);
-  text('channel-remove-status', '');
   openPage('channel');
 }
 
@@ -316,13 +302,11 @@ function renderDetail() {
           ? 'Encrypted'
           : required
             ? 'Encrypted, but this browser has no key'
-            : hasKey
-              ? "Not encrypted. The saved key isn't used"
-              : byOthers
-                ? 'Encrypted by others, but this browser has no key'
-                : unconfirmed
-                  ? 'No key in this browser'
-                  : 'Not encrypted'),
+            : byOthers
+              ? 'Encrypted by others, but this browser has no key'
+              : unconfirmed
+                ? 'No key in this browser'
+                : 'Not encrypted'),
   );
   element('channel-unkeyed').hidden = hasKey || isPublic;
   element('channel-about-public').hidden = !isPublic;
@@ -363,13 +347,6 @@ function renderDetail() {
   element('channel-remove-card').hidden = isPublic;
   element<HTMLButtonElement>('channel-remove').disabled =
     !!blocked || committing || current().pending;
-  const oldKey = isPublic && (hasKey || required);
-  element('public-key-card').hidden = !oldKey;
-  text(
-    'public-key-help',
-    'This browser has a key for Public from an earlier version. It opens older encrypted messages saved here, and nothing is sent with it.',
-  );
-  element<HTMLButtonElement>('public-key-remove').disabled = !unlocked;
 }
 
 function renderShare() {
@@ -732,30 +709,6 @@ export function initChannels() {
     () => void askSendUnencrypted('broadcast', selected!),
   );
   element('channel-share-open').addEventListener('click', () => openShare(selected!));
-  element('public-key-remove').addEventListener('click', async () => {
-    setNotice('channel-error', undefined);
-    const yes = await confirmSheet({
-      title: 'Remove the old Public key?',
-      body: 'Messages encrypted with this key can no longer be read here. Nothing is sent with it, so your new messages stay the same.',
-      confirm: 'Remove key',
-      danger: true,
-    });
-    if (!yes) return;
-    try {
-      vault().reset(0);
-      clearText.clear(0);
-      // Messages stay, and encrypted ones among them would turn sending off again.
-      // Marked first, since only a channel known to be encrypted can be allowed past that.
-      if (publicStillEncrypted()) {
-        clearText.sawEncrypted(0);
-        clearText.allow(0);
-      }
-      text('channel-remove-status', 'Old key removed.');
-    } catch (error) {
-      showError('channel-error', error);
-    }
-    render();
-  });
   element('channel-remove').addEventListener('click', async () => {
     setNotice('channel-error', undefined);
     const channel = selectedChannel();

@@ -1,4 +1,4 @@
-// Saved state from an earlier version, which let Public (channel 0) have a key.
+// A saved key store that still holds a key for Public (channel 0), which is never used.
 import {
   ENCRYPTION_POLICY_KEY,
   ENCRYPTION_VAULT_KEY,
@@ -15,20 +15,19 @@ export function memoryStore(): Store {
   };
 }
 
-/** Gives a store a Public key as an earlier version saved it, and returns it as a code. */
-export function savePublicKey(store: Store, { required = true, key = '' } = {}) {
+/** Puts a Public key in a store, and returns it as a code. */
+export function savePublicKey(store: Store, { required = true } = {}) {
   const maker = memoryStore();
   new EncryptionVault(maker).generate(1);
   const vault = JSON.parse(
     store.getItem(ENCRYPTION_VAULT_KEY) ?? maker.getItem(ENCRYPTION_VAULT_KEY)!,
   );
   const made = JSON.parse(maker.getItem(ENCRYPTION_VAULT_KEY)!).record.keys[0];
-  const shared = key && JSON.parse(Buffer.from(key.slice(7), 'base64url').toString());
   const record = {
     channel: 0,
     epoch: 1,
-    keyId: shared ? shared.keyId : made.keyId,
-    keyHex: shared ? shared.key : made.keyHex,
+    keyId: made.keyId,
+    keyHex: made.keyHex,
   };
   const others = store.getItem(ENCRYPTION_VAULT_KEY) ? vault.record.keys : [];
   vault.record.keys = [...others, record];

@@ -34,15 +34,11 @@ export class ClearTextGuard {
   sawEncrypted(channel: number) {
     if (this.#marks.get(channel) !== 'allowed') this.#set(channel, 'encrypted');
   }
-  /** This browser had the key and gave it up, so the channel is known to be encrypted. */
-  keyRemoved(channel: number) {
-    this.#set(channel, 'encrypted');
-  }
   /** The person chose to send here without encryption, or made or joined the channel that way. */
   allow(channel: number) {
     this.#set(channel, this.encryptedByOthers(channel) ? 'allowed' : 'open');
   }
-  /** Back to knowing nothing, for a key being added or Public being reset. */
+  /** Back to knowing nothing, for a key being added. */
   clear(channel: number) {
     if (this.#marks.has(channel)) this.#set(channel, undefined);
   }
@@ -51,7 +47,7 @@ export class ClearTextGuard {
     const mark = this.#marks.get(channel);
     return mark === 'encrypted' || mark === 'allowed';
   }
-  /** Whether nobody has said yet that this channel is open. Public always is, unless it has a key. */
+  /** Whether nobody has said yet that this channel is open. Public always is. */
   unconfirmed(channel: number, hasKey: boolean) {
     return channel !== 0 && !hasKey && !this.#marks.has(channel);
   }

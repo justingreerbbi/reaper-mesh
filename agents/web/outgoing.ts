@@ -1,22 +1,13 @@
 // The one way a message leaves the portal, so every sender meets the same encryption rules.
-import {
-  clearText,
-  current,
-  currentPrivate,
-  encryption,
-  encryptionError,
-  publicNotice,
-} from './app-state.ts';
+import { clearText, current, currentPrivate, encryption, encryptionError } from './app-state.ts';
 import { isDirect, SendRules } from './send-rules.ts';
 
 export const NO_KEY_REASON =
   "This channel is encrypted and this browser doesn't have the key. Scan its QR code to read it and send.";
 export const UNCONFIRMED_REASON =
   "This browser has no key for this channel, so it can't tell if the others encrypt it. Scan its QR code, or choose to send unencrypted.";
-export const PUBLIC_NOTICE_REASON =
-  'Public is no longer encrypted. Anyone nearby can read what you send here.';
 
-const rules = new SendRules(encryption, clearText, publicNotice);
+const rules = new SendRules(encryption, clearText);
 export const encrypts = rules.encrypts.bind(rules);
 export const clearTextBlock = rules.clearTextBlock.bind(rules);
 export const canSendAgain = rules.canSendAgain.bind(rules);
@@ -30,7 +21,6 @@ export function channelSendBlock(destination: string, channel: number): string |
   if (encrypts(destination, channel) && !encryption!.unlocked)
     return 'Encryption required. Unlock the app before sending.';
   const block = clearTextBlock(destination, channel);
-  if (block === 'public') return PUBLIC_NOTICE_REASON;
   if (block === 'encrypted') return NO_KEY_REASON;
   return block && UNCONFIRMED_REASON;
 }

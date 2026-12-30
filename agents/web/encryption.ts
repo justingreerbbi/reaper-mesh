@@ -102,13 +102,14 @@ function validateChannel(channel: number) {
     throw new Error('invalid channel');
 }
 
-/** Public is always open (D72), so no key for it is ever made, taken in or given out. */
+/** Public is always open (D72), so no key for it is ever made, taken in, given out or used. */
 function refusePublic(channel: number) {
   if (channel === 0) throw new Error("Public is open to everyone and can't have a key.");
 }
 
 /** The key a channel sends with: the highest number among those no scanned code has replaced. */
 function currentKey(keys: readonly KeyRecord[], channel: number) {
+  if (channel === 0) return undefined;
   return keys
     .filter(key => key.channel === channel && !key.replaced)
     .sort((a, b) => b.epoch - a.epoch)[0];
@@ -201,7 +202,6 @@ export class EncryptionVault {
         throw new Error('Encryption policy is malformed; it was preserved and sending is blocked.');
       }
     }
-    this.#requireKeyed();
   }
   get protected() {
     return this.#exists && !this.#unprotected;
@@ -216,11 +216,16 @@ export class EncryptionVault {
     return this.#unprotected || !!this.#vaultKey;
   }
   get requiredChannels() {
-    return [...this.#policies].sort((a, b) => a - b);
+    return [...new Set([...this.#policies, ...this.#keys.map(key => key.channel)])]
+      .filter(channel => channel !== 0)
+      .sort((a, b) => a - b);
   }
-  /** On channel 0 this is about direct messages only, since Public itself is never encrypted. */
+  /**
+   * A channel with a key is always encrypted (D69). The saved list says so too, for while the keys are
+   * locked or if they are lost.
+   */
   isRequired(channel: number) {
-    return this.#policies.has(channel);
+    return channel !== 0 && (this.#policies.has(channel) || this.hasKey(channel));
   }
   hasKey(channel: number) {
     return !!this.#current(channel);
@@ -348,7 +353,6 @@ export class EncryptionVault {
       sodium.memzero(key);
       throw new Error('Incorrect passphrase or damaged key vault.');
     }
-    this.#requireKeyed();
   }
   /** Re-encrypt all existing keys with the app PIN without discarding history. */
   setPin(pin: string, confirmation: string) {
@@ -531,7 +535,7 @@ export class EncryptionVault {
   }
   encrypt(plaintext: string, channel: number, sender: string, destination: string) {
     validateChannel(channel);
-    if (!this.#policies.has(channel)) return textEncoder.encode(plaintext);
+    if (!this.isRequired(channel)) return textEncoder.encode(plaintext);
     this.#assertUnlocked();
     const key = this.#current(channel);
     if (!key) throw new Error('Channel encryption is required but its key is missing.');
@@ -587,7 +591,10 @@ export class EncryptionVault {
     if (!this.unlocked) return { state: 'locked', text: 'Encrypted message · unlock the app' };
     const key = this.#keys.find(
       item =>
-        item.channel === channel && item.epoch === header.epoch && item.keyId === header.keyId,
+        channel !== 0 &&
+        item.channel === channel &&
+        item.epoch === header.epoch &&
+        item.keyId === header.keyId,
     );
     if (!key)
       return {
@@ -722,22 +729,6 @@ export class EncryptionVault {
       ENCRYPTION_POLICY_KEY,
       JSON.stringify({ version: 1, required: [...policies].sort((a, b) => a - b) }),
     );
-  }
-  /**
-   * A channel with a key is always encrypted (D69), but earlier versions could turn that off. It comes
-   * back on once the keys are readable. Public is left as it was, so an update can't cut anyone off it.
-   */
-  #requireKeyed() {
-    const next = new Set(this.#policies);
-    for (const { channel } of this.#keys) if (channel !== 0) next.add(channel);
-    if (next.size === this.#policies.size) return;
-    this.#policies = next;
-    if (!this.#writable()) return;
-    try {
-      this.#savePolicies(next);
-    } catch {
-      // Still enforced here, and worked out again the next time the keys load.
-    }
   }
   #derive(passphrase: string, salt: Uint8Array) {
     return sodium.crypto_pwhash(
