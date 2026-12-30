@@ -12,7 +12,8 @@ std::uint8_t preset_id(const std::uint8_t* name, std::size_t size) {
 }
 std::uint32_t airtime_us(std::size_t size, const RegionalProfile& p) {
   if (!size || size > 255 || p.spreading_factor < 7 || p.spreading_factor > 12 ||
-      (p.bandwidth_hz != 62500 && p.bandwidth_hz != 125000 && p.bandwidth_hz != 250000 && p.bandwidth_hz != 500000) ||
+      (p.bandwidth_hz != 62500 && p.bandwidth_hz != 125000 && p.bandwidth_hz != 250000 &&
+       p.bandwidth_hz != 500000) ||
       p.coding_rate < 1 || p.coding_rate > 4 || p.preamble < 6 || p.preamble > 65500)
     return 0;
   const auto sf = p.spreading_factor;
