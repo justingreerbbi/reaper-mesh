@@ -14,8 +14,11 @@ in [Protocol](protocol.md#discovery-v1-phase-21) and
 
 Three settings control these independently, and **all default off**: automatic beacons,
 replying to discovery, and sharing location. A manual discovery request works even with beacons
-off. Every node reports its own configured name and stable node ID; an empty name falls back to
-the node ID.
+off. Every node reports its own configured name and its [node ID](radio-protocol.md#node-id), a random number that
+stays the same until someone resets it; an empty name falls back to the node ID.
+
+Replying to discovery also decides who can measure the range to a radio in Open mode. With it off, only people whose
+apps have your key get an answer to a [link test](radio-protocol.md#link-tests). On a team, every member does.
 
 ## Bounds
 
@@ -51,7 +54,10 @@ These are for the position a board announces. One an app shares with chosen peop
   explicitly.
 - Coordinates are fixed-point on the wire, and each report names its source (fixed or GPS) and
   age, so last-known positions are never shown as current.
-- Turning sharing off removes coordinates from future beacons and replies, and cancels any
+- **How exact it is** is a choice (D83): exact, rounded to about 100 m, or to about 1 km. The app rounds before the place
+  reaches the radio, so the radio never holds more than it may announce. New sharing starts at about 1 km. A radio that
+  already shared an exact place when this choice arrived stays exact.
+- Turning sharing off **erases the coordinates from the radio**, removes them from future beacons and replies, and cancels any
   pending report before the next transmission. It cannot recall a signal already sent or erase
   other nodes' history.
 - In Open mode discovery and positions are readable by anyone in range. In a team they travel

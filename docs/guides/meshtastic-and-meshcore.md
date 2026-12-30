@@ -15,7 +15,7 @@ is on **you will miss some messages, including your own group's**.
 | | |
 | --- | --- |
 | **Board** | A [Heltec WiFi LoRa 32 V4](../boards/heltec-v4.md). No other board has the switch yet |
-| **App** | The [web app](web-portal.md) or the [desktop app](desktop-app.md), to turn it on or off. The phone app has no switch, warning or network labels yet |
+| **App** | Any of them, to turn it on or off: the [phone app](phone-app.md), the [web app](web-portal.md) or the [desktop app](desktop-app.md) |
 | **Range setting** | Long range, the default. It pauses on Fast |
 | **Radio network** | Open mode. On a team's network, Public stays inside the team and nothing goes out |
 | **Region** | US |
@@ -27,7 +27,7 @@ other settings, and you won't hear them or be heard. The exact values are in the
 
 ## Turn it on
 
-1. Connect your V4 and open **Device → General**, then go to **Radio**.
+1. Connect your V4 and open **Device → General**, then go to **Radio**. In the phone app it is **Device → Radio**.
 2. Turn on **Meshtastic and MeshCore on Public**.
 3. Read the warning and choose **Turn on**.
 4. Select **Save**.
@@ -49,8 +49,9 @@ radio then listens to Reaper Mesh all the time again.
 
 ## What stays on Reaper Mesh
 
-Private channels, direct messages, shared map items, positions and discovery never go to the other networks. You
-can't send a direct message to someone on Meshtastic or MeshCore, and they don't appear in **Nodes**.
+Private channels, direct messages, shared map items, positions and discovery never go to the other networks.
+Public messages you [sign](security.md#sign-what-you-send-on-public) stay on Reaper Mesh too, because the other networks
+can't read them. You can't send a direct message to someone on Meshtastic or MeshCore, and they don't appear in **Nodes**.
 
 ## Why you miss messages
 

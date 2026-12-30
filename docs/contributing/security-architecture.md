@@ -24,7 +24,8 @@ These came from the owner on November 4 and shape the design.
 
 ## What is exposed today
 
-These points come from the current code, not from a test against a live attacker.
+These points come from the code when D50 was written, not from a test against a live attacker. The last column of the
+table after this one says what has changed since.
 
 | Exposure | Where | Consequence |
 | --- | --- | --- |
@@ -37,6 +38,17 @@ These points come from the current code, not from a test against a live attacker
 | Direct messages are private, but not who writes to whom (D73) | [`security.md`](../guides/security.md#direct-messages) | In Open mode, anyone in range can see which radios exchange direct messages, when, and how long they are |
 | A channel has one key for life (D68) | [`encryption.ts`](../../agents/web/encryption.ts) | There is no forward secrecy, and shutting someone out takes a new channel |
 | Keys and settings are unencrypted in flash, and a USB host has full access | D12, D47 | A stolen radio gives up everything it stores |
+
+| Exposure | Since D77 to D83 |
+| --- | --- |
+| Readable header in Open mode | Fixed for private channels, and for people who have each other's keys. Public, discovery and first contact stay readable |
+| Beacons and positions in the open | A choice. The place can be rounded, and people can [share privately](../reference/messaging.md#private-locations) instead (D76) |
+| Replies to anyone | Discovery replies are off by default. Link tests from strangers follow the same switch |
+| Forged node reports in Open mode | Still possible. They no longer shut out the real radio |
+| Forged ACKs in Open mode | Fixed where the header is hidden |
+| Injection by channel ID | Fixed: a private channel needs its key |
+| One key for life on a channel | Stays (D68). Members can no longer write as each other (D79) |
+| Unencrypted flash | Stays until step 7. Channel names and an announced position are on the radio. Address keys and channel keys are not |
 
 ## The core decision
 
@@ -160,7 +172,9 @@ up every radio again in person.
 
 ## Radio frames: version 2
 
-This replaces radio version 1 outright, with no compatibility layer (D42).
+This replaced radio version 1 outright, with no compatibility layer (D42). [D77](decisions.md#d77-radio-format-that-hides-who-and-where)
+replaced it with version 3 the same way, keeping this split of keys: the hint is gone, the epoch is covered, and private
+headers are sealed once more. The [radio protocol](../reference/radio-protocol.md) has what is built.
 
 | Part | Fields | Protected by | Estimated bytes |
 | --- | --- | --- | --- |
@@ -289,7 +303,7 @@ each message carries a fresh ephemeral key (`-> e, es, ss`).
   may be offline for hours. An interactive handshake or a double ratchet would stall or lose sync,
   while this keeps no state between messages and needs no reply.
 - **Fits the recovery rules.** The ciphertext is created once and retries reuse it byte for byte.
-- **Smaller.** 61 bytes of overhead against 77 for RME2, because a one-time key needs no nonce. Eight of
+- **Smaller.** 66 bytes of overhead against 77 for the RME2 envelope of the time, because a one-time key needs no nonce. Eight of
   them are short key IDs, so an app can tell an old key from a damaged message.
   The ephemeral key also serves as the duplicate-suppression ID.
 - **Binding.** The source and destination node IDs go in the Noise prologue, so a message cannot be
@@ -427,7 +441,7 @@ after step 1 beyond one reflash.
 | 2b | Relay key rekey and relay status ([design](rotation-design.md), D52) | Firmware, agent | A removed radio is locked out; relay status works in both directions |
 | 3 | Background delivery in the mobile app, against the alert from step 1 | Mobile app (outside this repository), guide | Tested on real iPhones and Android phones, with the actual limits recorded |
 | 4 | Identity, roster, deputies, verification, team key rekey, direct messages | Agent | Noise test vectors pass; another member cannot read a direct message; an unverified key is refused visibly |
-| 5 | Channel ratchet, rekey and signed senders | Agent | A removed member cannot read new messages; forgeries are rejected; old history stays readable from the vault |
+| 5 | Channel ratchet, rekey and signed senders (built, D79) | Agent | A removed member cannot read new messages; forgeries are rejected; old history stays readable from the vault |
 | 6 | Create team, Join team and Add relay flows, no-downgrade policy | Agent | The setup table above works in the portal and the mobile app; plaintext cannot be sent by accident; the interface states the real protection level |
 | 7 | Host key, zeroize, signed updates, flash encryption and Secure Boot | Firmware, tools | Hardened release test boards only, with owner approval for each eFuse step; independent security review complete |
 

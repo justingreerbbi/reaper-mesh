@@ -113,7 +113,7 @@ apply.
 
 | Property | Limit | Notes |
 | --- | --- | --- |
-| Message length | 1,024 bytes of UTF-8 text | About 947 bytes on an encrypted channel |
+| Message length | 1,024 bytes of UTF-8 text | 907 bytes on a private channel, 958 in a direct message |
 | Channels per board | 8, including Public | Channels share one radio frequency; they are groups, not separate radios |
 | Range setting | Long range (default) or Fast | Every board in a group needs the same one. Fast is about nine times quicker and reaches much less far. See [presets](../reference/radio-configuration.md#presets) |
 | Transmit power | Low, medium or high (default) | Up to +22 dBm, or about +28.7 dBm on the Heltec V4, depending on the board's radio. See [Radio configuration](../reference/radio-configuration.md#transmit-power) |
@@ -129,7 +129,8 @@ apply.
   rely on it for life-safety decisions.
 - **Not guaranteed delivery.** Radio is lossy. Reaper Mesh tells you what happened; it cannot
   make every message arrive.
-- **Not anonymous.** Even with encryption, radios can see that traffic exists.
+- **Not invisible.** Strangers can't see who writes to whom on a private channel or in a team, but anyone can tell that
+  a radio is sending. See [What strangers can see](../guides/security.md#what-strangers-can-see).
 - **Not a Meshtastic or MeshCore device.** It uses its own protocol, and Meshtastic was only a reference for
   terminology. The one exception is Public on a Heltec V4, which can also reach both networks' default public
   channels when its switch is on. See

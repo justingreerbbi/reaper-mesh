@@ -42,7 +42,7 @@ Record 2 is now supported alongside record 1, with a maximum 151-byte blob. Exis
 
 ## Fixed-position record4
 
-Record4 keeps the complete record3 layout and inserts10 bytes immediately before CRC32: share0/1 byte, source0(none)/1(fixed) byte, latitudeLE32, longitudeLE32. Coordinates use degree*10^7 offsets+90/+180 (see [Protocol](protocol.md#fixed-position-v1-phase-22a)), including a valid geographic0,0. Maximum record166 bytes. Default position policy continues writing the applicable earlier format; nondefault saved coordinates/source/sharing require4. Unsupported older readers fail closed without erasing. All fields commit with label/region/radio/discovery under the existing CAS and durable-publication boundary. Legacy mutations omitting all position fields preserve them. Failed commits preserve prior policy; indeterminate commits block authority/snapshots and require reboot reconciliation. Power-cut atomicity at every commit phase is not yet qualified.
+Record4 keeps the complete record3 layout and inserts10 bytes immediately before CRC32: share0/1 byte, source0(none)/1(fixed) byte, latitudeLE32, longitudeLE32. Coordinates use degree*10^7 offsets+90/+180 (see [Protocol](protocol.md#fixed-position-v1-phase-22a)), including a valid geographic0,0. Agents write source 0 and 0,0 when position is turned off, so the last place doesn't stay on a radio that may be lost (D83). Maximum record166 bytes. Default position policy continues writing the applicable earlier format; nondefault saved coordinates/source/sharing require4. Unsupported older readers fail closed without erasing. All fields commit with label/region/radio/discovery under the existing CAS and durable-publication boundary. Legacy mutations omitting all position fields preserve them. Failed commits preserve prior policy; indeterminate commits block authority/snapshots and require reboot reconciliation. Power-cut atomicity at every commit phase is not yet qualified.
 
 ## Screen settings record 5
 
@@ -104,9 +104,19 @@ Firmware that reads only records 1–9 fails closed on a record 10 after a downg
 
 The application keeps a 4-byte boot counter in `reaper_nvs` under the key `boot`, separate from the configuration record, and raises it once per boot before the radio can transmit (D50). A read, write or commit failure, or a counter at its maximum, returns zero, and the radio then transmits nothing. The counter is not part of configuration revisions or snapshots. A board with no saved counter starts from a random value, so erasing the partition does not repeat old message IDs. See [radio protocol](radio-protocol.md#identity-and-boot-counter).
 
+## Node ID
+
+The [node ID](radio-protocol.md#node-id) is 8 bytes under the key `node` in `reaper_nvs` (ID 3 in Zephyr NVS), and is
+not part of the configuration record. A radio with none saved picks a random one at its first start, unless it already
+has a configuration: then it was made before D78, and keeps its chip's number as its ID until it is reset. If it can't
+read the storage, it uses a random ID for that start only, and sends nothing, because the boot counter fails too.
+
+[Erasing a radio](protocol.md#radio-reset-d78) clears the network keys, the paired phones and this whole partition,
+then restarts. Deleted flash pages are erased, not only marked. Nothing else in this document erases storage.
+
 ## Network keys
 
-The relay chain, device key, network mode, generation, floor, proven epoch and its proof are stored in the `reaper_keys` partition at `0x218000`, which is two 4 KiB flash sectors, not NVS, because deleted NVS entries can stay readable in flash. The team key is never stored.
+The relay chain, device key, cover key, network mode, generation, floor, proven epoch and its proof are stored in the `reaper_keys` partition at `0x218000`, which is two 4 KiB flash sectors, not NVS, because deleted NVS entries can stay readable in flash. The team key is never stored, and neither are [address keys](radio-protocol.md#hidden-packets).
 
-A record is 114 bytes: magic `RK`, version 2, mode, a little-endian u32 sequence, u16 generation, floor and proven epoch, the relay chain, device key and proof at 32 bytes each, and a CRC-32. Each [proof](radio-protocol.md#epochs) that moves the radio forward writes a record, which is about one erase of each sector per epoch. Hearing a frame never writes one. A record from an older version reads as no network, and the next save clears it. An update erases the unused sector, writes and reads back the new record there, then erases the old sector, so a power cut leaves one valid record. If both survive, boot uses the higher sequence and erases the other. An invalid or blank area means no network was chosen. A read failure leaves the radio with no network and refuses changes until a reboot reads it cleanly. The CRC detects corruption, and flash is not encrypted until release hardening (D50).
+A record is 146 bytes: magic `RK`, version 3, mode, a little-endian u32 sequence, u16 generation, floor and proven epoch, the relay chain, device key, proof and cover key at 32 bytes each, and a CRC-32. Each [proof](radio-protocol.md#epochs) that moves the radio forward writes a record, which is about one erase of each sector per epoch. Hearing a frame never writes one. A version 2 record for Open mode still counts, because it holds no keys. Any other older record reads as no network, and the next save clears it. An update erases the unused sector, writes and reads back the new record there, then erases the old sector, so a power cut leaves one valid record. If both survive, boot uses the higher sequence and erases the other. An invalid or blank area means no network was chosen. A read failure leaves the radio with no network and refuses changes until a reboot reads it cleanly. The CRC detects corruption, and flash is not encrypted until release hardening (D50).
 

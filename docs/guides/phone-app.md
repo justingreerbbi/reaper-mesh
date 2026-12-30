@@ -53,6 +53,9 @@ phone on a mount.
 - **Public** reaches everyone nearby, and anyone can read it.
 - **Private channels** are for your group. Tap **+** in **Comms**. See [Private channels](private-channels.md).
 - **Direct messages** are for one person, and always private. Open **Nodes** and tap **Message**.
+- **Who wrote it.** On a private channel each message is signed. *Signed, verified* means you scanned that person's code.
+  *This may not be from Sam* means it wasn't signed with Sam's key. See
+  [Security and privacy](security.md#channel-encryption).
 - **Quick phrases** such as *Need help* or *All clear* sit above the message box. Tap once to choose and again to send.
 
 Each message shows how far it got:
@@ -83,8 +86,8 @@ There are two ways, and both are off until you turn them on:
 
 - **Device → Share my location** sends it, encrypted, to up to four people and private channels you choose. Pick how
   exact it is and for how long. It updates while the app is open on screen, and pauses in the background.
-- **Device → Position** has the radio announce it. On Open mode, anyone in range can see it. On a team, the
-  whole team can.
+- **Device → Position** has the radio announce it, exact or rounded to about 100 m or 1 km. In Open mode, anyone in range
+  can see it. On a team, the whole team can. Turning it off also erases the place from the radio.
 
 Anyone who receives your location can keep it after you stop.
 
@@ -107,6 +110,12 @@ key as above, and have your channel codes at hand.
 **Device → This app → Erase everything on this phone** deletes messages, keys and maps from the phone. It doesn't
 erase the radio or what other people have received.
 
+## A new ID, or giving the radio away
+
+**Device → Radio ID and reset** has both. **New ID** makes your radio look like a new one to everybody else, and
+starts your conversations over. **Erase this radio** empties it. Hold the main button for 5 seconds first. See
+[Security and privacy](security.md#new-id-or-erase-a-radio).
+
 ## If something looks wrong
 
 | Problem | Try this |
@@ -119,7 +128,6 @@ erase the radio or what other people have received.
 
 ## Not in the phone app yet
 
-- The switch for [Meshtastic and MeshCore on Public](meshtastic-and-meshcore.md). Use the web app.
 - Installing firmware. Use the [installer](https://reapermesh.com/flash/) on a computer.
 
 More help is on the [support page](https://reapermesh.com/support/). To build your own app, see

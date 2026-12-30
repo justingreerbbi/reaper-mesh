@@ -419,7 +419,7 @@ newer record is written only when needed. Policy changes quiesce queued messages
 
 ### D21. Radio frame and mesh
 Nov 1 · **Adopted**; [D50](#d50-trusted-device-security-model) replaced the frame layout with radio
-version 2 (58 bytes of overhead, no CRC-32). An independent radio frame with a 54-byte header and CRC, up to 160 payload
+version 2 (58 bytes of overhead, no CRC-32), and [D77](#d77-radio-format-that-hides-who-and-where) with version 3. An independent radio frame with a 54-byte header and CRC, up to 160 payload
 bytes per fragment and 7 fragments per message. Bounded managed flooding with duplicate
 suppression and hop limits. TX completion is distinct from destination ACK. See
 [radio protocol](../reference/radio-protocol.md) and Q3.
@@ -544,7 +544,7 @@ messages made with it, so saved history stays readable, including any new ones f
 still has that key, but it is never used to send or share. Codes and envelopes do not change.
 
 ### D71. Ask before sending unencrypted without a key
-Dec 30 · **Adopted**. From the owner-requested review of both apps. An app with no key for a channel cannot
+Dec 30 · **Superseded** by [D81](#d81-every-channel-but-public-needs-a-key). From the owner-requested review of both apps. An app with no key for a channel cannot
 tell an open channel from a private one whose key was erased, or that another phone added to the board. So
 it asks once before the first unencrypted message, unless the person created or joined the channel without
 a key. Public is exempt, because it is always open (D72). The answer is remembered apart from
@@ -637,8 +637,93 @@ stays as it is for people who don't mind who sees it.
   5 minutes on Long range or 1 minute on Fast, and a repeat every 10 minutes. No receipts.
 
 It comes from the app, so it only updates while the app is open and connected. A board with its own GPS sharing
-privately would need keys on the board, which D50 rules out. Open: signing on channels, since any member can send a
-position as another member. Details: [Private locations](../reference/messaging.md#private-locations).
+privately would need keys on the board, which D50 rules out. Since [D79](#d79-signed-messages) a position on a channel
+counts only if it is signed by the member it names. Details: [Private locations](../reference/messaging.md#private-locations).
+
+### D77. Radio format that hides who and where
+Dec 30 · **Confirmed**. The owner asked for the findings of the security, privacy and location review to be fixed.
+The details are Claude's choices. Replaces radio version 2 with version 3, with no compatibility (D42, D74): every
+radio is updated together, and teams are added to them again. It amends [D50](#d50-trusted-device-security-model),
+which keeps its two network keys, and has had no independent review.
+
+In version 2 an outsider could tell teams apart and count their days by the hint and epoch. In Open mode anyone could
+read who wrote to whom, on which channel. On a team every member could.
+
+- **Nothing constant in the clear.** The hint is gone. The epoch is covered with a key that all of the team's radios
+  hold, relays included, so a relay needs nothing new to do its work.
+- **A second seal for private packets.** A private channel, and two people whose apps have each other's keys, get an
+  address key. The kind, channel, sender, recipient and numbers of their packets are under it, and so are their
+  acknowledgments, which strangers could forge before.
+- **Radios recognize, and never read.** An address key is worked out one way from keys that stay in the apps. A radio
+  given one can pick out a message and acknowledge it with no app attached, but can't open it. Not chosen: having the
+  radio hand every hidden packet to the app, which would end acknowledgments and fill the inbox with other people's
+  messages.
+- **In memory only.** A lost radio that is switched off holds none. The cost is that a radio that restarted can't
+  recognize private messages until an app connects. D50 accepted the same for the team key.
+- **First contact stays open.** A radio without your key can't recognize you, so the first messages between two people
+  name both. Not chosen: trying every known key on every message in the app, for the reason above.
+- **Never open by accident.** A radio refuses a private message it can't hide, and only a direct message can ask for
+  an open header.
+- **Link tests follow.** Strangers get an answer only while replying to discovery is on, so a quiet radio can't be
+  found by testing for it.
+- **Room to grow.** A kind that a radio doesn't know is passed on if it is authentic, so a later kind can cross
+  radios that haven't been updated.
+- **Why firmware.** The radio writes and reads its own headers, so no app can hide them (D41).
+
+It can't hide that a radio is sending, when, for how long or from where. Details:
+[Radio protocol](../reference/radio-protocol.md#hidden-packets).
+
+### D78. Random radio ID, with reset and erase
+Dec 30 · **Confirmed** with D77. A node ID was the chip's factory number. It never changed, other firmware on the same
+board uses it too, and it gave away the maker. Now a radio picks a random 64-bit ID at its first start.
+
+- **A new one on request,** from any app that may use the radio. Settings, channels and team stay. Everyone else sees a
+  new radio, so conversations and keys start over.
+- **Radios already set up keep their ID** until someone asks for a new one. Changing it by itself in an update would have
+  broken their owners' conversations.
+- **Erase** clears everything on the radio, for giving it away. It needs the cable or the button, like changing keys.
+
+Not chosen: changing the ID on a schedule. Contacts and direct messages go by it, so each change would lose them.
+
+### D79. Signed messages
+Dec 30 · **Confirmed**. The owner asked whether device keys can show who wrote a message. Any member of a channel could
+write as another, because they share its key.
+
+- **Every message on a private channel is signed**, and so are positions and map items on it.
+- **With the key people already have.** XEdDSA signs with the X25519 key pair of D73, as Signal does. The review
+  suggested a second key. One key is simpler: the one you checked by scanning proves both who a direct message is for
+  and who signed. The two uses can't be confused, because each signature starts with its own label.
+- **Keys come by themselves.** Apps ask for a missing key on the channel, under its encryption, so nobody outside learns
+  who is on it.
+- **Say it, don't block it.** A message with the wrong signature is shown with a warning, because it may be from
+  someone with a new phone. A position with a wrong or missing signature never reaches the map.
+- **What is inside is typed and dated.** Words can't pose as a map item, and a recorded message shows when it was
+  written.
+- **Cost.** 64 bytes. 40 characters on a private channel take 968 ms on Long range, by calculation, and still fit one
+  frame.
+
+The first key an app sees is trusted, as in D73. Details: [Channel messages](../reference/messaging.md#channel-messages).
+
+### D80. Signing on Public is a choice, and off
+Dec 30 · **Confirmed** with D79. The same signature works on Public. It is off by default, because a lasting key lets a
+stranger link everything one person says there, whatever name and ID they use. Signed messages don't go to Meshtastic
+or MeshCore (D75), which can't read them.
+
+### D81. Every channel but Public needs a key
+Dec 30 · **Adopted**. Replaces D71. A channel without a key was readable by anyone, looked private, and under D77 has no
+address to hide behind. New channels always get a key, and nothing is sent on one without it. That leaves one open
+place, Public, and one rule to explain.
+
+### D82. The PIN covers places
+Dec 30 · **Adopted**. With an app PIN, the web portal also encrypts the map, recorded tracks, field tests and the places
+where people were heard. Before, the PIN covered keys and private messages, and left a history of where someone had
+been readable in the browser. The phone app encrypts all of it already.
+
+### D83. How exact an announced position is
+Dec 30 · **Adopted**. A position in beacons can be exact or rounded to about 100 m or 1 km, like a private one (D76). The
+app rounds before the radio gets it, so the radio can't give away more. New sharing starts at 1 km. A radio that
+already shares an exact place stays exact, because that was its owner's choice. **Off** now erases the place from the
+radio, so a lost one doesn't show where it was.
 
 ### D74. Encryption assumes a new system
 Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not
@@ -733,7 +818,7 @@ using the same slot shared a channel.
 Details: [radio configuration](../reference/radio-configuration.md#channel-ids),
 [protocol](../reference/protocol.md#channel-ids-v1-d45),
 [persistence](../reference/persistence.md#channel-ids-record-6),
-[RME2 envelope](../guides/security.md#rme2-message-envelope).
+and today's [channel messages](../reference/messaging.md#channel-messages), which replaced RME2 (D79).
 
 ### D54. Portal and firmware installer on GitHub Pages
 Nov 7 · **Confirmed**. Owner direction. Every push to `main` that passes CI publishes the web portal

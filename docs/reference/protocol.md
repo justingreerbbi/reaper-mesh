@@ -241,7 +241,7 @@ event append `channelIds`, a new field kind: eight 8-digit lowercase hex IDs joi
 bytes). It belongs to the radio group, so a radio configure carries it with the other radio
 fields. Message `channel` fields (submit, inbox items) now carry the channel ID rather than a slot
 number; the radio header's existing 4-byte channel field carries it on air, so the packet layout
-is unchanged. Encrypted payloads use the RME2 envelope ([RME2 envelope](../guides/security.md#rme2-message-envelope)).
+is unchanged. Encrypted payloads used the RME2 envelope then, and the [RME4 envelope](messaging.md#channel-messages) now.
 This is a breaking change approved by the owner before core v1 (D42): earlier firmware drops
 packets whose channel ID is above 7 and rejects RME2, so both boards are updated together. The
 31 earlier fixtures are unchanged; three (welcome, configure, snapshot) are appended. Rules,
@@ -265,15 +265,36 @@ renamed, and new fixtures carry `txBoost`.
 Feature bit 14 (16384) means the device has a [radio network](radio-protocol.md#which-keys-a-radio-holds). Feature bit 16 (65536) means it also follows [key rotation](radio-protocol.md#epochs). Agents query it with `networkQuery`, and `networkFill`, `teamLoad`, `networkAdvance` and `networkErase` change it. Each carries `link`, `boot` and `request`, and each is answered with `networkStatus`: `state`, `networkMode` (0 not chosen, 1 Open, 2 Team), `generation`, `epoch`, `teamLoaded` (0 or 1), and in Team mode `relayFingerprint`, `provenEpoch`, `proof` and, once loaded, `teamFingerprint`. `epoch` is the sending epoch if the team key is loaded, and the floor otherwise. `relayFingerprint` is for the chain at the floor, and `teamFingerprint` for the chain at the sending epoch.
 
 - `state` is `ok`, `refused`, `invalid`, `mismatch`, `not-team` or `storage-failed`. The other status fields always show what the device holds now.
-- `networkFill` carries `networkMode`, `generation`, `epoch`, and for Team mode `relayChain`, `deviceKey` and `proof`, each 32 bytes of hex. `proof` is the epoch proof for `epoch`. Open mode carries none of these, with `generation` and `epoch` zero. Team mode needs a nonzero generation.
+- `networkFill` carries `networkMode`, `generation`, `epoch`, and for Team mode `relayChain`, `deviceKey`, `proof` and `cover`, each 32 bytes of hex. `proof` is the epoch proof for `epoch`, and `cover` the team's [cover key](radio-protocol.md#the-covered-epoch). Open mode carries none of these, with `generation` and `epoch` zero. Team mode needs a nonzero generation.
 - `teamLoad` carries `generation`, `epoch` and `teamChain`. The generation must match, and the epoch must be from the floor to 1,024 above it, or the answer is `mismatch`: the agent derives its chain forward and tries again. Moving the same team forward leaves traffic alone. Any other key replaces the loaded one, which cancels what is queued.
 - `networkAdvance` carries `epoch` and `proof`. The radio checks the proof, moves to that epoch and announces it over the air, and a loaded team key moves with it. Its own current epoch and proof are announced again with nothing changed, an older epoch is `mismatch`, and a proof that doesn't check out is `invalid`. It needs only an admitted session, because rotation has to work over Bluetooth with no button press, and the proof itself is the authority. Agents can't send any other bytes over the air this way.
 - **Physical access.** `networkFill` and `networkErase` are `refused` unless they arrive over USB, or while the pairing window opened with the button is open. `teamLoad` needs only an admitted session, because it is memory only and changes nothing stored. The firmware decides by the link a request arrived on, not by anything the request says.
-- **Keys are write-only.** No message returns a key. Fingerprints are the first 8 bytes of HMAC-SHA-256 over `reaper-v2 fingerprint`, keyed with the chain. Fingerprints change every epoch and a chain can't go backward, so agents recognize their team by `proof`, which they can compute for any epoch.
+- **Keys are write-only.** No message returns a key. Fingerprints are the first 8 bytes of HMAC-SHA-256 over `reaper-v3 fingerprint`, keyed with the chain. Fingerprints change every epoch and a chain can't go backward, so agents recognize their team by `proof`, which they can compute for any epoch.
 - **Retries.** Agents never resend these automatically. A lost reply is settled by the next query, and repeating an identical fill changes nothing and spends no flash.
 - Keys must never reach a journal or a log. Radio status reports `network-not-chosen` or `team-key-needed` as its `reason` while the radio cannot send.
 
 These messages use tags 28–32 and 34, and their fixtures are appended to the frozen list.
+
+## Address keys (D77)
+
+Feature bit 21 (2097152) means the device can hide who a packet is between ([hidden packets](radio-protocol.md#hidden-packets)). It needs the [address keys](radio-protocol.md#hidden-packets) of the agent's private channels and contacts, and has none after a restart, so an agent loads them each time it attaches.
+
+- `addressLoad` (tag 37) carries `link`, `boot`, `request` and `action`. Action 0 clears the list. Action 1 adds or replaces `channel` with `key`, and action 2 does the same for the person at `node`. A key is 32 bytes of hex.
+- `addressStatus` (tag 38) answers with the `request`, a `state` of `ok`, `full`, `invalid` or `refused`, and how many `channels` and `people` the device holds. After `full` the agent clears the list and loads it again. No message returns a key.
+- Agents load one at a time, wait 2 seconds for each answer, and wait 5 seconds after one that failed. They load only the channels on the device, because it has room for seven.
+
+**Sending.** `submit` appends optional `open`. Without it, a message on a private channel or to one person is `failed` with `address-needed` if the device lacks the key, and is never sent with its header readable. With `open` 1, a message to one person uses the open header. Agents ask for that only until the person has their key, because a radio that has no key for you can't recognize a hidden packet. A private channel message is never open.
+
+A message ID starts with `1` if its header was hidden and `0` if it was open, so an agent can tell which it received.
+
+## Radio reset (D78)
+
+Feature bit 22 (4194304) means the device can be given a new ID or erased.
+
+- `deviceReset` (tag 39) carries `link`, `boot`, `request` and `action`. Action 1 gives the device a new random [node ID](radio-protocol.md#node-id) and keeps everything else. Action 2 erases settings, network keys, position, paired phones, boot counter and ID.
+- `deviceResetStatus` (tag 40) answers with `state` `ok`, `refused` or `invalid`. After `ok` the device restarts.
+- Action 1 needs only an admitted session. Action 2 is `refused` unless it arrives over USB, or while the pairing window opened with the button is open, like `networkErase`.
+- Agents never repeat either by themselves.
 
 ## Agent features, payloads and inbox alert (D50)
 

@@ -50,7 +50,8 @@ When Google Play approves the Android app, replace its "Coming soon" button on t
 - Background delivery to the mobile app.
 - Team identity that vouches for each person's private message key. Private direct messages are built (D73).
 - Full team flows in the portal, including removing a member.
-- Host key and release hardening, then an independent security review.
+- Host key and release hardening: signed updates and encrypted flash, so a stolen radio gives up less.
+- An independent security review, before anyone relies on the encryption (radio format 3 included, D77).
 
 ### Device (Phase 4)
 
@@ -80,8 +81,7 @@ When Google Play approves the Android app, replace its "Coming soon" button on t
 - **Heltec V4 (D64):** on the owner's unit, an install from the installer page, the screen pages, button
   gestures, LED and battery; the cause of its USB link hanging; radio links with boards
   other than the T-Beam, and a measurement of its output power.
-- **Meshtastic and MeshCore on Public (D75):** the switch, warning and labels in the phone app, and boards
-  other than the V4. Passing these messages on to other boards is an open question.
+- **Meshtastic and MeshCore on Public (D75):** boards other than the V4. Passing these messages on to other boards is an open question.
 - **RAK4631 (D62):** an install from the installer page, radio links with the other boards,
   Bluetooth pairing and the LED on the owner's unit; battery voltage once its divider is checked
   against a meter.

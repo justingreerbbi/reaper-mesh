@@ -71,7 +71,7 @@ The options:
 | **Epoch proof (chosen)** | Forwarded junk only, which is the limit D50 already accepts | 32 bytes of flash, one 51-byte frame per epoch |
 
 **Keeping a relay chain longer costs little.** A relay key reveals no traffic, so what erasing it
-buys is an end to replays and a change of network hint. A relay whose floor lags can therefore be
+buys is an end to replays. A relay whose floor lags can therefore be
 tolerated, as long as it never stops forwarding honest traffic. That is what makes this design safe
 when a proof is missed.
 
@@ -84,7 +84,7 @@ same idea as S/KEY one-time passwords. The last value is released first:
 
 ```text
 P(start + 4095) = seed
-P(e - 1)        = HMAC-SHA-256(key = P(e), "reaper-v2 epoch proof")
+P(e - 1)        = HMAC-SHA-256(key = P(e), "reaper-v3 epoch proof")
 ```
 
 Radios receive `P(start)` at fill. Revealing `P(e)` proves that someone holding the seed has started
@@ -105,8 +105,8 @@ Team radios and relays verify a proof by hashing it forward until it reaches the
 
 ### Rules
 
-1. **Forwarding.** A frame at epoch `E` passes if `floor ≤ E ≤ floor + 1024` and its hint and relay
-   tag are valid for `E`. Passing changes no stored state, so forwarding never depends on hearing a
+1. **Forwarding.** A frame at epoch `E` passes if `floor ≤ E ≤ floor + 1024` and its relay
+   tag is valid for `E`. (Since D77 there is no hint, and the epoch is covered so only the team's radios can read it.) Passing changes no stored state, so forwarding never depends on hearing a
    proof.
 2. **Erasing.** Only a verified proof moves the floor. The new record goes to flash through the
    existing two-sector write, and older chains are gone from then on.

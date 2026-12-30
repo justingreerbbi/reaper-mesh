@@ -1,8 +1,8 @@
-# Independent Reaper Mesh radio protocol v2
+# Independent Reaper Mesh radio protocol v3
 
 This is a Reaper protocol, not Meshtastic interoperability. A radio transmits only after its antenna, board and regional profile checks pass and a network is chosen; simulation cannot establish legal operation or RF reliability.
 
-Version 2 implements [D50](../contributing/decisions.md#d50-trusted-device-security-model) and replaced version 1 outright (D42). The format has had no independent security review.
+Version 3 ([D77](../contributing/decisions.md#d77-radio-format-that-hides-who-and-where)) builds on the keys of [D50](../contributing/decisions.md#d50-trusted-device-security-model) and replaces version 2 outright (D42), so every radio must be updated together. The format has had no independent security review.
 
 ## Which keys a radio holds
 
@@ -17,45 +17,112 @@ Sending to or from a radio's own inbox over USB does not depend on any of this. 
 
 ## Frame
 
-All multibyte integers are unsigned little endian. Unknown versions and kinds are rejected.
+All multibyte integers are unsigned little endian. Unknown versions are rejected.
 
 | Offset | Bytes | Protected by | Meaning |
 | --- | --- | --- | --- |
-| 0 | 1 | Relay tag | Version `2` in the low four bits. The high four bits are flags: bit 4 marks a [network frame](#network-frames), and the others must be zero |
-| 1 | 2 | Relay tag | Network hint, which changes every epoch |
-| 3 | 2 | Relay tag | Epoch |
-| 5 | 1 | Relay tag, except hops | Remaining hops in bits 0–2, hop limit in bits 4–6, other bits zero; hops may not exceed the limit |
-| 6 | 8 | Relay tag | Random nonce, unique per frame |
-| 14 | 1 | Team key | Kind: 1 data, 2 destination ACK, 3 beacon, 4 discovery request, 5 presence reply |
-| 15 | 4 | Team key | Channel ID; any value except `ffffffff` |
-| 19 | 8 | Team key | Original sender node ID |
-| 27 | 8 | Team key | Original destination ID, or all-ones broadcast |
-| 35 | 4 | Team key | Sender boot counter; nonzero |
-| 39 | 4 | Team key | Sender sequence; nonzero |
-| 43 | 1 | Team key | Fragment count in the high four bits, zero-based index in the low four bits |
-| 44 | 2 | Team key | Whole message length |
+| 0 | 1 | Relay tag | Version `3` in the low four bits. The high four bits are flags: bit 4 marks a [network frame](#network-frames), and the others must be zero |
+| 1 | 1 | Relay tag, except hops | Remaining hops in bits 0–2, hop limit in bits 4–6, other bits zero; hops may not exceed the limit |
+| 2 | 8 | Relay tag | Random nonce, unique per frame |
+| 10 | 4 | Relay tag | Epoch (2 bytes) and two zero bytes, [covered](#the-covered-epoch) so only this network's radios can read them |
+| 14 | 32 | Team key | [Packet header](#packet-header), or the start of a [hidden packet](#hidden-packets) |
 | 46 | N | Team key | Fragment body, 0–160 bytes |
 | 46+N | 8 | Relay tag | Team tag |
 | 54+N | 4 | Itself | Relay tag |
 
-The overhead is 58 bytes, so a maximum frame is 218 bytes. N comes from the frame length. Unknown versions, other flag bits, impossible hop values and lengths outside 58–218 bytes are rejected before any cryptography runs. A network frame has its own layout and length.
+An outsider sees the version, the hop count, the length and random bytes. Nothing in a frame says which network it
+belongs to, who sent it, who it is for or what it is.
+
+### Packet header
+
+| Offset | Bytes | Meaning |
+| --- | --- | --- |
+| 14 | 1 | Kind: 1 data, 2 destination ACK, 3 beacon, 4 discovery request, 5 presence reply, 6 link test, 7 link test answer, 8 hidden |
+| 15 | 4 | Channel ID; any value except `ffffffff` |
+| 19 | 8 | Original sender node ID |
+| 27 | 8 | Original destination ID, or all-ones broadcast |
+| 35 | 4 | Sender boot counter; nonzero |
+| 39 | 4 | Sender sequence; nonzero |
+| 43 | 1 | Fragment count in the high four bits, zero-based index in the low four bits |
+| 44 | 2 | Whole message length |
+
+The overhead of a frame with this header is 58 bytes, so a maximum frame is 218 bytes. N comes from the frame length.
+Unknown versions, other flag bits, impossible hop values and lengths outside 27–218 bytes are rejected before any
+cryptography runs. A network frame has its own layout and length. A radio forwards an authentic frame of a kind it
+doesn't know, so a later kind can cross older radios.
+
+### Hidden packets
+
+In Open mode everyone holds the frame key, and on a team every member does. So the header above is only used where
+there is nothing to hide or no key to hide it with: Public, discovery, and a first message between two people. For a
+private channel, and for two people whose apps know each other, the packet has kind 8 and its header is under an
+**address key** that only they hold (D77).
+
+| Offset | Bytes | Meaning |
+| --- | --- | --- |
+| 14 | 1 | Kind 8 |
+| 15 | 2 | Address, new in every frame |
+| 17 | 12 or 20 | Sealed: hidden header |
+| … | M | Sealed: body, padded with zeros to a multiple of 16 bytes |
+| … | 8 | Hidden tag |
+
+The team tag and relay tag follow as before. The overhead is 49 bytes between two people and 57 on a channel.
+
+| Hidden header field | Bytes | Meaning |
+| --- | --- | --- |
+| Kind | 1 | 1 data, 2 ACK, 6 link test or 7 its answer. Bit 7 is set when the node with the higher ID sent it |
+| Fragments | 1 | As above |
+| Length | 2 | Whole message length |
+| Boot counter, sequence | 4 + 4 | As above |
+| Sender node ID | 8 | On a channel only. Between two people, bit 7 and the key say who sent it |
+
+- **Keys.** From a 32-byte address key, the find key is HMAC-SHA-256 over `reaper-v3 find` and the header key is
+  HMAC-SHA-256 over `reaper-v3 header`. The address is the first 2 bytes of HMAC-SHA-256, keyed with the find key,
+  over the frame nonce.
+- **Sealing.** AES-256-CCM under the header key, with an 8-byte tag. The nonce is the frame nonce and five zero
+  bytes. The additional data is the kind and address.
+- **Finding.** A radio works out the address each of its keys would give this nonce, and tries only those that match.
+  With no key that fits, it knows only that the frame belongs to its network, and forwards it.
+- **ACKs and link tests** between two people are hidden the same way, so an acknowledgment gives nothing away and
+  can't be forged by a stranger.
+- **Never by accident.** A radio refuses to send on a private channel, or to a person, without the address key. It
+  reports `address-needed`. Only an app that asks for an open header gets one, and never on a private channel.
+
+**Where address keys come from.** Apps work them out one way from keys the radio never sees, and load them each time
+they connect ([Address keys](protocol.md#address-keys-d77)). With one, a radio can tell whose a message is. It can't
+read it.
+
+| For | Address key: the first 32 bytes of BLAKE2b-512 over |
+| --- | --- |
+| A private channel | `Reaper Mesh channel address`, the channel key (32), the channel ID (4) |
+| Two people | `Reaper Mesh direct address`, their X25519 shared secret (32), both node IDs (8 each) with the lower first, then both public keys (32 each) in the same order |
+
+A radio holds seven channels and 64 people in memory only. When the list of people is full, the one used longest ago
+makes room. After a restart it recognizes no hidden packet until an app connects, though it still relays them.
 
 **Keys.** Each generation starts from two independent random 32-byte seeds, one for the relay chain and one for the team chain, so a relay key reveals nothing about the team key. All derivations use HMAC-SHA-256, keyed with the chain key, over an ASCII label:
 
 | Output | Chain | Label |
 | --- | --- | --- |
-| Next chain key | Either | `reaper-v2 ratchet` |
-| Relay tag key | Relay | `reaper-v2 relay tag` |
-| Network hint (first 2 bytes) | Relay | `reaper-v2 hint` |
-| Frame key | Team | `reaper-v2 frame` |
+| Next chain key | Either | `reaper-v3 ratchet` |
+| Relay tag key | Relay | `reaper-v3 relay tag` |
+| Frame key | Team | `reaper-v3 frame` |
 
 Each chain moves forward by its next chain key, and they share one epoch number.
 
-Open mode uses published chains at epoch 0: HMAC-SHA-256 keyed with the ASCII string `reaper-v2 open` over `relay` and over `team`. These provide no secrecy.
+Open mode uses published chains at epoch 0: HMAC-SHA-256 keyed with the ASCII string `reaper-v3 open` over `relay`, over `team`, and over `cover` for the cover key. These provide no secrecy.
+
+### The covered epoch
+
+A radio has to read a frame's epoch before it can check the frame. Sent in the clear, the epoch would let anyone tell
+one team from another and count its days. So those 4 bytes are XORed with the first 4 bytes of HMAC-SHA-256 over the
+frame nonce, keyed with the team's **cover key**. That key is HMAC-SHA-256 over `reaper-v3 cover`, keyed with the last
+seed of the proof chain. It never changes, every radio of the team holds it, relays included, and it opens nothing
+else. If the two bytes after the epoch aren't zero, the frame is another network's and the radio drops it there.
 
 **Sealing.** The additional data is the 14 clear bytes with the hops bits set to zero. Encrypt bytes 14 to 46+N with AES-256-CCM using the frame key, an 8-byte tag and a 13-byte nonce made of the frame nonce, the epoch and three zero bytes. The relay tag is the first 4 bytes of HMAC-SHA-256, keyed with the relay tag key, over the additional data, the ciphertext and the team tag.
 
-**Receiving.** A radio checks the layout, then the hint and relay tag. A radio holding only the relay key stops there and may forward the frame, decrementing hops. A radio holding the team key then authenticates and decrypts, and validates every field before publishing any of it. A valid relay tag proves only that the sender holds the relay key, so a stolen relay can get junk forwarded but cannot produce a frame that passes the team tag.
+**Receiving.** A radio checks the layout, then the covered epoch and the relay tag. A radio holding only the relay key stops there and may forward the frame, decrementing hops. A radio holding the team key then authenticates and decrypts, and validates every field before publishing any of it. A valid relay tag proves only that the sender holds the relay key, so a stolen relay can get junk forwarded but cannot produce a frame that passes the team tag.
 
 Field rules: a nonzero sender that is not broadcast, a nonzero destination, a nonzero boot counter and sequence, consistent fragment fields, ACKs with no body and a unicast destination, and controls on channel 0 in a single fragment. Parsers reject trailing data and impossible lengths, and no allocation is driven by untrusted values.
 
@@ -63,13 +130,13 @@ Field rules: a nonzero sender that is not broadcast, a nonzero destination, a no
 
 Keys rotate automatically (D52), with no change to any frame. Agents decide when, because a board has no clock. The design and the reasons for it are in [Rotation and rekey design](../contributing/rotation-design.md).
 
-**Epoch proofs.** A generation has a chain of 4,096 proofs, 32 bytes each, from a random seed that only agents hold. The last epoch's proof is the seed, and the proof for epoch `e - 1` is HMAC-SHA-256, keyed with the proof for epoch `e`, over `reaper-v2 epoch proof`. So a later proof gives every earlier one and never a later one, and a relay key cannot produce one. A proof is public once released.
+**Epoch proofs.** A generation has a chain of 4,096 proofs, 32 bytes each, from a random seed that only agents hold. The last epoch's proof is the seed, and the proof for epoch `e - 1` is HMAC-SHA-256, keyed with the proof for epoch `e`, over `reaper-v3 epoch proof`. So a later proof gives every earlier one and never a later one, and a relay key cannot produce one. A proof is public once released.
 
 **What a radio holds.** In flash: the relay chain at its **floor**, the newest **proven** epoch, and that epoch's proof. A member also holds the team chain in memory at its **sending epoch**, and the previous epoch's frame key.
 
 **Rules.**
 
-- **Forwarding.** A frame at epoch `E` passes when `floor ≤ E ≤ floor + 1024` and its hint and relay tag are valid for `E`. Passing changes nothing stored, so forwarding never depends on hearing a proof.
+- **Forwarding.** A frame at epoch `E` passes when `floor ≤ E ≤ floor + 1024` and its relay tag is valid for `E`. Passing changes nothing stored, so forwarding never depends on hearing a proof.
 - **Erasing.** Only a proof moves the floor. A proof for `E` must be for a newer epoch, within 1,024 of the proven one, and hash forward to the proof held. The floor becomes `E - 1`, so the previous epoch still works, and the earlier chain is gone from flash in that write. A radio forwards a proof only when it was new, so each radio sends each proof at most once.
 - **Members.** A valid team tag from a newer epoch moves the sending epoch up. So does a proof. A member reads its sending epoch and the one before, and rejects older frames.
 - **Cost.** Reaching an epoch that isn't cached means hashing forward. A radio caches four epochs. Up to 4 hashes are free, and more draw on a budget of 1,024 that refills at 64 a second, with the frame dropped when it runs out. This bounds the work that frames with no valid tag can cause. Measured on `v0.10.0`, a full walk takes about 260 ms on the Heltec and 560 ms on the T-Beam, and holds up the main loop for that long.
@@ -80,7 +147,7 @@ A radio more than 1,024 epochs behind can no longer verify the team and needs fi
 
 ## Network frames
 
-A network frame is one a radio with only the relay key can read. Byte 0 is `0x12`, and the first 14 bytes otherwise mean what they do above. The only type so far is an epoch proof, at exactly 51 bytes:
+A network frame is one a radio with only the relay key can read. Byte 0 is `0x13`, and the first 14 bytes otherwise mean what they do above. The only type so far is an epoch proof, at exactly 51 bytes:
 
 | Offset | Bytes | Protected by | Meaning |
 | --- | --- | --- | --- |
@@ -88,13 +155,20 @@ A network frame is one a radio with only the relay key can read. Byte 0 is `0x12
 | 15 | 32 | Relay tag | The proof for the frame's epoch |
 | 47 | 4 | Itself | Relay tag, computed as for team frames over everything before it, with the hops bits zero |
 
-Any other type or length is rejected. A radio announces a proof when its agent asks. Its hops and hop limit are the radio's normal ones.
+Any other type or length is rejected. Anyone can see that this is a proof frame, from its first byte. A radio announces a proof when its agent asks. Its hops and hop limit are the radio's normal ones.
 
-The frozen vectors, including the proof chain and proof frames, are in `packages/protocol/fixtures/frame-v2.json`.
+The frozen vectors, including the proof chain and proof frames, are in `packages/protocol/fixtures/frame-v3.json`.
 
 ## Message payloads
 
 Firmware carries a message of 1–1,024 bytes without understanding it, relays it and acknowledges it (D41, D50). It no longer checks for text or a known envelope, so new message formats need no firmware change. Agents decide what the bytes mean. The content types themselves are for the core v1 review (Q5).
+
+## Node ID
+
+A node ID is a random 64-bit number the radio picks at its first start and keeps (D78). It says nothing about the
+chip, the maker or the Bluetooth address. A radio that already had settings when it was updated keeps its old ID,
+which was its chip's own number, until someone asks for a new one ([Radio reset](protocol.md#radio-reset-d78)). Zero
+and all ones are not valid.
 
 ## Identity and boot counter
 
@@ -119,9 +193,9 @@ Deterministic simulations execute this actual C++ core and byte codec for line/h
 Anyone can record a frame and send it again, without any key. A radio refuses it in two ways:
 
 - **The same frame.** It remembers part of the nonce of the last 1,024 frames it took in or passed on. A frame it knows is not delivered, acknowledged or passed on again. A sender's own repeats are new frames with new nonces, so they are not affected. This works on relay-only radios and in Open mode too.
-- **An old message, on a team only.** For the last 64 senders heard, it keeps the boot counter, the highest sequence and which of the last 64 messages it has finished. It refuses a finished message, one 64 or more behind the highest, and one from an earlier boot counter. A counter more than 1,048,576 lower counts as a new start, because a radio that was erased begins again at a random count.
+- **An old message, on a team or in a hidden packet.** For the last 64 senders heard, it keeps the boot counter, the highest sequence and which of the last 64 messages it has finished. It refuses a finished message, one 64 or more behind the highest, and one from an earlier boot counter. A counter more than 1,048,576 lower counts as a new start, because a radio that was erased begins again at a random count.
 
-In Open mode anyone can write any sender, boot counter and sequence, so numbers are not used there. A forged high number would shut the real sender out.
+In Open mode anyone can write any sender, boot counter and sequence in an open header, so numbers are not used there. A forged high number would shut the real sender out. For a [hidden packet](#hidden-packets) they are used in every mode, and counted apart for each channel and person, because only someone with the address key can write them.
 
 These lists are in RAM. After a restart a radio can accept a recording once more until it has heard the sender again, and agents drop repeats by their ID. A radio also can't tell that a message it never heard, less than 64 behind the newest, is late rather than recorded. Recordings stop working for team radios once the epoch before the current one has passed.
 
@@ -153,14 +227,16 @@ control frames. A radio drops any other shape.
 
 | Frame | Body | Total |
 | --- | --- | ---: |
-| Link test (6) | version 1 | 59 bytes |
-| Link test answer (7) | version 1; the tester's boot counter and sequence, 4 bytes each; RSSI and SNR of the test as this radio heard it, 1 byte each; whole seconds until this radio can answer again, 1 byte | 70 bytes |
+| Link test (6) | version 1 | 59 bytes, or 65 hidden |
+| Link test answer (7) | version 1; the tester's boot counter and sequence, 4 bytes each; RSSI and SNR of the test as this radio heard it, 1 byte each; whole seconds until this radio can answer again, 1 byte | 70 bytes, or 65 hidden |
 
 RSSI is dBm + 200 and SNR is quarter-decibels + 128, as over [USB](protocol.md#link-tests-d66).
 
-- **Any board in Mesh mode with a network answers, with or without an agent attached.** This differs
-  from beacons and presence replies. A test must decrypt, so only a radio with the same network keys
-  gets an answer. The answer says nothing beyond that the board is in range and how it heard the test.
+- **Who gets an answer.** A board in Mesh mode answers, with or without an agent attached, when the tester is on its
+  team, or is someone whose address key it holds. In Open mode it answers a stranger only while replying to
+  discovery is on, so a board that keeps quiet can't be found by testing for it (D77). It answers the way it was
+  asked: a hidden test gets a hidden answer. The answer says nothing beyond that the board is in range and how it
+  heard the test.
 - **Limits.** A board answers each tester at most once per test interval, tracks eight testers, and
   answers only when its airtime budget has room for the answer and a full frame after it (with Boost,
   for the answer alone). It drops a test it cannot answer soon.

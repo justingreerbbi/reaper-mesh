@@ -16,11 +16,11 @@ The steps are the same in the phone app and the web app.
 1. Connect to your radio and open **Comms**.
 2. Select **+**, then **Create a channel**.
 3. Type a name of up to 8 letters, digits, `-` or `_`. You can't change it later.
-4. Leave **Encrypt this channel** on, and select the **+** next to the name.
+4. Select the **+** next to the name. The channel gets its own secret key.
 5. The channel's QR code appears. Let the others scan it, then select **Open conversation**.
 
 <p align="center">
-  <img src="../assets/screenshots/channel-create.png" alt="The New channel page in the web app: a name, Hikers, a plus button beside it, and Encrypt this channel turned on." width="80%">
+  <img src="../assets/screenshots/channel-create.png" alt="The New channel page in the web app: a name, Hikers, and a plus button beside it." width="80%">
 </p>
 
 ## Join a channel
@@ -61,7 +61,13 @@ The person you left out keeps the messages they already have.
 - **The key stays in your app, not in the radio.** If you use a phone and a browser with one radio, scan the code
   in both. If you erase the app, scan the code again.
 - **No delivery receipts.** A channel message says **Broadcast sent** when your radio has sent it. Nobody confirms it.
-- **Members share one key,** so the app can't prove which member wrote a message.
+- **Messages are signed.** *Signed* means it was written with the key your app has for that person. Scan each other's
+  codes in **Device → Private messages** to see *Signed, verified*. If a message says *This may not be from Sam*, ask Sam
+  another way.
+- **Nobody else can see the channel.** Not its name, its members or who is writing. They can only tell that a radio is
+  sending.
+- **After your radio restarts, connect your app once.** The radio doesn't keep the key, so it can't collect messages for
+  your channels until the app has connected.
 - **Eight channels** fit on a radio, with Public.
 
 ## If something looks wrong
@@ -70,7 +76,8 @@ The person you left out keeps the messages they already have.
 | --- | --- |
 | You joined, but no messages arrive | Compare **Range** and **Radio network** with someone in the group. They must match |
 | *Encrypted message*, and that you don't have the key | Scan the channel's code in this app |
-| Sending is off | Your app has no key for a channel that is, or may be, private. Scan its code. **Send unencrypted** lets anyone nearby read what you write |
+| Sending is off | Your app has no key for this channel. Scan its code |
+| *Signed, not checked yet* | Your app is still getting that person's key. It arrives while their app is connected |
 | Someone uses a different key | One of you has an old or wrong code. Scan the code of the person who made the channel |
 | The app asks to replace your key | The code you scanned has a different key from yours. Accept only if you trust the person showing it |
 | *All 8 channel slots are in use* | Remove a channel you don't need |

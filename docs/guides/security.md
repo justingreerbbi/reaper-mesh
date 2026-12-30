@@ -10,19 +10,36 @@ limits are. It describes what is built today. The approved plan for the rest is 
 
 ## What protects what
 
-Reaper Mesh has four independent layers. Direct messages are always private. The others are your choice.
+Reaper Mesh has independent layers. Private channels and direct messages are always encrypted. The others are your choice.
 
 | Layer | Protects | Where the keys live | Set it up in |
 | --- | --- | --- | --- |
 | **Team network** | Who can read, send and relay over the radio at all, including discovery and positions | Relay key on the board; team key in the app, loaded into the board's memory | **Device → Radio network** |
-| **Channel encryption** | The text of messages on one channel | Only in the apps. Boards never see channel keys | **Device → Channels** |
+| **Channel encryption** | The text of messages on one channel, who wrote them, and that the channel exists | Only in the apps. Boards never see channel keys | **Device → Channels** |
 | **Private direct messages** | Messages between two people, always | Only in the apps. Boards never see them | Nothing to set up. To check someone, **Device → Private messages** |
 | **Private location** | Where you are, for the people and private channels you choose | Uses the two above | **Device → Share my location** |
 | **App PIN** | Keys and messages saved in this browser | In this browser | **Device → This app** |
 
 **Open mode** is the alternative to a team: any Reaper Mesh radio can hear and join, and
-discovery and positions are readable by anyone in range. Channel encryption still protects
-message text in Open mode.
+discovery and positions are readable by anyone in range. Private channels and direct messages
+stay private in Open mode.
+
+## What strangers can see
+
+Every frame a radio sends looks like random bytes to someone without your keys (D77). What is left for each kind of
+receiver:
+
+| | Outsider, you are on a team | Outsider, you are in Open mode | Someone on your team |
+| --- | --- | --- | --- |
+| That a radio is sending, when, and how long | Yes | Yes | Yes |
+| **Public** messages, with name and radio ID | No | Yes | Yes |
+| A position or name your radio announces | No | Yes | Yes |
+| **Private channel:** the words, who writes, which channel | No | No | No |
+| **Direct message:** the words | No | No | No |
+| **Direct message:** who writes to whom | No | Only the first ones, until you have each other's key | The same |
+
+Your radio's ID is a random number (D78). It says nothing about the hardware, and you can change it
+([New ID or erase](#new-id-or-erase-a-radio)).
 
 ## Team networks
 
@@ -68,13 +85,17 @@ Public has no code, because every board already has it and it has no key. Treat 
 
 **How it behaves:**
 
+- **Messages are signed** (D79). Each one carries proof of which radio's app wrote it, so another member can't write as
+  you. Your app gets the other members' keys by itself, encrypted on the channel. **Signed, verified** means you
+  scanned that person's code. **Signed** means it matches the key your app has for them. If a message is not signed
+  with their key, it says *This may not be from Sam*.
 - The app encrypts before the message leaves your phone or computer. Boards carry and store
   only ciphertext, and the radio acknowledgment means the board received the ciphertext, not
   that anyone decrypted it.
-- **A channel with a key is always encrypted** (D69). The app sends only encrypted messages on it and
-  hides unencrypted ones that arrive after the key, until you select **Show**.
+- **Every channel but Public has a key** (D81), and is always encrypted. There is no way to send open on one.
+  An unencrypted message that arrives on one is hidden until you select **Show**.
 - **Public is always open** (D72). Anyone nearby can read it, or everyone on your team if your board uses
-  a team network. It can't be given a key.
+  a team network. It can't be given a key. You can [sign what you send there](#sign-what-you-send-on-public).
 - **Public can reach Meshtastic and MeshCore** (D75), on a Heltec V4 with the switch on. Then strangers can read
   what you send there with your device's name, and may copy it to the internet. Names on messages from those
   networks are not checked: anyone can use any name. Private channels and direct messages never go there. See
@@ -86,12 +107,26 @@ Public has no code, because every board already has it and it has no key. Treat 
 - **A code can replace a wrong key** (D70). If a code's key differs from the one your app has for that
   channel, the app asks before replacing it and says when the code is older than your key. Your
   messages then use the code's key. The old key is kept only for reading messages.
-- **Without the key, sending stops** (D71). An app sends nothing on a channel others are known to encrypt,
-  or that you have not said is open, until you choose **Send unencrypted**. Both apps remember this apart
-  from the messages, so deleting them changes nothing. Public is always open, so it is never held up.
+- **Without the key, nothing goes out.** The app asks you to scan the channel's code. A channel from an older version
+  that never had a key gets one with **Create a key**, and then everyone else scans the new code.
+- **After a radio restarts, connect an app to it.** The app tells the radio which private channels and people to listen
+  for, and the radio forgets that when it restarts. Until an app connects, it passes those messages on for others but
+  can't keep them for you. **The other radio then never confirms them.**
 - The web portal keeps up to 512 keys, including replaced ones. Past that, the oldest replaced key goes first, and a channel's current key is never dropped.
 - Removing a channel from a board keeps its key in the browser, so rejoining restores its
   history. Keys belong to the channel ID, not the slot.
+
+## Sign what you send on Public
+
+**Device → Channels → Public → Sign what I send on Public** adds proof that a message came from your radio (D80).
+Others see **Signed**, or **Signed, verified** if they scanned your code. It is off by default, for two reasons:
+
+- **It links your messages.** The signature is the same key's each time, so a stranger can tell that two messages are
+  from the same person, even after you change your radio's name.
+- **Signed messages don't go to Meshtastic or MeshCore,** which can't read them.
+
+Anyone can still read a signed message, and most Public messages are not signed. **Not signed** proves nothing either
+way. If someone you know always signs and then doesn't, check with them.
 
 ## Direct messages
 
@@ -115,6 +150,9 @@ your team, or holding either radio sees only scrambled bytes. There is nothing t
   After **Keep old key**, a stranger can't bring the notice back just by sending more keys.
 - **To be sure who it is,** open **Device → Private messages** and scan each other's code in person. The chat then
   shows **Verified**.
+- **The first messages show who they are between.** The other person's radio can only recognize a hidden one once their
+  app has your key. So until something from them has opened in your app, the radio header names both of you. The words
+  are private from the start. Scanning each other's codes doesn't change that; one message each way does.
 - **Reached their radio** means the board has it. **Delivered** means their app opened it, not that they
   read it. *Sam's app couldn't read this* is a hint that anyone could fake, so it never changes a key.
 - **An open direct message is never shown.** Reaper Mesh doesn't send them, so one that arrives could be from
@@ -131,7 +169,8 @@ are warned that your key changed.
 ## App PIN and local wipe
 
 - **PIN lock** is optional and off by default. Turn it on in **Device → This app** with 4–6
-  digits. Then keys are encrypted at rest, and connecting, reloading or **Lock app** asks for the
+  digits. Then keys, private messages and places (the map, recorded tracks, field tests and where people were heard) are
+  encrypted at rest (D82), and connecting, reloading or **Lock app** asks for the
   PIN, and so does opening the web portal without a device. Five wrong tries start a 30-second cooldown, growing to five minutes. There is no
   recovery if you forget it.
 - **Erase everything in this browser** (type `WIPE` to confirm, also reachable from the lock
@@ -140,21 +179,43 @@ are warned that your key changed.
   still on the board may download again on reconnect. If the page closes before the web portal has
   finished, it finishes the next time it opens.
 
+## New ID or erase a radio
+
+In the web portal both are in **Device → Storage → This radio's ID**. In the phone app they are in **Device → Radio
+ID and reset**.
+
+- **New ID** gives the radio a new random ID (D78). Settings, channels and team stay. To everyone else it is a new
+  radio: conversations start over, and keys are exchanged again. **The name stays,** so change it too if you don't want
+  to be recognized. Radios that were set up before this version still use their chip's own number, which never changes
+  and is also what other firmware on that board shows. A new ID ends that.
+- **Erase this radio** removes its settings, channels, team, position, paired phones and messages. Do this before you
+  sell or give one away. It needs the USB cable, or the main button held for 5 seconds.
+
+A radio is not encrypted inside. Someone who takes yours can read its settings, the channel names, the last fixed
+position while sharing is on, and its team's relay key. They can't read your private channels or direct messages,
+because those keys are only in the apps.
+
 ## Limits to know
 
-- **Shared keys are shared.** Anyone with a channel key can read every message on it and send
-  messages that look like they came from another member. Direct messages use each person's own key.
+- **Shared keys are shared.** Anyone with a channel's code can read every message on it. Signatures show who wrote each
+  one, but only against a key you can trust: a member your app has no key for yet shows as *not checked yet*.
 - **First contact is trusted.** The first key your app sees for a radio is believed. Someone nearby who answers in the
-  other person's place could read and change what you both write, until you scan each other's codes.
+  other person's place could read and change what you both write, until you scan each other's codes. The same key checks
+  their signatures, so scanning a code settles both.
 - **A stolen private key** opens recorded messages that were sent to you, and lets the thief write to you as
   someone else. Making a new key means people see a warning.
 - **Old recordings.** The app remembers the last 2,048 private messages so a recorded one can't be played back to
   you as new. One older than that could be.
 - **Not forward-secret.** Someone who keeps an old key can read recordings made with it.
   Moving to a new channel protects new messages only.
-- **Metadata shows.** Even encrypted, radios can see that traffic exists, its size and timing.
-  In Open mode, discovery and announced positions are readable by anyone in range, and so is which radios
-  send each other direct messages. A team network hides both from people outside the team.
+- **Being on the air shows.** Anyone can tell that a radio is sending, when and for how long, and with the right
+  equipment where it is. Message lengths are only rounded. In Open mode the first messages between two people name
+  both radios, and discovery and announced positions are readable by anyone in range.
+- **Open mode can be disturbed.** Anyone can send made-up names, positions and Public messages there, or start a
+  conversation as someone new. They can't write on your private channels, or confirm your messages in someone's
+  place once your apps have each other's keys. Nothing stops someone from jamming the radio.
+- **A radio that restarted** may accept one recorded message again, until it has heard the sender. Apps recognize it by its
+  ID and don't show it twice.
 - **The PIN is a convenience lock.** A 4–6 digit PIN cannot resist offline guessing of copied
   browser storage, and nothing protects an unlocked app from malicious extensions or malware.
 - **The hosted portal's storage belongs to its domain.** Browsers isolate storage by origin, and
@@ -165,8 +226,8 @@ are warned that your key changed.
   code plugins run in an isolated sandbox (D40).
 
 - **A shared location** can be kept by whoever receives it, even after you stop. Rounding hides where in the square
-  you are, not when you cross into the next one. On a channel, every member can see it, and could send one in
-  another member's name.
+  you are, not when you cross into the next one. On a channel, every member can see it. One that is signed with
+  someone else's key is ignored.
 - **Map pictures** come from a map service on the internet, which sees which areas you look at. Reported positions
   still work without it.
 
@@ -175,28 +236,16 @@ are warned that your key changed.
 The format, limits and codes for private direct messages are in
 [Private direct messages](../reference/messaging.md#private-direct-messages).
 
-### RME2 message envelope
+### Channel messages and signatures
 
-An encrypted message is an `RME2` envelope. Integers are little-endian. The 61-byte header is
-authenticated, followed by the ciphertext and a 16-byte Poly1305 tag. The maximum envelope is
-1,024 bytes, so encrypted text is at most 947 bytes.
+An encrypted channel message is an `RME4` envelope: XChaCha20-Poly1305 around a typed, dated and signed content. The
+signature is XEdDSA, made with the same key pair as your direct messages. The layout, what each signature covers and
+the limits are in [Channel messages](../reference/messaging.md#channel-messages). The bytes that hide who a packet is
+between are in [Hidden packets](../reference/radio-protocol.md#hidden-packets).
 
-| Offset | Length | Value |
-| --- | ---: | --- |
-| 0 | 4 | ASCII `RME` and version byte `0x02` |
-| 4 | 1 | Suite `1`: XChaCha20-Poly1305-IETF |
-| 5 | 4 | Channel ID; must match the radio header |
-| 9 | 8 | BLAKE2b-8 key identifier |
-| 17 | 4 | Key epoch |
-| 21 | 24 | Random XChaCha20 nonce |
-| 45 | 16 | Random, stable envelope message ID |
-| 61 | variable | Ciphertext followed by the 16-byte tag |
-
-The additional authenticated data binds the header, the envelope ID, the channel ID, the sender
-node ID and the destination. Retries reuse the saved ciphertext byte for byte; recovery after a
-lost link only queries and never re-encrypts. Boards check the marker, version, suite, channel,
-key ID, epoch and size; only apps do cryptography. Data starting with `RME` that is malformed is
-rejected, never shown as text. Replay protection remembers the last 1,024 envelope IDs per app.
+A retry reuses the saved ciphertext byte for byte, and recovery after a lost link only queries. Boards carry the bytes
+without looking at them. Anything that starts with `RME` and isn't valid is refused, never shown as text. An app
+remembers the last 1,024 envelopes, to refuse a recorded one.
 
 ### Key storage
 
@@ -207,7 +256,7 @@ is never stored. Cooldown state survives reloads.
 ### Team codes and radio frames
 
 A team code is `RMTEAM2.` followed by base64url JSON holding `format`, `name`, `generation`,
-`epoch`, `relay`, `team`, `proof`, `proofStart` and `rotationHours`. It carries the keys for the
+`epoch`, `relay`, `team`, `proof`, `proofStart` and `rotationHours`. The cover key that hides the epoch is worked out from it. It carries the keys for the
 current epoch only, so someone joining cannot read traffic recorded before then. How frames are
 sealed, how epochs and proofs work and what each radio stores are in
 [Radio protocol](../reference/radio-protocol.md) and the

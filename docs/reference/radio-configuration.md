@@ -13,7 +13,7 @@ same one. The apps call them Long range and Fast.
 | --- | ---: | ---: |
 | Spreading factor | 11 | 7 |
 | Airtime of a full frame (218 bytes) | 968 ms | 86 ms |
-| Airtime of a link test (59 bytes) | 309 ms | 29 ms |
+| Airtime of a link test (59 bytes) | 374 ms | 28 ms |
 | Longest wait for a delivery | 180 s | 60 s |
 | Shortest time between link tests | 5 s | 2 s |
 
@@ -24,7 +24,7 @@ measurement on these boards. Every wait in the mesh core comes from the preset
 
 ## Channels
 
-Eight logical channel slots share one physical radio preset. Slot 0 is always Public. Slots 1–7 are named/enabled or empty/disabled; names use up to eight ASCII letters, digits, underscores or hyphens. The canonical compact representation is exactly eight pipe-separated names beginning Public (e.g. `Public|Camp|Team|||||`). Names are local labels; each channel's on-air identity is its channel ID (below), not its slot. Public/named describes UI organization, not confidentiality. Messages are plaintext unless a channel uses agent-side [encryption](../guides/security.md#channel-encryption).
+Eight logical channel slots share one physical radio preset. Slot 0 is always Public. Slots 1–7 are named/enabled or empty/disabled; names use up to eight ASCII letters, digits, underscores or hyphens. The canonical compact representation is exactly eight pipe-separated names beginning Public (e.g. `Public|Camp|Team|||||`). Names are local labels; each channel's on-air identity is its channel ID (below), not its slot. Public/named describes UI organization, not confidentiality. Messages on Public are readable by anyone. Every other channel needs an agent-side [key](../guides/security.md#channel-encryption) (D81).
 
 ## Transmit power
 

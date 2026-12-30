@@ -72,7 +72,7 @@ screen.
 - **Brevity phrases** (Need help, Received, Moving, Holding, At rally, All clear) sit above the
   message box. Press once to arm and again to send. An armed phrase disarms after 3 seconds.
 - **Enter** sends; **Shift+Enter** adds a line. The byte counter appears within 200 bytes of the
-  limit (1,024 bytes, 963 in a direct message, 947 on an encrypted channel). Drafts are kept per conversation until you
+  limit (1,024 bytes, 958 in a direct message, 907 on a private channel, 951 if you sign on Public). Drafts are kept per conversation until you
   reload. You can keep typing the next message while the last one is still going to the board.
 - **Order.** Messages are listed in the order this browser learned of them, sent and received
   together.
@@ -85,11 +85,13 @@ screen.
   **Use new key…** and **Keep old key**. Until you choose, messages go to the key you know. See
   [Direct messages](security.md#direct-messages). You can only message a node that has been heard.
 - An encrypted message that cannot be read says why, and is never shown unless it
-  authenticated. An unencrypted message on an encrypted channel is hidden until you select **Show**.
+  authenticated. An unencrypted message on a private channel is hidden until you select **Show**.
   Messages from before the key stay as they were.
-- **Without a key,** sending is off on a channel that others encrypt, or that you have not said is
-  open (D71). That covers typed messages, brevity phrases and shared map items, and it lasts until you
-  scan the code or choose **Send unencrypted**.
+- **Signed or not** is next to the time of each message you receive on a channel (D79). Rest on it to see what it
+  means. A message that isn't signed with the sender's key says *This may not be from …*. On Public, **Get their
+  key** asks for the key that a signature needs.
+- **Written …** next to the time means the message was written well before it arrived.
+- **Without a key,** sending is off on a private channel until you scan its code (D81).
 - **Notices** above the list say when a board still needs setting up and when messages were missed.
   Above the message box, one says when someone on the channel uses a different key.
 
@@ -105,7 +107,7 @@ use only joining is on, because a code may be for a channel you already have.
 For everything else, open **Device → Channels**.
 
 - **New channel** takes a name of up to 8 letters, digits, `-` or `_`, and gets a random channel
-  ID. **Encrypt this channel** is on by default. The name can't be changed later.
+  ID and key. The name can't be changed later.
 - **Share** shows the channel's QR code (always dark on white), with **Download QR code**,
   **Copy as text** and, where supported, **Share QR code**. If the code includes the key, the
   page warns you: anyone with the code can read the channel. An encrypted channel cannot be shared
@@ -115,9 +117,10 @@ For everything else, open **Device → Channels**.
   it asks before replacing yours, and says whether the code's key is newer or older.
 - A channel's page shows whether it is encrypted, and has **Remove channel from device**. Removing
   keeps its history and key in this browser, so rejoining restores them. A channel with a key is
-  always encrypted. One without a key has **Create a key**, unless other people already encrypt it.
+  always encrypted. One without a key can't be used. It has **Create a key**, unless other people already encrypt it.
   Then it asks you to scan their code.
-- **Public** is permanent and always open: anyone nearby can read it. It has no key or code.
+- **Public** is permanent and always open: anyone nearby can read it. It has no key or code. **Sign what I send on
+  Public** is off by default. See [Security and privacy](security.md#sign-what-you-send-on-public).
 - **Meshtastic and MeshCore.** On a Heltec V4, **Device → General → Radio** has a switch to send and receive Public
   on both networks. It is off by default, and you may miss messages while it is on. See
   [Public with Meshtastic and MeshCore](meshtastic-and-meshcore.md).
@@ -199,6 +202,7 @@ then a list in three groups. The groups say where a setting lives:
 | **This app** | **This app** | Theme, units, coordinate format, bearings in degrees or mils, true or magnetic heading, keeping the screen on, message notifications, your location source (this browser or a USB GPS), Rejoin on load, your devices, PIN lock, erasing local data, and which version this is |
 | | **Plugins** | JSON plugins |
 | **Tools** | **[Field test](#field-test)**, **Diagnostics**, **Storage** | Technical status, history export and recovery tools |
+| | **Storage → This radio's ID** | [A new random ID, or erasing the radio](security.md#new-id-or-erase-a-radio) |
 | | **Install or update firmware** | Opens the [firmware installer](flashing-firmware.md#install-from-your-browser) in this tab. Flashing needs the USB port, so the portal disconnects |
 
 One rule covers saving. **General is the only page with a Save button.** Everything on it waits for
@@ -214,7 +218,7 @@ of buttons at the top jumps to a section.
 | --- | --- |
 | **Identity** | Device name and region. Only US is implemented; any other region turns the radio off |
 | **Radio** | Mode (Off, Listen, Mesh), transmit power, boost (on boards that have it), relay and range. **Range** is Long range or Fast, and every board in a group needs the same one. It also links to **Radio network** |
-| **Position** | Off, a fixed point, or this browser's location, and whether to share it |
+| **Position** | Off, a fixed point, or this browser's location, whether to share it, and how exact: exact, about 100 m or about 1 km. **Off** also erases the place from the board |
 | **Discovery** | Automatic announcements and replies, each off by default, every 1, 5 or 15 minutes or hourly |
 | **Screen and light** | Screen timeout, wake on message, and the status light |
 
@@ -274,7 +278,7 @@ Someone who shares with you appears on the map and in **Nodes**, marked as share
 **Position → This browser** saves your browser's location to the board as its fixed position,
 turns sharing on, and keeps updating it while the page is open. To spare the board's flash, it
 updates only after you move 25 m, no more often than once per beacon interval, and ignores fixes
-worse than 100 m. In Open mode anyone in range can read it, even if your channels are encrypted. To share it with
+worse than 100 m. **How exact** starts at about 1 km, and the place is rounded before the board gets it. In Open mode anyone in range can read it, even if your channels are encrypted. To share it with
 chosen people only, see [Sharing your location](#sharing-your-location).
 
 The choice is for that board only. This browser remembers it for each board, and following starts
@@ -354,6 +358,7 @@ For technical readers: how the portal keeps state correct.
   Mesh` for unread messages.
 - **No invented data.** The board has no clock, so times are when this browser first saw a
   message. All content is shown as text, never HTML.
+- **With a PIN,** the map, tracks, field tests and heard places are encrypted too (D82).
 - **Storage keys** are namespaced `reaper-mesh.*` in local storage, for example
   `reaper-mesh.message-ui.v1` and `reaper-mesh.nodes.v1.*`.
 

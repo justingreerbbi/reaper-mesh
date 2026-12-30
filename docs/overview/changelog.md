@@ -22,6 +22,25 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Breaking:** the radio format is now version 3 (D77). **Update every radio, and the apps first.** Radios on earlier
+  firmware can't hear updated ones. Open mode is kept, but a team has to be added to each radio again.
+- **Added:** strangers can no longer see who writes on your private channels, which channel it is, or who your direct
+  messages are between, once you have each other's keys. In a team, other members can't either.
+  Outsiders can't tell one team from another. Acknowledgments of private messages can't be forged.
+- **Added:** messages on private channels are signed (D79). They show **Signed**, **Signed, verified** or a warning when
+  someone else may have written them. You can sign what you send on Public too, which is off by default (D80).
+- **Added:** a radio's ID is a random number (D78). **New ID** gives it another, and **Erase this radio** empties it. A
+  radio that was already set up keeps its old ID until you ask for a new one.
+- **Added:** choose how exact an announced position is: exact, about 100 m or about 1 km (D83). Turning it off now also
+  erases the place from the radio.
+- **Added:** the phone app has the switch, warning and labels for Meshtastic and MeshCore on Public.
+- **Changed:** every channel but Public needs a key (D81). **Send unencrypted** is gone. The longest text is 907 bytes
+  on a private channel and 958 in a direct message.
+- **Changed:** in Open mode, a radio answers range tests from strangers only while **Reply to discovery** is on.
+- **Changed:** with an app PIN, the web portal also encrypts the map, tracks, field tests and heard places (D82).
+- **Changed:** after a radio restarts, it can't recognize private messages until an app has connected to it.
+- **Not verified:** the format has been tested on a computer, with the phone and web apps reading each other's messages.
+  It has had no independent security review.
 - **Added:** Public can send and receive on Meshtastic's and MeshCore's default public channels, on the Heltec
   V4 (D75). It is off by default. Turning it on warns that you may miss messages. Settings record 10.
   See the [guide](../guides/meshtastic-and-meshcore.md).
@@ -43,7 +62,7 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   took them in, answered and relayed them. They now refuse a repeated frame, and on a team an older message.
 - **Fixed:** in Open mode, one forged beacon could hide a radio's real ones until it restarted. The latest one
   heard now counts. Both fixes are firmware only and tested in simulation, not on radios.
-- **Not verified:** range with the switch on, and busy networks. The phone app has no switch yet.
+- **Not verified:** range with the switch on, and busy networks.
 - **Added:** share your location with chosen people and private channels only (D76), in **Device → Share my location**.
   It goes out encrypted, exact or rounded to about 100 m or 1 km, for 1 hour, 8 hours or until you stop. Stopping
   takes you off their maps. Starting turns off the position your radio announces openly. No firmware change.
