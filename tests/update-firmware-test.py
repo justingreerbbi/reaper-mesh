@@ -195,6 +195,14 @@ class UpdateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.validate()
 
+    def test_record_ten_manifest_reads_every_earlier_record(self):
+        self.manifest["record_schema"] = 10
+        self.manifest["read_record_schemas"] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        self.validate()
+        self.manifest["read_record_schemas"] = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        with self.assertRaises(ValueError):
+            self.validate()
+
     def test_screen_record_compatibility(self):
         self.manifest["record_schema"] = 5
         self.manifest["read_record_schemas"] = [1, 2, 3, 4, 5]

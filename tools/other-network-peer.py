@@ -110,9 +110,7 @@ async def meshcore_peer(port, setup):
 
     board.subscribe(EventType.CHANNEL_MSG_RECV, heard)
     await board.start_auto_message_fetching()
-    say(
-        ready=True, name=info["name"], power=info["tx_power"], channel=channel.get("channel_name")
-    )
+    say(ready=True, name=info["name"], power=info["tx_power"], channel=channel.get("channel_name"))
     while not setup:
         line = await asyncio.to_thread(sys.stdin.readline)
         if not line:
