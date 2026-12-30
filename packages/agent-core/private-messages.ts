@@ -131,6 +131,8 @@ export type ContactState = Readonly<{
   /** Key requests sent since the last answer, and whether another goes out by itself. */
   asked: number;
   asking: boolean;
+  /** Whether asking again now would send another request. */
+  canAsk: boolean;
 }>;
 
 const MINUTE = 60_000;
@@ -432,7 +434,7 @@ export class PrivateMessages {
     return this.#keys.contacts[pair(me, them)];
   }
   contact(device: string | undefined, node: string): ContactState {
-    const none = { verified: false, asked: 0, asking: false };
+    const none = { verified: false, asked: 0, asking: false, canAsk: false };
     const identity = this.identity(device);
     if (identity === 'locked') return { ...none, state: 'locked' };
     if (identity !== 'ready') return { ...none, state: 'unsettled' };
@@ -440,12 +442,14 @@ export class PrivateMessages {
       them = privateNode(node);
     if (me === them) return { ...none, state: 'self' };
     const contact = them ? this.#contact(me, them) : undefined;
-    const asked = this.#traffic.asked[pair(me, them ?? '')]?.count ?? 0;
+    const row = this.#traffic.asked[pair(me, them ?? '')];
+    const asked = row?.count ?? 0;
     return {
       state: !contact ? 'waiting' : contact.changed ? 'changed' : 'ready',
       verified: !!contact?.verified,
       asked,
       asking: asked > 0 && asked <= ASK_WAITS.length,
+      canAsk: !contact && !!asked && since(row.at, this.#now()) >= ASK_AGAIN_MS,
     };
   }
   /**
@@ -519,12 +523,17 @@ export class PrivateMessages {
         held && held.publicKey !== publicKey
           ? [held.publicKey, ...(held.old ?? [])].filter(key => key !== publicKey)
           : held?.old;
+      // One that was waiting for an answer has it now, so it isn't asked about again.
+      const refused = [held?.changed, ...(held?.refused ?? [])].filter(
+        (key): key is string => !!key && key !== publicKey,
+      );
       const added = this.#putContact(next, id, {
         publicKey,
         at: held?.at ?? this.#now(),
         ...(verified ? { verified: true } : {}),
         ...(verified || held?.used ? { used: true } : {}),
         ...(old?.length ? { old: old.slice(0, MAX_OLD) } : {}),
+        ...(refused.length ? { refused: refused.slice(0, MAX_OLD) } : {}),
       });
       if (!added) throw new Error('This app has too many contacts to add another key.');
     });
@@ -726,6 +735,19 @@ export class PrivateMessages {
       }
     }
     return { state: 'decrypted', text };
+  }
+  /**
+   * Opens one this app accepted earlier and kept, such as a map item, when the radio message that
+   * carried it is gone. It records nothing, so it must not be used for something just received.
+   */
+  openSaved(item: Omit<ReceivedItem, 'messageId'>): string | undefined {
+    const frame = item.payloadHex ? parsePrivateFrame(hexToBytes(item.payloadHex)) : undefined;
+    const me = privateNode(item.device),
+      them = privateNode(item.origin);
+    if (!this.#load() || frame?.kind !== 'message' || !me || !them || !this.#keys.radios[me])
+      return undefined;
+    const opened = this.#unseal(frame, me, them, item.channel);
+    return typeof opened === 'string' ? undefined : decoder.decode(opened.plain);
   }
   /** One radio message, whichever way its sender's ID is written. */
   #carrier(item: ReceivedItem) {
@@ -1077,14 +1099,18 @@ export class PrivateMessages {
       const id = pair(me, reply.to);
       const theirs = times.filter(row => row[0].startsWith(id));
       const group = reply.known ? 1 : 0;
-      // Over a limit it is dropped, not saved up, so a flood leaves nothing behind to send.
+      // Over an hourly limit it is dropped, not saved up, so a flood leaves nothing behind to send.
       if (
         theirs.length >= MAX_REPLIES_PER_CONTACT_HOUR ||
-        // Each kind has its own gap, since a hint leads straight to a request that needs an answer.
-        theirs.some(row => row[0] === `${id}|${reply.kind}` && now - row[1] < REPLY_GAP_MS) ||
         times.filter(row => row[2] === group).length >= MAX_REPLIES_PER_HOUR
       )
         continue;
+      // Too soon after the last of its kind, it waits. One waits per person and kind at most. A hint
+      // leads straight to a request that needs an answer, so the two don't hold each other up.
+      if (theirs.some(row => row[0] === `${id}|${reply.kind}` && now - row[1] < REPLY_GAP_MS)) {
+        keep.push(reply);
+        continue;
+      }
       (ready.length ? keep : ready).push(reply);
     }
     const [reply] = ready;

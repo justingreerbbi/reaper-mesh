@@ -6,13 +6,14 @@ import { current, demo, encryption, encryptionError, mode, render } from './app-
 import { element, text } from './dom.ts';
 import { backPage, currentPage, isShowing, onPageChange, openPage } from './nav.ts';
 import { qrSvg } from './qr.ts';
-import { setTeamCodeHandler } from './channels-ui.ts';
+import { setCodeHandler } from './channels-ui.ts';
 import { addRadioToTeam, joinTeam } from './team-radio.ts';
 import {
   chainFingerprint,
   formatTeamInvite,
   newTeam,
   parseTeamInvite,
+  TEAM_PREFIX,
   teamAtEpoch,
   teamProof,
   validRotationHours,
@@ -516,7 +517,7 @@ export function renderNetwork() {
 }
 
 export function initNetwork() {
-  setTeamCodeHandler(joinFromCode);
+  setCodeHandler(TEAM_PREFIX, joinFromCode);
   onPageChange(left => {
     if (left === 'team-share') clearShare();
   });

@@ -355,6 +355,11 @@ test('scanning settles a warning either way', () => {
     alice.engine.verify(ALICE, code, true);
     assert.equal(alice.engine.contact(ALICE, BOB).state, 'ready');
     assert.ok(alice.engine.contact(ALICE, BOB).verified);
+    if (real === 'new') continue;
+    // The one that lost isn't asked about again.
+    air.deliver(BOB, ALICE, bytesToHex(keyFrame('keyRequest', fresh.publicKey)));
+    air.run();
+    assert.equal(alice.engine.contact(ALICE, BOB).state, 'ready');
   }
 });
 

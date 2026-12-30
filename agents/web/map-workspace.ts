@@ -1,3 +1,4 @@
+import { isPrivateMessage } from '../../packages/protocol/private-message.ts';
 import { mapMessageAction } from './map-message.ts';
 import { canonicalNode } from './conversations.ts';
 import {
@@ -34,7 +35,8 @@ type Host = {
   writable(): boolean;
   stopped(): boolean;
   context(): Context;
-  decode(payload: SharedPayload, identity?: string): string | undefined;
+  /** `messageId` is for one still in the inbox. Without it, the payload was accepted before. */
+  decode(payload: SharedPayload, identity?: string, messageId?: string): string | undefined;
   budget(destination: string, channel: number): number;
   send(text: string, destination: string, channel: number): string;
   /** Why nothing may be sent there, such as a missing key. */
@@ -553,7 +555,9 @@ export class MapWorkspace {
     if (payload)
       body.append(
         paragraph(
-          `Reported source: ${payload.origin} · channel ${payload.channel}. Node identity is not authenticated.`,
+          isPrivateMessage(payload.ciphertext)
+            ? `From ${payload.origin}, sent with their private message key.`
+            : `Reported source: ${payload.origin} · channel ${payload.channel}. Node identity is not authenticated.`,
         ),
       );
     for (const [field, value] of Object.entries(item.metadata))
@@ -871,7 +875,7 @@ export class MapWorkspace {
           ...(message.payloadHex ? { ciphertext: message.payloadHex } : { text: message.text }),
         };
         try {
-          const text = this.host.decode(payload, identity);
+          const text = this.host.decode(payload, identity, message.messageId);
           if (text === undefined) continue;
           let op: MapOperation | undefined;
           try {

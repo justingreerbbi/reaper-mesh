@@ -7,6 +7,7 @@ import {
   current,
   encryption,
   models,
+  privateVault,
   recovery,
   render,
   setError,
@@ -28,6 +29,7 @@ import {
   returnToConversation,
 } from './messages-ui.ts';
 import { initChannels, openChannel, openChannelId, renderChannels } from './channels-ui.ts';
+import { initPrivate, renderPrivate, tickPrivate } from './private-ui.ts';
 import { initNetwork, renderNetwork } from './network-ui.ts';
 import { initSettings, renderBluetooth, renderGeneral, settleLateSave } from './settings-ui.ts';
 import { settleCommands } from './config-save.ts';
@@ -54,6 +56,7 @@ initNavigation();
 initAccess();
 initMessages();
 initChannels();
+initPrivate();
 initNetwork();
 initSettings();
 initMap();
@@ -107,7 +110,9 @@ function renderApp() {
   renderGeneral();
   renderBluetooth();
   renderNetwork();
+  tickPrivate();
   renderMessages();
+  renderPrivate();
   renderInbox();
   renderNodes();
   renderChannels();
@@ -140,6 +145,7 @@ window.addEventListener('pagehide', () => {
   keepPlace();
   clearInterval(timer);
   encryption?.lock();
+  privateVault.lock();
   void models.demo.adapter.disconnect();
   void models.usb.adapter.disconnect();
   recovery.release();

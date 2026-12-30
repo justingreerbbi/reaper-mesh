@@ -4,6 +4,7 @@ import {
   DEFAULT_CHANNELS,
   channelList,
 } from '../../packages/protocol/radio-config.ts';
+import { isPrivateMessage } from '../../packages/protocol/private-message.ts';
 import { degrees } from '../../packages/protocol/position-config.ts';
 import { MapWorkspace } from './map-workspace.ts';
 import { BASEMAPS, FieldMap, type MapPoint, type TrailStep } from './map.ts';
@@ -24,6 +25,7 @@ import { canonicalNode, distinctLabel } from './conversations.ts';
 import {
   app,
   current,
+  currentPrivate,
   encryption,
   knownConfig,
   mode,
@@ -109,7 +111,28 @@ export const mapWorkspace = new MapWorkspace(fieldMap, {
       block: c.messageBlockReason ?? c.messaging.sendBlockReason,
     };
   },
-  decode: (payload, identity) => {
+  decode: (payload, identity, messageId) => {
+    const direct = payload.destination !== 'broadcast';
+    if (direct && isPrivateMessage(payload.ciphertext)) {
+      const item = {
+        device: payload.destination,
+        origin: payload.origin,
+        destination: payload.destination,
+        channel: payload.channel,
+        payloadHex: payload.ciphertext,
+      };
+      if (!messageId) return currentPrivate().openSaved(item);
+      const opened = currentPrivate().open({ ...item, messageId });
+      return opened.state === 'decrypted' ? opened.text : undefined;
+    }
+    // Something new that isn't private can't come from someone whose key is known. What was taken
+    // before then stays.
+    if (
+      direct &&
+      messageId &&
+      currentPrivate().knownSince(payload.destination, payload.origin) !== undefined
+    )
+      return undefined;
     if (payload.ciphertext) {
       const result = encryption?.decrypt(
         hexBytes(payload.ciphertext),
@@ -120,7 +143,7 @@ export const mapWorkspace = new MapWorkspace(fieldMap, {
       );
       return result?.state === 'decrypted' ? result.text : undefined;
     }
-    return encrypts(payload.destination, payload.channel) ? undefined : payload.text;
+    return !direct && encrypts(payload.destination, payload.channel) ? undefined : payload.text;
   },
   budget: (destination, channel) => (encrypts(destination, channel) ? 950 : 1024),
   send: sendOver,

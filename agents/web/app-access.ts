@@ -1,4 +1,5 @@
-import { EncryptionVault } from './encryption.ts';
+import type { EncryptionVault } from './encryption.ts';
+import type { PrivateVault } from './private-crypto.ts';
 
 const ATTEMPTS_KEY = 'reaper-mesh.app-access.v1';
 type Attempts = { failures: number; retryAt: number };
@@ -9,14 +10,17 @@ export class AppAccess {
   private readonly keys: EncryptionVault;
   private readonly storage: Pick<Storage, 'getItem' | 'setItem'>;
   private readonly now: () => number;
+  private readonly privateKeys: PrivateVault | undefined;
   constructor(
     keys: EncryptionVault,
     storage: Pick<Storage, 'getItem' | 'setItem'>,
     now: () => number = Date.now,
+    privateKeys?: PrivateVault,
   ) {
     this.keys = keys;
     this.storage = storage;
     this.now = now;
+    this.privateKeys = privateKeys;
   }
   /**
    * Whether the PIN is needed now. `connected` is a device being connected, and `open` is the app
@@ -52,6 +56,34 @@ export class AppAccess {
       } else if (this.setup) this.keys.setPin(pin, confirmation);
       else this.keys.unlock(pin);
     });
+    this.openPrivate(pin);
+  }
+  /**
+   * Private message keys follow the PIN after channel keys do. A failure leaves them locked, which
+   * only stops private messages, and the next unlock tries again.
+   */
+  private openPrivate(pin: string) {
+    try {
+      return this.privateKeys?.unlock(pin) ?? false;
+    } catch {
+      return false;
+    }
+  }
+  /**
+   * Opens private message keys that an earlier PIN protects, which happens when a version from before
+   * they existed changed the PIN. They follow the current PIN from then on.
+   */
+  recoverPrivate(before: string, pin: string) {
+    if (!this.privateKeys || !this.unlocked) return false;
+    if (this.protected)
+      this.attempt(() => {
+        this.keys.lock();
+        this.keys.unlock(pin);
+      });
+    if (!this.privateKeys.unlock(before)) return false;
+    if (this.protected) this.privateKeys.protect(pin);
+    else this.privateKeys.unprotect();
+    return true;
   }
   removeProtection(credential: string) {
     if (!this.protected) return;
@@ -59,6 +91,8 @@ export class AppAccess {
       this.keys.lock();
       this.keys.unlock(credential);
     });
+    // First, so that being cut short never leaves these behind a PIN that nothing else knows.
+    if (this.openPrivate(credential)) this.privateKeys!.unprotect();
     this.keys.removeProtection();
   }
   private attempt(action: () => void) {
@@ -98,5 +132,6 @@ export class AppAccess {
   }
   lock() {
     this.keys.lock();
+    this.privateKeys?.lock();
   }
 }

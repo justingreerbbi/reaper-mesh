@@ -9,6 +9,10 @@ import { isPublic, type PublicNotice } from './public-open.ts';
  */
 export type ClearTextBlock = 'encrypted' | 'unconfirmed' | 'public';
 
+/** Whether this goes to one node and not to a channel. */
+export const isDirect = (destination: string | undefined) =>
+  (destination ?? 'broadcast') !== 'broadcast';
+
 export class SendRules {
   #vault: EncryptionVault | undefined;
   #guard: ClearTextGuard;
@@ -18,11 +22,18 @@ export class SendRules {
     this.#guard = guard;
     this.#notice = notice;
   }
-  /** Whether messages here go out encrypted. Public never does, but direct messages over it can. */
+  /**
+   * Whether messages here go out encrypted. Public never does. Direct messages always do, with the
+   * person's own key and not a channel's (D73).
+   */
   encrypts(destination: string, channel: number) {
-    return !isPublic(destination, channel) && !!this.#vault?.isRequired(channel);
+    return (
+      isDirect(destination) ||
+      (!isPublic(destination, channel) && !!this.#vault?.isRequired(channel))
+    );
   }
   clearTextBlock(destination: string, channel: number): ClearTextBlock | undefined {
+    if (isDirect(destination)) return undefined;
     const hasKey = !!this.#vault?.hasKey(channel);
     const required = !!this.#vault?.isRequired(channel);
     if (isPublic(destination, channel))

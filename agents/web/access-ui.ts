@@ -5,12 +5,22 @@ import {
   eraseLocalData,
   WIPE_SIGNAL,
 } from './local-data.ts';
-import { access, app, encryption, encryptionError, models, recovery, render } from './app-state.ts';
+import {
+  access,
+  app,
+  encryption,
+  encryptionError,
+  models,
+  privateVault,
+  recovery,
+  render,
+} from './app-state.ts';
 import { element, text } from './dom.ts';
 import { invalidateThread } from './messages-ui.ts';
 import { endSession, inSession } from './connection-ui.ts';
 import { closeSecrets } from './channels-ui.ts';
 import { closeTeamSecrets } from './network-ui.ts';
+import { closePrivateSecrets } from './private-ui.ts';
 import { onPageChange } from './nav.ts';
 
 let localAppStopped = false;
@@ -34,6 +44,7 @@ export function renderAccess(active: boolean): boolean {
     invalidateThread();
     closeSecrets();
     closeTeamSecrets();
+    closePrivateSecrets();
     text(
       'app-unlock-submit',
       access?.setup ? 'Set PIN' : access?.migration ? 'Save PIN' : 'Unlock app',
@@ -93,6 +104,7 @@ export function stopLocalApp() {
   for (const hook of stopHooks) hook();
   recovery.release();
   encryption?.dispose();
+  privateVault.dispose();
   for (const input of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
     'input, textarea',
   ))

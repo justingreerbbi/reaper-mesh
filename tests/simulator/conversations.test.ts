@@ -63,10 +63,7 @@ test('channel activity does not invent the missing RF destination and discovered
     threadMessages('device-A', 'broadcast', 0, [], [publicMessage])[0].status,
     'Received on this channel',
   );
-  assert.equal(
-    deliveryLabel({ ...out, state: 'acknowledged' }),
-    'Delivered · destination acknowledged',
-  );
+  assert.equal(deliveryLabel({ ...out, state: 'acknowledged' }), 'Reached their radio');
   assert.ok(!deliveryLabel({ ...out, state: 'acknowledged' }).includes('read'));
 });
 test('broadcast and direct traffic stay in separate threads while every configured channel is listed', () => {
@@ -182,6 +179,7 @@ test('someone using a different key is named until their messages open again', (
     origin,
     channel,
     encryptionState,
+    destination: 'broadcast',
   });
   const other = 'node-0000000000000003';
   const rows = [from(other, 'key-needed'), from(incoming.origin, 'decrypted'), from(other)];

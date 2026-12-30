@@ -17,6 +17,24 @@ export const sodiumPrimitives: NoisePrimitives = {
     sodium.crypto_aead_chacha20poly1305_ietf_decrypt(null, sealed, data, nonce, key),
 };
 
+/** For the demo, whose keys are never saved. */
+export class MemoryPrivateStore implements PrivateStore {
+  #unlocked: () => boolean;
+  #sections = new Map<StoreSection, unknown>();
+  constructor(unlocked: () => boolean) {
+    this.#unlocked = unlocked;
+  }
+  get unlocked() {
+    return this.#unlocked();
+  }
+  read(section: StoreSection) {
+    return this.#sections.get(section);
+  }
+  write(section: StoreSection, value: unknown) {
+    this.#sections.set(section, value);
+  }
+}
+
 /** The key that protects the rest, wrapped by the PIN when there is one. */
 export const PRIVATE_WRAP_KEY = 'reaper-mesh.private-wrap.v1';
 export const privateSectionKey = (section: StoreSection) => `reaper-mesh.private-${section}.v1`;
@@ -64,7 +82,20 @@ export class PrivateVault implements PrivateStore {
   ) {
     this.#storage = storage;
     this.#writable = writable;
-    if (!this.protected) this.#openPlain();
+    try {
+      if (!this.protected) this.#openPlain();
+    } catch {
+      this.#key = undefined;
+    }
+  }
+  /** What opens it, while the app itself is unlocked: the PIN from before, or only starting over. */
+  get needs(): 'pin' | 'reset' | undefined {
+    if (this.#key) return undefined;
+    try {
+      return this.#wrap()?.protection === 'pin' ? 'pin' : 'reset';
+    } catch {
+      return 'reset';
+    }
   }
   #wrap() {
     const raw = this.#storage.getItem(PRIVATE_WRAP_KEY);
@@ -96,8 +127,11 @@ export class PrivateVault implements PrivateStore {
   }
   #openPlain() {
     const wrap = this.#wrap();
-    if (wrap) this.#key = toBytes(wrap.key);
-    else if (this.#writable()) {
+    if (wrap) {
+      const key = toBytes(wrap.key);
+      if (key.length !== 32) throw new Error('Saved private message keys are damaged.');
+      this.#key = key;
+    } else if (this.#writable()) {
       const key = sodium.randombytes_buf(32);
       this.#storage.setItem(
         PRIVATE_WRAP_KEY,
@@ -121,7 +155,12 @@ export class PrivateVault implements PrivateStore {
    * that was cut short. Returns false for keys that an earlier PIN protects.
    */
   unlock(pin: string) {
-    if (!this.protected) {
+    if (this.#key) {
+      this.protect(pin);
+      return true;
+    }
+    if (!this.protected) this.#openPlain();
+    if (this.#key) {
       this.protect(pin);
       return true;
     }

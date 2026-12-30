@@ -1,7 +1,7 @@
 /**
  * Public is open for everyone and is never encrypted (D72). Earlier versions could give it a key.
- * That key is kept for reading, and direct messages, which travel on Public's channel, still use it.
- * The mobile app uses this file too.
+ * That key is kept for reading older messages, and nothing is sent with it. Direct messages, which
+ * travel on Public's channel, have keys of their own (D73). The mobile app uses this file too.
  */
 export const PUBLIC_OPEN_KEY = 'reaper-mesh.public-open.v1';
 export const PUBLIC_CODE_REASON =

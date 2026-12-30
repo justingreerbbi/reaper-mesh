@@ -30,6 +30,8 @@ type Node = {
 };
 type Sent = {
   destination: string;
+  channel: number;
+  parts: string[];
   count: number;
   received: number;
   state: string;
@@ -57,6 +59,10 @@ export class FieldDevice {
   /** Faults for trying recovery: the next save's reply is lost, or the link drops after it commits. */
   nextFault: 'none' | 'lose-result' | 'disconnect' = 'none';
   readOnly = false;
+  /** What this radio sends to one node, for whoever plays that node (private-peers.ts). */
+  onDirect?: (destination: string, channel: number, payloadHex: string) => void;
+  /** Sends the script's direct message, for whoever plays the node it comes from. */
+  directText?: (origin: string, text: string) => void;
   config: Record<string, unknown> = {
     region: 'US',
     label: 'Reaper Dash',
@@ -202,15 +208,12 @@ export class FieldDevice {
         }),
       6000,
     );
-    this.#later(
-      () =>
-        this.receiveRadio({
-          origin: 'node-00000000bb01e7f2',
-          destination: this.id,
-          text: 'Can you confirm your position?',
-        }),
-      11000,
-    );
+    this.#later(() => {
+      const origin = 'node-00000000bb01e7f2',
+        text = 'Can you confirm your position?';
+      if (this.directText) this.directText(origin, text);
+      else this.receiveRadio({ origin, destination: this.id, text });
+    }, 11000);
   }
 
   createPort(): SerialPortLike {
@@ -513,12 +516,15 @@ export class FieldDevice {
     if (!entry) {
       entry = {
         destination: message.destination,
+        channel: message.channel,
+        parts: [],
         count: message.count,
         received: 0,
         state: 'receiving',
       };
       this.#messages.set(message.id, entry);
     }
+    entry.parts[message.part] = message.data;
     entry.received = (entry.received | (2 ** message.part)) >>> 0; // Unsigned: up to 32 chunks.
     if (entry.received === 2 ** entry.count - 1 && entry.state === 'receiving') {
       const sent = entry;
@@ -527,6 +533,8 @@ export class FieldDevice {
       this.#later(() => {
         sent.state = 'transmitted';
         this.#tx++;
+        if (sent.destination !== 'broadcast')
+          this.onDirect?.(sent.destination, sent.channel, sent.parts.join(''));
         if (sent.destination !== 'broadcast')
           this.#later(() => {
             sent.state = 'acknowledged';

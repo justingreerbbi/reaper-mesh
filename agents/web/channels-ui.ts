@@ -38,11 +38,11 @@ import {
   openPage,
   openPageFromComms,
   setView,
+  type Page,
 } from './nav.ts';
 import { saveConfig, UncertainSave, type SaveOutcome } from './config-save.ts';
 import { bindMenu, confirmSheet, downloadBlob, icon, setNotice } from './ui.ts';
 import { qrPixels, qrSvg, readQr } from './qr.ts';
-import { TEAM_PREFIX } from './team.ts';
 
 const CHANNEL_NAME = /^[A-Za-z0-9_-]{1,8}$/;
 const CHANNEL_SLOTS = 8;
@@ -141,7 +141,7 @@ function nameProblem(name: string, others: readonly { name: string }[]) {
 export async function askPublicOpen() {
   const yes = await confirmSheet({
     title: 'Public is open to everyone',
-    body: 'You have a key for Public from an earlier version. Public is no longer encrypted, so anyone nearby can read what you send there. Messages you can already read stay readable, and direct messages still use that key. For a private group, make a new channel instead.',
+    body: 'You have a key for Public from an earlier version. Public is no longer encrypted, so anyone nearby can read what you send there. Messages you can already read stay readable. For a private group, make a new channel instead.',
     confirm: 'Got it',
   });
   if (yes) publicNotice.acknowledge();
@@ -151,17 +151,6 @@ export async function askPublicOpen() {
 /** Asks before sending without encryption where others encrypt, or may. The one way past the block. */
 export async function askSendUnencrypted(destination: string, id: number) {
   if (clearTextBlock(destination, id) === 'public') return askPublicOpen();
-  if (id === 0) {
-    const yes = await confirmSheet({
-      title: 'Send direct messages unencrypted?',
-      body: "Someone here encrypts direct messages with an old Public key that this browser doesn't have. Anyone in range could read what you send, and that person may see it only as a hidden message. For a private conversation, make a new channel instead.",
-      confirm: 'Send unencrypted',
-      danger: true,
-    });
-    if (yes) clearText.allow(0);
-    render();
-    return;
-  }
   const name = table().find(channel => channel.id === id)?.name ?? 'this channel';
   const yes = await confirmSheet({
     title: `Send unencrypted on ${name}?`,
@@ -378,9 +367,7 @@ function renderDetail() {
   element('public-key-card').hidden = !oldKey;
   text(
     'public-key-help',
-    required
-      ? 'This browser has a key for Public from an earlier version. Your direct messages are encrypted with it, and it opens encrypted messages saved here.'
-      : 'This browser has a key for Public from an earlier version. It opens encrypted messages saved here, and nothing is sent with it.',
+    'This browser has a key for Public from an earlier version. It opens older encrypted messages saved here, and nothing is sent with it.',
   );
   element<HTMLButtonElement>('public-key-remove').disabled = !unlocked;
 }
@@ -464,21 +451,36 @@ function stopCamera() {
   element('scan-idle').hidden = false;
 }
 
-let teamCodeHandler: ((value: string) => Promise<void>) | undefined;
-/** Team codes are scanned here too, and handled by the radio network page. */
-export function setTeamCodeHandler(handler: (value: string) => Promise<void>) {
-  teamCodeHandler = handler;
+const codeHandlers = new Map<string, (value: string) => Promise<void>>();
+/** Every kind of code is scanned here. Team, contact and private key codes are handled elsewhere. */
+export function setCodeHandler(prefix: string, handler: (value: string) => Promise<void>) {
+  codeHandlers.set(prefix, handler);
+}
+/** Lets the same code be read again, after someone said no to it. */
+export function rescan() {
+  lastRead = undefined;
+}
+let doneTarget: Page = 'channels';
+/** What a scan did, and where Done goes. */
+export function showScanDone(message: string, target: Page = 'channels') {
+  doneTarget = target;
+  text('scan-done-text', message);
+  element('scan-content').hidden = true;
+  element('scan-done').hidden = false;
+  element<HTMLInputElement>('scan-paste').value = '';
 }
 
 function readCode(value: string | undefined) {
   if (!value || value === lastRead || found) return;
   lastRead = value;
-  if (findCode(value).startsWith(TEAM_PREFIX) && teamCodeHandler) {
-    stopCamera();
-    setNotice('scan-error', undefined);
-    teamCodeHandler(value).catch(error => showError('scan-error', error));
-    return;
-  }
+  const code = findCode(value);
+  for (const [prefix, handler] of codeHandlers)
+    if (code.startsWith(prefix)) {
+      stopCamera();
+      setNotice('scan-error', undefined);
+      handler(value).catch(error => showError('scan-error', error));
+      return;
+    }
   try {
     const code = parseChannelCode(value);
     setNotice('scan-error', undefined);
@@ -551,17 +553,13 @@ async function confirmJoin() {
       openChannelConversation(code.id);
       return;
     }
-    text(
-      'scan-done-text',
+    showScanDone(
       plan.existing && code.key
         ? `Key ${replacing ? 'replaced for' : 'added to'} ${name}.`
         : plan.existing
           ? `Already joined ${name}.`
           : `Joined ${name}${code.key ? ', encrypted' : ''}.`,
     );
-    element('scan-content').hidden = true;
-    element('scan-done').hidden = false;
-    element<HTMLInputElement>('scan-paste').value = '';
   } catch (error) {
     element<HTMLDialogElement>('join-sheet').close();
     found = undefined;
@@ -734,12 +732,11 @@ export function initChannels() {
     () => void askSendUnencrypted('broadcast', selected!),
   );
   element('channel-share-open').addEventListener('click', () => openShare(selected!));
-  // Direct messages still use the old key, so this is the way out for someone whose contacts lack it.
   element('public-key-remove').addEventListener('click', async () => {
     setNotice('channel-error', undefined);
     const yes = await confirmSheet({
       title: 'Remove the old Public key?',
-      body: 'Your direct messages go out unencrypted from then on, so anyone in range can read them. Public is open either way. Messages stay, but ones encrypted with this key can no longer be read here.',
+      body: 'Messages encrypted with this key can no longer be read here. Nothing is sent with it, so your new messages stay the same.',
       confirm: 'Remove key',
       danger: true,
     });
@@ -817,7 +814,7 @@ export function initChannels() {
     lastRead = undefined;
     readCode(element<HTMLInputElement>('scan-paste').value);
   });
-  element('scan-done-close').addEventListener('click', () => openPage('channels'));
+  element('scan-done-close').addEventListener('click', () => openPage(doneTarget));
   element('join-confirm').addEventListener('click', () => void confirmJoin());
   const cancelJoin = () => {
     found = undefined;

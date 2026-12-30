@@ -10,6 +10,7 @@ const PARENT: Partial<Record<Page, Page>> = {
   'channel-share': 'channel',
   'channel-scan': 'channels',
   'team-share': 'network',
+  'private-key': 'private',
 };
 
 let page: Page = 'home';
@@ -17,6 +18,8 @@ let page: Page = 'home';
 let fromComms = false;
 /** The page a link inside another page was followed from, so Back returns there. */
 const cameFrom = new Map<Page, Page>();
+/** Where Back goes from a page opened as a step of another, such as the scanner. */
+let returnTo: Page | undefined;
 const viewHooks: (() => void)[] = [];
 const pageHooks: ((left: Page, entered: Page) => void)[] = [];
 export const currentPage = () => page;
@@ -62,10 +65,17 @@ export function openPageFromComms(target: Page) {
   fromComms = true;
 }
 export const openedFromComms = () => fromComms;
+/** Opens a page as a step of the one showing, so Back returns there. */
+export function openPageOver(target: Page) {
+  const from = page;
+  openPage(target);
+  returnTo = from;
+}
 
 export function openPage(target: Page) {
   const left = page;
   fromComms = false;
+  returnTo = undefined;
   if (left === 'home') cameFrom.delete(target);
   showPage(target);
   document.querySelector<HTMLElement>(`[data-page="${target}"] .page-body`)?.scrollTo({ top: 0 });
@@ -88,7 +98,7 @@ export function backPage() {
     document.getElementById('new-channel')?.focus();
     return;
   }
-  openPage(PARENT[page] ?? cameFrom.get(page) ?? 'home');
+  openPage(returnTo ?? PARENT[page] ?? cameFrom.get(page) ?? 'home');
 }
 
 export function initNavigation() {

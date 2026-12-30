@@ -96,32 +96,19 @@ test('the notice is needed while a PIN hides the key, and asked again if it coul
   assert.equal(new PublicNotice(full).due(true), true);
 });
 
-test('direct messages keep the protection the old Public key gave them', () => {
+test('direct messages have keys of their own, whatever Public has or had', () => {
   const store = memoryStore();
-  const code = savePublicKey(store);
-  const peerStore = memoryStore();
-  savePublicKey(peerStore, { key: code });
-  const mine = open(store);
-  const theirs = open(peerStore);
-  // With or without the notice, since it is only about Public.
-  for (let i = 0; i < 2; i++) {
-    assert.equal(mine.rules.encrypts(PEER, 0), true);
-    assert.equal(mine.rules.clearTextBlock(PEER, 0), undefined);
-    mine.notice.acknowledge();
+  savePublicKey(store);
+  for (const app of [open(store), open()]) {
+    app.guard.sawEncrypted(0);
+    app.guard.sawEncrypted(TEAM);
+    for (const channel of [0, TEAM]) {
+      assert.equal(app.rules.encrypts(PEER, channel), true);
+      // There is no way past it to send one open.
+      assert.equal(app.rules.clearTextBlock(PEER, channel), undefined);
+      assert.equal(app.rules.canSendAgain({ destination: PEER, channel }), true);
+    }
   }
-  const sent = mine.vault.encrypt('meet at 5', 0, ME, PEER);
-  assert.equal(theirs.vault.decrypt(sent, 0, ME, PEER).text, 'meet at 5');
-  assert.equal(open(store).vault.decrypt(sent, 0, ME, PEER).text, 'meet at 5');
-});
-
-test('without the key, a direct message still never goes out in the clear by accident', () => {
-  const { store, rules, guard } = open();
-  assert.equal(rules.clearTextBlock(PEER, 0), undefined);
-  guard.sawEncrypted(0);
-  assert.equal(rules.clearTextBlock(PEER, 0), 'encrypted');
-  assert.equal(open(store).rules.clearTextBlock(PEER, 0), 'encrypted');
-  guard.allow(0);
-  assert.equal(open(store).rules.clearTextBlock(PEER, 0), undefined);
 });
 
 test('encrypted Public messages stay readable with the old key, saved or from an older app', () => {
@@ -146,7 +133,8 @@ test('a message that was encrypted is never offered again in the clear', () => {
   assert.equal(rules.canSendAgain({ destination: 'broadcast', channel: 0 }), true);
   assert.equal(rules.canSendAgain({ ...encrypted, destination: PEER }), true);
   vault.reset(0);
-  assert.equal(rules.canSendAgain({ ...encrypted, destination: PEER }), false);
+  // This goes again under the person's own key, never open.
+  assert.equal(rules.canSendAgain({ ...encrypted, destination: PEER }), true);
 });
 
 test('private channels keep their rules', () => {

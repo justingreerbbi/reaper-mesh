@@ -11,6 +11,8 @@ export const PAGES = [
   'channel',
   'channel-share',
   'channel-scan',
+  'private',
+  'private-key',
   'bluetooth',
   'field-test',
   'diagnostics',
@@ -45,6 +47,7 @@ export type Place = {
 const SECRET_PAGES: Partial<Record<Page, Page>> = {
   'channel-share': 'channel',
   'team-share': 'network',
+  'private-key': 'private',
 };
 
 const isChannel = (value: unknown): value is number =>
