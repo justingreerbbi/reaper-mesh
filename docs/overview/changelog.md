@@ -22,13 +22,19 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Added:** a **+** at the top of Comms, with **Create a channel** and **Join with a code** (D72). A new channel shows
+  its QR code first, then opens its conversation. A joined one opens its conversation.
+- **Changed:** Public is always open and can't be encrypted (D72). Nobody can create, scan or share a key for it. If you
+  have one from an earlier version, the app says so once and sends nothing on Public until you accept. The key is
+  kept, so old messages stay readable, and direct messages still use it. **Remove old key** replaces **Reset Public**.
+- **Removed:** renaming a channel. A channel keeps the name it was created with. None of these three change the firmware or
+  the protocol. Not tested on hardware.
 - **Changed:** apps ask before the first unencrypted message on a channel they have no key for, unless you created or
   joined it without one (D71). Before, a private channel whose key had been erased looked like an open one.
 - **Fixed:** location sharing that is turned off in another app stays off. The portal used to turn it back on within
   seconds. It now stops following that board and says so.
 - **Fixed:** creating a key no longer hides messages you had already read. Later unencrypted messages are still hidden,
-  with **Show** to open one, since it may be a call for help. **Create a key** on Public now asks first, and
-  **Reset Public** keeps the chat.
+  with **Show** to open one, since it may be a call for help.
 - **Fixed:** one missed reply no longer stops the inbox or the Nodes list until the next connection. Both try again
   every 5 seconds, and Comms says when messages were missed.
 - **Fixed:** the field test keeps your place while you stand still.
@@ -41,8 +47,7 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   appears on a private channel that other people already encrypt. No firmware or protocol change. Not tested on hardware.
 - **Removed:** **Require encryption** and **Remove key** on a channel (D69). A channel with a key is now always
   encrypted, and unencrypted messages on it are always rejected. Channels where encryption had been turned off
-  are encrypted again after the update. Public keeps the choice it had, and **Reset Public** still makes it
-  unencrypted, including when encrypted direct messages remain. No firmware or protocol change. Not tested on hardware.
+  are encrypted again after the update. No firmware or protocol change. Not tested on hardware.
 - **Removed:** **Rotate key** on a channel (D68). It changed the key only in the app where it was
   pressed, so everyone else lost the channel until they scanned a new code. To shut someone out, create a
   new channel. Channels whose key was already replaced keep working and their history stays readable.

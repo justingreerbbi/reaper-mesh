@@ -531,8 +531,7 @@ Dec 29 · **Confirmed**. Owner direction. **Require encryption** and **Remove ke
 apps. Turning encryption off sent plain text that other members' apps rejected and strangers could
 read, and showed plain text from anyone as if it came from a member. Every channel with a key is now
 required to be encrypted when its keys load, including where an earlier version had turned that off.
-Public is the exception: an update leaves it as it was, so nobody is cut off, and **Reset Public** is
-the way back to unencrypted. The saved list of encrypted channels stays, because a PIN-locked app
+Public was the exception, and is now never encrypted (D72). The saved list of encrypted channels stays, because a PIN-locked app
 needs it to know which channels are encrypted before it can read the keys.
 
 ### D70. A scanned code can replace a wrong key
@@ -549,10 +548,31 @@ still has that key, but it is never used to send or share. Codes and envelopes d
 Dec 30 · **Adopted**. From the owner-requested review of both apps. An app with no key for a channel cannot
 tell an open channel from a private one whose key was erased, or that another phone added to the board. So
 it asks once before the first unencrypted message, unless the person created or joined the channel without
-a key. Public is exempt, because it is open unless someone encrypts it. The answer is remembered apart from
+a key. Public is exempt, because it is always open (D72). The answer is remembered apart from
 the messages, so deleting them does not change it. An app that had already sent there unencrypted is not asked.
 Two rules follow the same idea. An unencrypted message hidden by a key can still be opened, because
 it may be a call for help. Location sharing turned off on a board from another app stays off.
+
+### D72. Public is always open, channels start from Comms, and names do not change
+Dec 30 · **Confirmed**. Owner direction. Three changes to channels in both apps, with no firmware or
+protocol change. The firmware never knew whether Public was encrypted.
+
+- **Public is never encrypted.** The apps cannot create, scan, import or share a key for it, and always
+  send on it in the clear. A key from an earlier version is kept for reading only. Someone who has one
+  is told once, and nothing goes out on Public until they accept. Unencrypted messages the key had hidden
+  on Public are shown again. A message that was encrypted is never offered again unencrypted.
+- **Direct messages keep the old key.** They travel on channel ID 0, so a Public key also encrypted them,
+  and the app cannot take that away without weakening them. So the rule is about a conversation, not a
+  channel: Public itself is open, and direct messages behave as before. Two people who both hold the old
+  key still write to each other encrypted. Everyone else's direct messages are unencrypted, as they were.
+  Nobody new can get the key, so **Remove old key** replaces Reset Public as the way out for a holder
+  whose contacts lack it. Encrypting direct messages properly needs a design of its own.
+- **Channels start from Comms.** A **+** there offers **Create a channel** and **Join with a code**, using
+  the existing form and scanner. A new channel opens its QR code first, because the others need it, then
+  its conversation. A joined one opens its conversation.
+- **A channel keeps its name.** The web portal's rename is removed, and scanning a code for a channel
+  already on the board does not change its name. The name was only ever local to one board, so renaming
+  left people with different names for the same channel.
 
 ### D34. Optional browser PIN and local wipe
 Nov 2 · **Confirmed**; [D50](#d50-trusted-device-security-model) will require the PIN in team mode
@@ -626,7 +646,7 @@ using the same slot shared a channel.
   accepted. The 32-bit width is fixed by the header; widening it later would need a new radio
   version. IDs are visible on air, like slot numbers were, so they are not secret. Removing a
   channel empties its slot and keeps its history and key in the browser, so an invite restores it.
-  Public cannot be removed, only reset.
+  Public cannot be removed.
 
 Details: [radio configuration](../reference/radio-configuration.md#channel-ids),
 [protocol](../reference/protocol.md#channel-ids-v1-d45),
@@ -650,7 +670,7 @@ latest `main`. See [Development and CI](development.md#github-pages).
 Nov 4 · **Confirmed**. Owner direction: the portal should look like the Reaper Mesh mobile app and support everything it does, including channels and QR creation. This is an owner-directed exception to the pause on new portal features (D37). It adds no firmware, radio or USB change, and no storage or wire format change, so the field qualification plan is unaffected (D41).
 
 - **Same formats.** QR codes carry the existing `RMCH1` invites and `RMKEY1` bundles (D45), so the app and the portal read each other's codes.
-- **Portal features kept.** Search and filters, PIN protection, plugins, recovery tools, renaming a channel and Reset Public have no mobile equivalent and stay.
+- **Portal features kept.** Search and filters, PIN protection, plugins, and recovery tools have no mobile equivalent and stay. Renaming a channel and Reset Public also stayed until D72.
 - **Mobile features adapted.** Following the phone becomes following this browser, with the same limits. Bluetooth scanning becomes the browser's chooser, and USB stays alongside it. Swiping a row becomes a trash button, shown on hover or focus for conversations and always on a touchscreen.
 - **Earlier removals reversed.** Following the app brings back deleting a sent message and a conversation, and a way to show a node on the map from its thread, which the portal removed on November 3. The portal keeps its confirmation before deleting all of a conversation's messages, which the app does not ask for.
 - **Not carried over.** Orientation lock has no equivalent in a browser tab. Keeping the screen on was left out at first because a desktop browser is not mounted on a rig; D59 adds it for a laptop in a vehicle.

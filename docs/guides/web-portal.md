@@ -79,7 +79,8 @@ screen.
 - **Deleting** a message or conversation removes it from this browser only; a message already
   queued may still go out. Deleting a *channel* conversation removes the channel from the board
   too. Public cannot be deleted.
-- A direct message uses Public (channel 0) and its key. You can only message a node that has
+- A direct message uses Public's channel (channel 0). It is encrypted only if this browser has a Public key
+  from an earlier version. You can only message a node that has
   been heard.
 - An encrypted message that cannot be read says why, and is never shown unless it
   authenticated. An unencrypted message on an encrypted channel is hidden until you select **Show**.
@@ -92,10 +93,15 @@ screen.
 
 ## Channels
 
-Open **Device → Channels**.
+The **+** at the top of Comms starts a channel. **Create a channel** asks for its name, shows its QR code for the
+others to scan, and then **Open conversation** goes to it. **Join with a code** opens the scanner and then the
+channel's conversation. Back returns to Comms at any step. Without a device both are off. With all 8 slots in
+use only joining is on, because a code may be for a channel you already have.
+
+For everything else, open **Device → Channels**.
 
 - **New channel** takes a name of up to 8 letters, digits, `-` or `_`, and gets a random channel
-  ID. **Encrypt this channel** is on by default.
+  ID. **Encrypt this channel** is on by default. The name can't be changed later.
 - **Share** shows the channel's QR code (always dark on white), with **Download QR code**,
   **Copy as text** and, where supported, **Share QR code**. If the code includes the key, the
   page warns you: anyone with the code can read the channel. An encrypted channel cannot be shared
@@ -107,9 +113,10 @@ Open **Device → Channels**.
   keeps its history and key in this browser, so rejoining restores them. A channel with a key is
   always encrypted. One without a key has **Create a key**, unless other people already encrypt it.
   Then it asks you to scan their code.
-- **Public** is permanent. You can only share its key, or **Reset Public** to remove the key from
-  this browser, which makes it unencrypted again. The chat stays, but encrypted messages in it can no
-  longer be read here. **Create a key** on Public asks first, because it cuts off everyone without it.
+- **Public** is permanent and always open: anyone nearby can read it. It has no key or code. If this browser
+  has a Public key from an earlier version, Comms asks you to select **Continue…** once before your first
+  message there. Public's page then shows **Old Public key** with **Remove old key…**. Direct messages use that
+  key until you remove it, and messages encrypted with it can no longer be read here afterwards.
 
 Codes are `RMCH1` invites and `RMKEY1` key bundles. See [Security and privacy](security.md).
 

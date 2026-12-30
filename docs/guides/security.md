@@ -60,16 +60,15 @@ Channel encryption keeps message text private between the people who have the ch
 
 **Set it up:**
 
-1. In **Device → Channels**, create a channel with **Encrypt this channel** on (the default),
+1. In **Comms**, select **+** and then **Create a channel**, or use **Device → Channels**. Create it with **Encrypt this channel** on (the default),
    or open an existing channel and select **Create a key**. If other people already encrypt the
    channel, scan their code instead. The app does not offer **Create a key** there, because a new key
    would not match theirs.
-2. Select **Share**. The QR code is an `RMCH1` invite with the channel's ID, name and key.
-3. Others select **Scan a channel QR code**. The key is saved before the channel reaches their
+2. A channel made from Comms shows its code straight away. Otherwise select **Share**. The QR code is an `RMCH1` invite with the channel's ID, name and key.
+3. Others select **+** and then **Join with a code**, or **Scan a channel QR code** in Device. The key is saved before the channel reaches their
    board, so nobody ends up half-joined.
 
-Public has no invite because every board already has it; its share code is an `RMKEY1` key
-bundle. Treat every code as a secret: anyone who sees it, even in a photo, can read the channel.
+Public has no code, because every board already has it and it has no key. Treat every code as a secret: anyone who sees it, even in a photo, can read the channel.
 
 **How it behaves:**
 
@@ -79,8 +78,13 @@ bundle. Treat every code as a secret: anyone who sees it, even in a photo, can r
 - **A channel with a key is always encrypted** (D69). The app sends only encrypted messages on it and
   hides unencrypted ones that arrive after the key, until you select **Show**. Earlier versions could turn this off for a channel. It comes
   back on when the app opens, or when you enter your PIN if you use one.
-- **Public can go back to unencrypted.** **Reset Public** on its page removes its key from that app. If
-  an earlier version left Public unencrypted while keeping its key, it stays that way.
+- **Public is always open** (D72). Anyone nearby can read it, or everyone on your team if your board uses
+  a team network. It can't be given a key. If your app has a Public key from an earlier version, it tells
+  you once and sends nothing on Public until you select **Got it**. The key is kept for reading.
+- **Direct messages** travel over Public's channel ID but are not Public. They are encrypted only if your
+  app and the other person's both hold the same old Public key. Otherwise anyone in range can read them. New devices
+  can't get that key. If someone can't read your direct messages, **Remove old key…** on Public's page
+  makes yours unencrypted. For a private conversation, make a channel for the two of you.
 - **A channel keeps one key for life.** If a code leaks or a phone is lost, create a new channel,
   share its code only with the people you keep, and have everyone remove the old channel. The person
   you shut out keeps the messages they already have, and can still use the old channel with anyone
@@ -90,7 +94,7 @@ bundle. Treat every code as a secret: anyone who sees it, even in a photo, can r
   messages then use the code's key. The old key is kept only for reading messages.
 - **Without the key, sending stops** (D71). An app sends nothing on a channel others are known to encrypt,
   or that you have not said is open, until you choose **Send unencrypted**. Both apps remember this apart
-  from the messages, so deleting them changes nothing. Public is open unless someone encrypts it.
+  from the messages, so deleting them changes nothing. Public is always open, so it is never held up.
 - Earlier versions could replace a channel's key (D68). Channels where that happened still work, and
   their replaced keys are kept so old messages stay readable. The web portal keeps up to 512 keys.
   Past that, the oldest replaced key goes first, and a channel's current key is never dropped.
