@@ -1,7 +1,10 @@
 #include "radio_bus.hpp"
 #include "driver/gpio.h"
+#include "esp_attr.h"
+#include "esp_rom_sys.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include <cstring>
 // The SX1262 is wired as on the V3 (SPI 9/10/11, NSS 8, reset 12, BUSY 13, DIO1 14; TCXO on DIO3 at
@@ -21,6 +24,15 @@ namespace {
 constexpr gpio_num_t kSupply = GPIO_NUM_7;
 constexpr gpio_num_t kControls[] = {GPIO_NUM_2, GPIO_NUM_46};
 constexpr gpio_num_t kTransmitSelect = GPIO_NUM_5;
+
+// Given when the chip has something to report, for the task that shares the radio (D75).
+StaticSemaphore_t signal_memory;
+SemaphoreHandle_t signalled = nullptr;
+void IRAM_ATTR on_signal(void*) {
+  BaseType_t woken = pdFALSE;
+  xSemaphoreGiveFromISR(signalled, &woken);
+  portYIELD_FROM_ISR(woken);
+}
 
 void front_end_on() {
   gpio_set_level(kSupply, 1);
@@ -49,6 +61,13 @@ bool RadioBus::begin() {
   for (const auto pin : kControls)
     if (gpio_set_direction(pin, GPIO_MODE_OUTPUT) != ESP_OK)
       return false;
+  if (!signalled)
+    signalled = xSemaphoreCreateBinaryStatic(&signal_memory);
+  const auto service = gpio_install_isr_service(0);
+  if ((service != ESP_OK && service != ESP_ERR_INVALID_STATE) ||
+      gpio_set_intr_type(GPIO_NUM_14, GPIO_INTR_POSEDGE) != ESP_OK ||
+      gpio_isr_handler_add(GPIO_NUM_14, on_signal, nullptr) != ESP_OK)
+    return false;
   spi_bus_config_t bus{};
   bus.mosi_io_num = 10;
   bus.miso_io_num = 11;
@@ -71,8 +90,14 @@ bool RadioBus::begin() {
 bool RadioBus::ready(std::uint32_t timeout_ms) {
   if (!device_ || failed_)
     return false;
-  const auto deadline = esp_timer_get_time() + std::int64_t(timeout_ms) * 1000;
+  const auto start = esp_timer_get_time();
+  const auto deadline = start + std::int64_t(timeout_ms) * 1000;
   while (gpio_get_level(GPIO_NUM_13)) {
+    // The chip is usually ready well within the 10 ms that giving up the processor costs.
+    if (esp_timer_get_time() - start < 2000) {
+      esp_rom_delay_us(10);
+      continue;
+    }
     if (esp_timer_get_time() >= deadline) {
       failed_ = true;
       off();
@@ -124,6 +149,12 @@ void RadioBus::off() {
 }
 void RadioBus::pause(std::uint32_t ms) {
   vTaskDelay(pdMS_TO_TICKS(ms) ? pdMS_TO_TICKS(ms) : 1);
+}
+void RadioBus::wait(std::uint32_t ms) {
+  xSemaphoreTake(signalled, pdMS_TO_TICKS(ms) + 1);
+}
+void RadioBus::wake() {
+  xSemaphoreGive(signalled);
 }
 void RadioBus::transmitting(bool on) {
   gpio_set_level(kTransmitSelect, on ? 1 : 0);

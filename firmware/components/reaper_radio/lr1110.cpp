@@ -4,9 +4,9 @@
 #include "lr11xx_system.h"
 namespace reaper::radio {
 namespace {
-lr11xx_radio_pkt_params_lora_t packet(std::uint8_t size) {
-  return {8, LR11XX_RADIO_LORA_PKT_EXPLICIT, size, LR11XX_RADIO_LORA_CRC_ON,
-          LR11XX_RADIO_LORA_IQ_STANDARD};
+lr11xx_radio_pkt_params_lora_t packet(std::uint8_t profile, std::uint8_t size) {
+  return {mesh::radio_profile(profile).preamble, LR11XX_RADIO_LORA_PKT_EXPLICIT, size,
+          LR11XX_RADIO_LORA_CRC_ON, LR11XX_RADIO_LORA_IQ_STANDARD};
 }
 // Never returns: continuous receive.
 constexpr std::uint32_t kRxContinuous = 0xffffff;
@@ -36,7 +36,7 @@ mesh::Signal Lr1110::signal() {
       status.snr_pkt_in_db * 4);
 }
 bool Lr1110::listen() {
-  const auto params = packet(mesh::kMaxPacketBytes);
+  const auto params = packet(profile_, mesh::kMaxPacketBytes);
   return check(lr11xx_radio_set_lora_pkt_params(&bus_, &params)) &&
          check(lr11xx_radio_set_rx_with_timeout_in_rtc_step(&bus_, kRxContinuous));
 }
@@ -104,7 +104,7 @@ bool Lr1110::configure(std::uint8_t profile, mesh::TxLevel level, bool boost, bo
   // Semtech's detection thresholds for two symbols at 500 kHz.
   const lr11xx_radio_cad_params_t activity{2, std::uint8_t(fast ? 77 : 79), 10,
                                            LR11XX_RADIO_CAD_EXIT_MODE_STANDBYRC, 0};
-  const auto params = packet(mesh::kMaxPacketBytes);
+  const auto params = packet(profile_, mesh::kMaxPacketBytes);
   // Semtech's recommended high-power PA setting for +22 dBm; lower levels only lower the power.
   const lr11xx_radio_pa_cfg_t pa{LR11XX_RADIO_PA_SEL_HP, LR11XX_RADIO_PA_REG_SUPPLY_VBAT, 0x04,
                                  0x07};
@@ -166,7 +166,7 @@ Start Lr1110::transmit(const std::uint8_t* bytes, std::size_t size, std::uint64_
   if (!budget_.reserve(now, cost(size)))
     return Start::Wait;
   const auto timeout = mesh::airtime_ms(size, mesh::radio_profile(profile_)) + 900;
-  const auto params = packet(static_cast<std::uint8_t>(size));
+  const auto params = packet(profile_, static_cast<std::uint8_t>(size));
   if (!check(lr11xx_system_set_standby(&bus_, LR11XX_SYSTEM_STANDBY_CFG_RC)) ||
       !check(lr11xx_radio_set_lora_pkt_params(&bus_, &params)) ||
       !check(lr11xx_regmem_write_buffer8(&bus_, bytes, static_cast<std::uint8_t>(size))) ||

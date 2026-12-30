@@ -74,11 +74,11 @@ int main(int argc, char** argv) {
     wrong = answer;
     wrong.key.origin = 3;
     CHECK(!walker.receive(wrong, at_walker, 3400));
-    walker.policy(true, kLong, {}, 3500);
-    const auto result = walker.request(id(1), false, 0, 3500);
+    walker.policy(true, kLong, {}, 3700);
+    const auto result = walker.request(id(1), false, 0, 3700);
     CHECK(is(result.state, "lost") && is(result.reason, "no-answer"));
-    CHECK(!walker.receive(answer, at_walker, 3501));  // Too late.
-    CHECK(is(walker.request(id(1), false, 0, 3501).state, "lost"));
+    CHECK(!walker.receive(answer, at_walker, 3701));  // Too late.
+    CHECK(is(walker.request(id(1), false, 0, 3701).state, "lost"));
     // A test that never got onto the air says so.
     CHECK(is(walker.request(id(2), true, kBase, 6000).state, "queued"));
     CHECK(walker.next_tx(6000, test));

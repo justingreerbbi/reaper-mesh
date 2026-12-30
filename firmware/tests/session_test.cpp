@@ -303,6 +303,33 @@ int main(int argc, char** argv) {
     CHECK(session.handle(configure(), reply) && is(reply.fields[p::kResultOutcome], "committed"));
     CHECK(session.handle(sync(), reply) && reply.fields[p::kSnapshotRevision].number == 1);
     CHECK(is(reply.fields[p::kSnapshotLabel], "native session"));
+  } else if (scenario == "networks") {
+    // Only a board that can share its radio offers the switch, reports it or accepts it.
+    CHECK(!(reply.fields[p::kWelcomeFeatures].number & 1048576));
+    CHECK(session.handle(sync(), reply) && !reply.fields[p::kSnapshotOtherNetworks].present);
+    const auto change = [](const char* id) {
+      auto request = configure("link-A", id);
+      num(request.fields[p::kConfigureOtherNetworks], 1);
+      return request;
+    };
+    CHECK(session.handle(change("agent-A:1"), reply) &&
+          is(reply.fields[p::kResultOutcome], "rejected") && store.writes == 0);
+    Store able_store;
+    d::Configuration able_authority(able_store, text<64>("boot-A"));
+    d::RadioInfo info{};
+    info.other_networks = true;
+    d::Session able(able_authority, text<64>("device-A"), text<64>("boot-A"), nullptr, &info);
+    CHECK(able.handle(hello(), reply) && (reply.fields[p::kWelcomeFeatures].number & 1048576));
+    // The agent's clock is kept with the board's time for it.
+    auto timed = sync();
+    num(timed.fields[p::kSyncTime], 1798650000);
+    able.tick(5000);
+    CHECK(able.handle(timed, reply) && reply.fields[p::kSnapshotOtherNetworks].number == 0);
+    CHECK(info.unix_time == 1798650000 && info.unix_time_at == 5000);
+    CHECK(able.handle(change("agent-A:1"), reply) &&
+          is(reply.fields[p::kResultOutcome], "committed"));
+    CHECK(able.handle(sync(), reply) && reply.fields[p::kSnapshotOtherNetworks].number == 1 &&
+          info.unix_time == 1798650000);
   } else if (scenario == "boost") {
     // Features report levels always, and boost only for a board that has it.
     CHECK(reply.fields[p::kWelcomeFeatures].number & 2048);

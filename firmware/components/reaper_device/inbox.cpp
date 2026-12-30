@@ -47,6 +47,10 @@ bool Inbox::append(const Text<64>& origin, const Text<64>& id, const Text<64>& d
   std::memcpy(item.bytes.data(), bytes, size);
   return true;
 }
+bool Inbox::next_replaces_own() const {
+  const auto& item = items_[sequence_ % items_.size()];
+  return item.used && (item.origin.length < 5 || std::memcmp(item.origin.bytes.data(), "mesh", 4));
+}
 const InboxItem* Inbox::find(std::uint32_t sequence) const {
   for (const auto& item : items_)
     if (item.used && item.sequence == sequence)

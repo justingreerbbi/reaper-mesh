@@ -20,6 +20,16 @@ export function readLed(value: { ledEnabled?: number }): boolean | undefined {
   if (value.ledEnabled !== 0 && value.ledEnabled !== 1) throw new Error('invalid LED setting');
   return value.ledEnabled === 1;
 }
+/** Public on Meshtastic and MeshCore too (D75). Omitting the field keeps the device's value. */
+export function otherNetworksFields(value?: boolean) {
+  return value === undefined ? {} : { otherNetworks: Number(value) };
+}
+export function readOtherNetworks(value: { otherNetworks?: number }): boolean | undefined {
+  if (value.otherNetworks === undefined) return;
+  if (value.otherNetworks !== 0 && value.otherNetworks !== 1)
+    throw new Error('invalid other networks setting');
+  return value.otherNetworks === 1;
+}
 export function readScreen(value: {
   screenTimeout?: number;
   screenWake?: number;

@@ -37,6 +37,10 @@ bool RadioBus::reset() {
 }
 void RadioBus::off() {}
 void RadioBus::pause(std::uint32_t) {}
+#ifdef REAPER_OTHER_NETWORKS
+void RadioBus::wait(std::uint32_t) {}
+void RadioBus::wake() {}
+#endif
 bool RadioBus::transfer(const std::uint8_t* tx, std::uint8_t* rx, std::size_t size) {
   if (failure)
     return false;
@@ -146,7 +150,8 @@ int main(int argc, char** argv) {
                           scenario == "privacy" || scenario == "noboot" || scenario == "identity" ||
                           scenario == "unset" || scenario == "teamrelay" ||
                           scenario == "detached" || scenario == "rotation" ||
-                          scenario == "linktest" || scenario == "longrange");
+                          scenario == "linktest" || scenario == "longrange" ||
+                          scenario == "networks");
   service.begin();
   CHECK(info.probe);
   d::Snapshot config{};
@@ -181,6 +186,101 @@ int main(int argc, char** argv) {
     std::cout << "ok detached\n";
     return 0;
   }
+#ifdef REAPER_OTHER_NETWORKS
+  if (scenario == "networks") {
+    CHECK(info.other_networks && !service.radio().sharing());
+    unsigned submitted = 0;
+    const auto submit = [&](const char* body, const char* to, std::uint64_t now) {
+      const auto id = "agent:" + std::to_string(++submitted);
+      return messages
+                 .submit(text<64>("agent"), text<75>(id.c_str()), 0, text<64>(to), 0, 1,
+                         reinterpret_cast<const std::uint8_t*>(body), std::strlen(body), now)
+                 .state == d::MessageState::Queued;
+    };
+    // Runs the radio until everything is sent, and counts the frames on each network.
+    std::uint64_t now = 10;
+    std::array<std::vector<std::vector<std::uint8_t>>, 3> frames{};
+    const auto run = [&] {
+      for (auto& list : frames)
+        list.clear();
+      for (unsigned i = 0; i < 400; ++i, now += 10) {
+        transmitted = false;
+        service.tick(&config, now);
+        if (transmitted) {
+          frames[modulation == 7 ? 2 : sent[0] == 0xff ? 1 : 0].push_back(sent);
+          irq = 1;
+        }
+        service.radio().run(now);
+      }
+    };
+    // Off, Public stays on this network.
+    CHECK(submit("hello", "broadcast", now));
+    run();
+    CHECK(frames[0].size() == 1 && frames[1].empty() && frames[2].empty());
+    config.settings.other_networks = true;
+    config.settings.label = text<64>("Base");
+    ++config.revision;
+    service.tick(&config, now);
+    CHECK(service.radio().sharing());
+    CHECK(submit("hello again", "broadcast", now));
+    run();
+    // Its name goes to Meshtastic along with the first message.
+    CHECK(frames[0].size() == 1 && frames[1].size() == 2 && frames[2].size() == 1);
+    m::OtherNetworks stranger(77, nonce_seed);
+    m::OtherMessage message{};
+    const auto& core = frames[2][0];
+    CHECK(stranger.receive(m::Net::MeshCore, core.data(), core.size(), 1, message));
+    CHECK(std::string(message.text.begin(), message.text.begin() + message.size) ==
+          "Base: hello again");
+    // Nothing else leaves: not a direct message, a map item or a code pasted by mistake.
+    CHECK(submit("secret", "node-0000000000000009", now));
+    CHECK(submit("RMAP1:{}", "broadcast", now) && submit("RMTEAM2.abc", "broadcast", now));
+    run();
+    CHECK(frames[0].size() >= 3 && frames[1].empty() && frames[2].empty());
+    // What strangers say on Public reaches the inbox, once, with their network's name.
+    m::OtherFrame frame{};
+    CHECK(m::OtherNetworks::meshcore_text(reinterpret_cast<const std::uint8_t*>("hi"), 2, "Ann", 5,
+                                          frame));
+    const auto deliver = [&](unsigned network) {
+      for (unsigned i = 0; i < 6; ++i, now += 10) {
+        service.radio().run(now);
+        if ((modulation == 7 ? 2u : 1u) == network) {
+          irq = 0x180;  // A signal, and then the frame.
+          service.radio().run(now + 1);
+          received.assign(frame.bytes.begin(), frame.bytes.begin() + frame.size);
+          irq = 2;
+          service.radio().run(now + 2);
+          service.tick(&config, now + 3);
+          return true;
+        }
+      }
+      return false;
+    };
+    const auto before = inbox.latest();
+    CHECK(deliver(2) && inbox.latest() == before + 1);
+    const auto* item = inbox.find(inbox.latest());
+    CHECK(item && !item->channel && item->size == 7 &&
+          !std::memcmp(item->bytes.data(), "Ann: hi", 7));
+    CHECK(!std::memcmp(item->origin.bytes.data(), "meshcore-", 9) && item->origin.length == 17);
+    CHECK(deliver(2) && inbox.latest() == before + 1);
+    // With no agent attached, strangers cannot push out messages sent to this board.
+    for (unsigned i = 0; i < d::Inbox::kCapacity; ++i) {
+      CHECK(!inbox.next_replaces_own());
+      const auto id = "own-" + std::to_string(i);
+      const std::uint8_t body = 'x';
+      CHECK(inbox.append(text<64>("node-0000000000000002"), text<64>(id.c_str()),
+                         text<64>("broadcast"), 0, &body, 1));
+    }
+    CHECK(inbox.next_replaces_own());
+    // A team's Public stays inside the team, and so does everything else on Fast.
+    config.settings.radio.profile = m::kFastProfile;
+    ++config.revision;
+    service.tick(&config, now);
+    CHECK(!service.radio().sharing());
+    std::cout << "ok networks\n";
+    return 0;
+  }
+#endif
   if (scenario == "longrange") {
     // The radio is set up for the stored preset, and a change of preset cancels what was queued.
     CHECK(info.reason.length == 5 && modulation == 11);
@@ -198,11 +298,11 @@ int main(int argc, char** argv) {
     messages.tick(61000);
     service.tick(&config, 4500);
     CHECK(!transmitted);
-    service.tick(&config, 6300);
+    service.tick(&config, 6800);
     CHECK(transmitted && messages.query(text<75>("agent:1")).state == d::MessageState::Transmitted);
     config.settings.radio.profile = m::kFastProfile;
     ++config.revision;
-    service.tick(&config, 6400);
+    service.tick(&config, 6900);
     CHECK(modulation == 7 && messages.query(text<75>("agent:1")).state == d::MessageState::Failed);
     std::cout << "ok longrange\n";
     return 0;

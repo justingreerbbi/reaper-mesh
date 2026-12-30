@@ -1,6 +1,8 @@
 import { positionFields, readPosition, validPosition } from '../protocol/position-config.ts';
 import {
   ledFields,
+  otherNetworksFields,
+  readOtherNetworks,
   readLed,
   readScreen,
   screenFields,
@@ -296,6 +298,10 @@ export class Connection {
   get supportsLed() {
     return !!((this.capabilities?.features ?? 0) & 131072);
   }
+  /** Public can also use Meshtastic's and MeshCore's public channels (D75). */
+  get supportsOtherNetworks() {
+    return !!((this.capabilities?.features ?? 0) & 1048576);
+  }
   get supportsDiscovery() {
     return (
       this.capabilities?.discoveryVersion === 1 &&
@@ -404,6 +410,11 @@ export class Connection {
       throw new Error('unsupported or invalid screen settings');
     if (config.led !== undefined && (!this.supportsLed || typeof config.led !== 'boolean'))
       throw new Error('unsupported or invalid LED setting');
+    if (
+      config.otherNetworks !== undefined &&
+      (!this.supportsOtherNetworks || typeof config.otherNetworks !== 'boolean')
+    )
+      throw new Error('unsupported or invalid other networks setting');
     if (config.discovery && (!this.supportsDiscovery || !validDiscovery(config.discovery)))
       throw new Error('unsupported or invalid discovery settings');
     if (config.radio && (this.radioBlockReason || !validRadio(config.radio, config.region)))
@@ -432,6 +443,7 @@ export class Connection {
       ...radioFields(config.radio),
       ...screenFields(config.screen),
       ...ledFields(config.led),
+      ...otherNetworksFields(config.otherNetworks),
     } as Message);
     const command = this.commands.submit(config, now);
     this.#commandDevices.set(command.id, this.device!);
@@ -732,7 +744,7 @@ export class Connection {
       this.#deadline = this.#now + 5000;
     } else if (message.type === 'snapshot' || message.type === 'event') {
       if (message.boot !== this.sync.boot) return;
-      let position, screen, led;
+      let position, screen, led, otherNetworks;
       try {
         if (this.supportsPosition) position = readPosition(message);
       } catch {
@@ -751,6 +763,12 @@ export class Connection {
         this.close('invalid-led-setting');
         return;
       }
+      try {
+        if (this.supportsOtherNetworks) otherNetworks = readOtherNetworks(message);
+      } catch {
+        this.close('invalid-other-networks-setting');
+        return;
+      }
       const value = {
         ...message,
         session: this.sync.session,
@@ -760,6 +778,7 @@ export class Connection {
           ...(position ? { position } : {}),
           ...(screen ? { screen } : {}),
           ...(led !== undefined ? { led } : {}),
+          ...(otherNetworks !== undefined ? { otherNetworks } : {}),
           ...(message.beacon !== undefined &&
           message.respond !== undefined &&
           message.beaconInterval !== undefined &&
@@ -845,7 +864,14 @@ export class Connection {
       this.#radioPending = 0;
       this.#nextRadio = this.#now;
       this.#request = this.sync.snapshotRequest;
-      this.#send({ type: 'sync', link: this.#link, boot: this.sync.boot!, request: this.#request });
+      this.#send({
+        type: 'sync',
+        link: this.#link,
+        boot: this.sync.boot!,
+        request: this.#request,
+        // Boards have no clock, and MeshCore's messages carry the time.
+        ...(this.supportsOtherNetworks ? { time: Math.floor(Date.now() / 1000) } : {}),
+      });
     }
   }
 
@@ -863,6 +889,7 @@ export class Connection {
       ...radioFields(command.config.radio),
       ...screenFields(command.config.screen),
       ...ledFields(command.config.led),
+      ...otherNetworksFields(command.config.otherNetworks),
     } as Message);
   }
 

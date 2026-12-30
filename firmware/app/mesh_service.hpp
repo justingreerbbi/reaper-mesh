@@ -12,6 +12,9 @@
 #ifdef REAPER_TBEAM_V12
 #include "reaper/sx1276.hpp"
 #endif
+#ifdef REAPER_OTHER_NETWORKS
+#include "shared_radio.hpp"
+#endif
 #include "reaper/session.hpp"
 #include "reaper/network.hpp"
 #include "reaper/mesh.hpp"
@@ -21,6 +24,8 @@ class MeshService {
   using Driver = reaper::radio::Sx1276;
 #elif defined(REAPER_T1000_E)
   using Driver = reaper::radio::Lr1110;
+#elif defined(REAPER_OTHER_NETWORKS)
+  using Driver = SharedRadio;
 #else
   using Driver = reaper::radio::Radio;
 #endif
@@ -30,6 +35,7 @@ class MeshService {
               bool antenna_verified = false);
   reaper::device::Discovery& discovery() { return discovery_; }
   reaper::device::LinkTest& link_test() { return link_test_; }
+  Driver& radio() { return radio_; }
   void begin();
   // `attached` means an agent is connected. Without one, the radio relays and sends nothing of its
   // own (D50).
@@ -52,8 +58,15 @@ class MeshService {
   reaper::device::Discovery discovery_;
   reaper::device::LinkTest link_test_;
   // Who the frame being sent belongs to.
-  enum class Sender : std::uint8_t { Mesh, Discovery, LinkTest } sender_ = Sender::Mesh;
+  enum class Sender : std::uint8_t { Mesh, Discovery, LinkTest, Other } sender_ = Sender::Mesh;
   void sent(bool success, std::uint64_t now);
+#ifdef REAPER_OTHER_NETWORKS
+  // Public on Meshtastic and MeshCore (D75), only while the switch is on.
+  reaper::mesh::OtherNetworks other_;
+  bool sharing_ = false;
+  void hear_others(std::uint64_t now, bool attached);
+  void send_public(const reaper::device::MessageRecord&, std::uint64_t now);
+#endif
   reaper::device::Settings settings_{};
   bool configured_ = false, pending_ = false, tx_ = false;
   reaper::mesh::Frame frame_{};

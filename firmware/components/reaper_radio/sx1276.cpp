@@ -64,7 +64,7 @@ bool Sx1276::configure(std::uint8_t profile, mesh::TxLevel level, bool boost, bo
       !write(0x0c, 0x23) || !write(0x0e, 0) || !write(0x0f, 0) || !write(0x11, 0) ||
       !write(0x1d, 0x92) ||
       !write(0x1e, std::uint8_t(mesh::radio_profile(profile).spreading_factor << 4 | 4)) ||
-      !write(0x26, 0x04) || !write(0x20, 0) || !write(0x21, 8) ||
+      !write(0x26, 0x04) || !write(0x20, 0) || !write(0x21, mesh::radio_profile(profile).preamble) ||
       !write(0x23, mesh::kMaxPacketBytes) ||
       // Bit 7 set is the reset value, and errata 2.3 asks for it at 500 kHz. Clearing it left the
       // receiver set up for a narrower bandwidth than it uses.

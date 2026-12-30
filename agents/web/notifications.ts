@@ -4,7 +4,14 @@
  * notification plugin); there is no push service, so nothing arrives while the page is closed and
  * nothing about them leaves this computer. Same wording and setting as the mobile app.
  */
-import { canonicalNode, channelLabel, distinctLabel, type ChannelName } from './conversations.ts';
+import {
+  canonicalNode,
+  channelLabel,
+  distinctLabel,
+  plainName,
+  type ChannelName,
+} from './conversations.ts';
+import { otherMessage } from './other-networks.ts';
 
 export type Level = 'sender' | 'full' | 'off';
 
@@ -31,11 +38,14 @@ export function alertFor(
 ): Alert | undefined {
   if (level === 'off') return undefined;
   const direct = !!item.destination && item.destination !== 'broadcast';
-  const sender = distinctLabel(
-    context.nodes.find(node => canonicalNode(node.node) === canonicalNode(item.origin))?.name,
-    item.origin,
-    context.nodes,
-  );
+  const other = otherMessage(item.origin, item.text);
+  const sender = other
+    ? `${plainName(other.name) || 'Unknown'} via ${other.network}`
+    : distinctLabel(
+        context.nodes.find(node => canonicalNode(node.node) === canonicalNode(item.origin))?.name,
+        item.origin,
+        context.nodes,
+      );
   const where = channelLabel(context.channels, item.channel);
   const full = level === 'full';
   return {
@@ -45,7 +55,7 @@ export function alertFor(
         ? item.text
         : 'New message'
       : full
-        ? `${sender}: ${item.text}`
+        ? `${sender}: ${other?.text ?? item.text}`
         : `New message from ${sender}`,
     // A direct message's conversation is the sender; a channel's is broadcast on that channel.
     destination: direct ? item.origin : 'broadcast',

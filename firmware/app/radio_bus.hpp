@@ -13,6 +13,11 @@ class RadioBus : public reaper::radio::Bus {
 #ifdef REAPER_HELTEC_V4
   void transmitting(bool) override;
 #endif
+#ifdef REAPER_OTHER_NETWORKS
+  // Waits until the chip signals on DIO1, wake() is called, or this long has passed.
+  void wait(std::uint32_t ms);
+  void wake();
+#endif
   std::uint8_t last_command() const { return last_command_; }
 
  private:

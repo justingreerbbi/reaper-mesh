@@ -79,6 +79,9 @@ struct Settings {
   ScreenSettings screen{};
   // Board-local status LED (D53), off by default. It never changes what the radio sends.
   bool led = false;
+  // Also use Meshtastic's and MeshCore's default public channels for Public (D75). Off by default,
+  // because a radio that takes turns between networks misses messages.
+  bool other_networks = false;
   PositionSettings position{};
   DiscoverySettings discovery{};
   RadioSettings radio{};
@@ -95,7 +98,7 @@ struct Command {
   std::uint32_t expected_revision = 0;
   Settings settings{};
   bool has_radio = false, has_discovery = false, has_position = false, has_screen = false,
-       has_led = false;
+       has_led = false, has_other_networks = false;
 };
 enum class Outcome { Committed, Conflict, Rejected, Unknown };
 struct Result {

@@ -44,6 +44,8 @@ export type SettingsDraft = Readonly<{
   discovery?: DiscoveryConfig;
   screen?: ScreenConfig;
   led?: boolean;
+  /** Part of the Radio section. */
+  otherNetworks?: boolean;
 }>;
 
 /** What can be written back. Sections the firmware can't accept are left out, which keeps them. */
@@ -88,6 +90,7 @@ export function draftFrom(config: Config, followsBrowser: boolean): SettingsDraf
     ...(config.discovery ? { discovery: config.discovery } : {}),
     ...(config.screen ? { screen: config.screen } : {}),
     ...(config.led === undefined ? {} : { led: config.led }),
+    ...(config.otherNetworks === undefined ? {} : { otherNetworks: config.otherNetworks }),
   };
 }
 
@@ -123,13 +126,14 @@ export function changedSections(draft: SettingsDraft, saved: SettingsDraft): Sec
   const changed: Record<Section, boolean> = {
     identity: draft.label !== saved.label || draft.region !== saved.region,
     radio:
-      !!draft.radio &&
-      !!saved.radio &&
-      (draft.radio.mode !== saved.radio.mode ||
-        draft.radio.level !== saved.radio.level ||
-        draft.radio.boost !== saved.radio.boost ||
-        draft.radio.preset !== saved.radio.preset ||
-        draft.radio.relay !== saved.radio.relay),
+      (!!draft.radio &&
+        !!saved.radio &&
+        (draft.radio.mode !== saved.radio.mode ||
+          draft.radio.level !== saved.radio.level ||
+          draft.radio.boost !== saved.radio.boost ||
+          draft.radio.preset !== saved.radio.preset ||
+          draft.radio.relay !== saved.radio.relay)) ||
+      (draft.otherNetworks ?? false) !== (saved.otherNetworks ?? false),
     position:
       !!draft.position && !!saved.position && positionChanged(draft.position, saved.position),
     discovery:
@@ -166,6 +170,9 @@ export function rebaseDraft(
     ...latest,
     ...(keep('identity') ? { label: draft.label, region: draft.region } : {}),
     ...(keep('radio') && draft.radio ? { radio: draft.radio } : {}),
+    ...(keep('radio') && draft.otherNetworks !== undefined
+      ? { otherNetworks: draft.otherNetworks }
+      : {}),
     ...(keep('position') && draft.position ? { position: draft.position } : {}),
     ...(keep('discovery') && draft.discovery ? { discovery: draft.discovery } : {}),
     ...(keep('screen') && draft.screen ? { screen: draft.screen } : {}),
@@ -197,7 +204,12 @@ export function draftProblem(draft: SettingsDraft, maxLabelBytes: number): strin
 export function configFrom(
   draft: SettingsDraft,
   writable: Config,
-  supports: Readonly<{ boost: boolean; led: boolean; presets: boolean }>,
+  supports: Readonly<{
+    boost: boolean;
+    led: boolean;
+    presets: boolean;
+    otherNetworks?: boolean;
+  }>,
 ): Config {
   const { region } = draft;
   let radio = writable.radio;
@@ -237,6 +249,9 @@ export function configFrom(
     ...(discovery ? { discovery } : {}),
     ...(screen ? { screen } : {}),
     ...(supports.led && draft.led !== undefined ? { led: draft.led } : {}),
+    ...(supports.otherNetworks && draft.otherNetworks !== undefined
+      ? { otherNetworks: draft.otherNetworks }
+      : {}),
   };
 }
 

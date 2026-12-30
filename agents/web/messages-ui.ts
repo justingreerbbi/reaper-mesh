@@ -32,6 +32,7 @@ import {
   conversationKey,
   canonicalNode,
   distinctLabel,
+  plainName,
   shortNode,
   ConversationDrafts,
   channelLabel,
@@ -90,6 +91,12 @@ import {
 import { PRIVATE_NOTES, privateText } from './private-words.ts';
 import { personName, renderThreadPrivate, scanContact } from './private-ui.ts';
 import { isPublic } from './public-open.ts';
+import {
+  OTHER_NETWORKS_REMINDER,
+  otherMessage,
+  otherNetworksLimit,
+  usesOtherNetworks,
+} from './other-networks.ts';
 import { bindMenu, confirmSheet, icon, setNotice } from './ui.ts';
 import { alertFor, Announcer, away, show as showAlerts, type Alert } from './notifications.ts';
 
@@ -696,13 +703,20 @@ export function renderMessages() {
   const selectedChannel = Number(channel.value),
     direct = isDirect(destination.value),
     encryptedRequired = encrypts(destination.value, selectedChannel);
+  // Set by the connected board, so a saved conversation without one shows no reminder.
+  const onOtherNetworks =
+    ready && isPublic(destination.value, selectedChannel) && usesOtherNetworks(connection);
+  text('message-other-networks', onOtherNetworks ? OTHER_NETWORKS_REMINDER : '');
+  element('message-other-networks').hidden = !onOtherNetworks;
   const maxBytes = direct
     ? MAX_PRIVATE_TEXT_BYTES
     : encryptedRequired
       ? 1024 - ENCRYPTED_HEADER_BYTES - ENCRYPTED_TAG_BYTES
-      : 1024;
+      : onOtherNetworks
+        ? otherNetworksLimit(connection.sync.config?.label ?? '')
+        : 1024;
   const count = element('message-bytes');
-  count.hidden = bytes <= maxBytes - 200;
+  count.hidden = bytes <= maxBytes - Math.min(200, maxBytes / 2);
   count.toggleAttribute('data-over', bytes > maxBytes);
   count.textContent = String(maxBytes - bytes);
   if (channel.dataset.names !== JSON.stringify(names)) {
@@ -995,14 +1009,21 @@ export function renderMessages() {
   for (const m of messages) {
     const row = document.createElement('li');
     row.className = `message-row ${m.direction}`;
+    const other =
+      m.direction === 'incoming' && !m.received?.payloadHex
+        ? otherMessage(m.origin, m.text)
+        : undefined;
     if (m.direction === 'incoming' && destination.value === 'broadcast') {
       const sender = document.createElement('span');
       sender.className = 'message-sender';
-      sender.textContent = distinctLabel(
-        nodeCache.nodes.find(n => canonicalNode(n.node) === canonicalNode(m.origin))?.name,
-        m.origin,
-        nodeCache.nodes,
-      );
+      sender.textContent = other
+        ? `${plainName(other.name) || 'Unknown'} via ${other.network}`
+        : distinctLabel(
+            nodeCache.nodes.find(n => canonicalNode(n.node) === canonicalNode(m.origin))?.name,
+            m.origin,
+            nodeCache.nodes,
+          );
+      if (other) sender.title = 'Anyone on that network can use any name.';
       row.append(sender);
     }
     const state = (m.received ?? m.entry)?.encryptionState;
@@ -1043,7 +1064,7 @@ export function renderMessages() {
     else {
       const content = document.createElement('p');
       content.className = 'message-text';
-      content.textContent = m.text;
+      content.textContent = other?.text ?? m.text;
       bubble.append(content);
     }
     const meta = document.createElement('div');

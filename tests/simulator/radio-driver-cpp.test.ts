@@ -43,6 +43,7 @@ execFileSync(
     '-Ifirmware/components/reaper_protocol/include',
     '-Ifirmware/components/reaper_mesh/include',
     '-Ifirmware/components/reaper_radio/include',
+    '-Ifirmware/components/reaper_crypto/include',
     '-Ifirmware/components/reaper_radio/vendor',
     'firmware/components/reaper_protocol/protocol.cpp',
     'firmware/components/reaper_mesh/radio_packet.cpp',
@@ -63,6 +64,8 @@ for (const [scenario, description] of Object.entries({
   range: 'sets up Long range and gives each frame its own transmit limit',
   channel: 'waits for frames on air, and never for good',
   settings: 'reads its settings back, and stops when one was lost',
+  sharing:
+    'takes turns between networks, stays for a signal, and sends on the right one after a check',
   quiet: 'sets the receiver up again after a quiet minute, never over a frame or an answer',
   faults: 'fails closed on calibration, SPI and busy faults without false TX success',
 })) {

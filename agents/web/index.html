@@ -288,6 +288,7 @@
               <p id="thread-other-key" class="notice" data-tone="warn" hidden></p>
               <p id="thread-private" class="notice" data-tone="warn" role="status" hidden></p>
               <p id="message-support" class="composer-note small" data-tone="warn"></p>
+              <p id="message-other-networks" class="composer-note small" hidden></p>
               <div class="composer-actions">
                 <button id="message-scan" class="compact" type="button" hidden>
                   <i data-icon="scan-line"></i>Scan its code
@@ -912,6 +913,22 @@
                     </select>
                   </div>
                   <p id="radio-range-warning" class="notice" data-tone="warn" hidden></p>
+                  <label id="radio-other-networks-row" class="toggle-row" hidden>
+                    <span
+                      ><span>Meshtastic and MeshCore on Public</span
+                      ><small class="muted"
+                        >Also send and receive Public on their default public channels.</small
+                      ></span
+                    >
+                    <input id="radio-other-networks" type="checkbox" />
+                  </label>
+                  <p
+                    id="radio-other-networks-warning"
+                    class="notice"
+                    data-tone="warn"
+                    role="status"
+                    hidden
+                  ></p>
                   <button class="setting-row inset" data-page-target="network" type="button">
                     <span class="setting-icon"><i data-icon="lock"></i></span>
                     <span class="setting-text"

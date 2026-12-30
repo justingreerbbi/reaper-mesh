@@ -1,4 +1,5 @@
 #include "reaper/crypto.hpp"
+#include "mbedtls/aes.h"
 #include "mbedtls/ccm.h"
 #include "mbedtls/md.h"
 namespace reaper::crypto {
@@ -37,6 +38,22 @@ bool aes256_ccm_open(const Key& key, const std::uint8_t* nonce, const std::uint8
                   mbedtls_ccm_auth_decrypt(&context, size, nonce, kCcmNonceBytes, aad, aad_size,
                                            cipher, plain, tag, kCcmTagBytes) == 0;
   mbedtls_ccm_free(&context);
+  return ok;
+}
+bool aes128_encrypt(const Key128& key, const std::uint8_t* in, std::uint8_t* out) {
+  mbedtls_aes_context context;
+  mbedtls_aes_init(&context);
+  const bool ok = mbedtls_aes_setkey_enc(&context, key.data(), 128) == 0 &&
+                  mbedtls_aes_crypt_ecb(&context, MBEDTLS_AES_ENCRYPT, in, out) == 0;
+  mbedtls_aes_free(&context);
+  return ok;
+}
+bool aes128_decrypt(const Key128& key, const std::uint8_t* in, std::uint8_t* out) {
+  mbedtls_aes_context context;
+  mbedtls_aes_init(&context);
+  const bool ok = mbedtls_aes_setkey_dec(&context, key.data(), 128) == 0 &&
+                  mbedtls_aes_crypt_ecb(&context, MBEDTLS_AES_DECRYPT, in, out) == 0;
+  mbedtls_aes_free(&context);
   return ok;
 }
 }  // namespace reaper::crypto

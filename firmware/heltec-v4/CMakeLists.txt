@@ -4,6 +4,12 @@ set(IDF_TARGET esp32s3)
 # feeds a front-end amplifier. Heltec measured +28.7 dBm out at a setting of +18 and 0.3 dB more at
 # +22, so High stops at +18 (D67).
 add_compile_definitions(REAPER_HELTEC_V4=1 REAPER_USB_SERIAL_JTAG=1 REAPER_SX1262_MAX_DBM=18)
+# This board can also use Meshtastic's and MeshCore's public channels (D75).
+add_compile_definitions(REAPER_OTHER_NETWORKS=1)
+# Bench builds only: the radio status reason carries how well the radio shares its time.
+if(REAPER_SHARE_COUNTS)
+  add_compile_definitions(REAPER_SHARE_COUNTS=1)
+endif()
 # tools/build-firmware.sh sets this for the desk relay test build only.
 if(REAPER_TEST_RELAYED_ONLY)
   add_compile_definitions(REAPER_TEST_RELAYED_ONLY=1)
