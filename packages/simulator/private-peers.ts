@@ -1,4 +1,3 @@
-import type { FieldDevice } from './field-device.ts';
 import type { NoisePrimitives } from '../agent-core/noise.ts';
 import { PrivateMessages, type ReceivedItem } from '../agent-core/private-messages.ts';
 import type { StoreSection } from '../agent-core/private-store.ts';
@@ -17,23 +16,36 @@ class VolatileStore {
     this.#sections.set(section, value);
   }
 }
+/** The simulated radio they are heard on. */
+type PeerRadio = {
+  readonly id: string;
+  onDirect?: (destination: string, channel: number, payloadHex: string) => void;
+  directText?: (origin: string, text: string) => void;
+  receiveRadio(message: {
+    origin: string;
+    destination: string;
+    channel: number;
+    payloadHex: string;
+  }): void;
+};
 type Peer = { node: string; app: PrivateMessages; received: ReceivedItem[] };
 
 /**
  * Plays the other people of a simulated radio, each running the real private message code, so a
  * demo goes through the same key swap, messages and receipts as two boards would. Nothing is saved.
+ * The mobile app's demo uses this file too.
  */
 export class PrivatePeers {
-  #device: FieldDevice;
+  #device: PeerRadio;
   #peers: Peer[];
   #count = 0;
 
-  constructor(device: FieldDevice, crypto: NoisePrimitives, nodes = PEERS_WITH_APPS) {
+  constructor(device: PeerRadio, crypto: NoisePrimitives, nodes = PEERS_WITH_APPS) {
     this.#device = device;
-    this.#peers = nodes.map(node => {
+    this.#peers = nodes.map((node, index) => {
       const app = new PrivateMessages(crypto, new VolatileStore());
-      app.prepare(node);
-      app.settle(node);
+      // The same key each time, so a demo opened again doesn't warn that everyone's key changed.
+      app.importKey(node, { node, secret: (0x21 + index).toString(16).repeat(32) });
       return { node, app, received: [] };
     });
     device.onDirect = (destination, channel, payloadHex) => {
