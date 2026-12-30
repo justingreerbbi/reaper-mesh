@@ -106,8 +106,9 @@ your team, or holding either radio sees only scrambled bytes. There is nothing t
 - **If their key hasn't arrived,** your message waits in your app, even across a restart, and says
   *Waiting for Sam's key*. Sam needs Reaper Mesh open and connected to their radio, because the key comes from
   the app and not the radio. Your message goes out by itself when the key arrives, or you can cancel it.
-  The app asks again after 10 minutes, 1 hour and 6 hours, and shows when it last asked. Connecting a radio
-  over USB restarts it and clears a request it was holding, so choose **Ask again** once Sam is connected.
+  The app asks again after 10 minutes, 1 hour and 6 hours, and shows when it last asked. Sam's radio
+  holds a request until an app connects, unless it restarts first. If nothing happens once Sam is connected,
+  choose **Ask again**.
   **Scan Sam's code** gets the key without the radio.
 - **If a key changes,** sending stops and the app warns you. A new phone or a wiped browser causes this, and so
   does someone pretending to be them. Ask the person before you choose **Use new key…**, or scan their code.
