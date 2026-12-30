@@ -4,6 +4,7 @@ import {
   DEFAULT_CHANNELS,
   channelList,
 } from '../../packages/protocol/radio-config.ts';
+import { isOpenDirect, isPrivateMessage } from '../../packages/protocol/private-message.ts';
 import { degrees } from '../../packages/protocol/position-config.ts';
 import { MapWorkspace } from './map-workspace.ts';
 import { BASEMAPS, FieldMap, type MapPoint, type TrailStep } from './map.ts';
@@ -24,6 +25,7 @@ import { canonicalNode, distinctLabel } from './conversations.ts';
 import {
   app,
   current,
+  currentPrivate,
   encryption,
   knownConfig,
   mode,
@@ -35,7 +37,7 @@ import {
 } from './app-state.ts';
 import { element, text } from './dom.ts';
 import { isAppStopped, onLocalAppStop } from './access-ui.ts';
-import { channelSendBlock, looksEncrypted, sendOver } from './outgoing.ts';
+import { channelSendBlock, encrypts, looksEncrypted, sendOver } from './outgoing.ts';
 import { hexBytes } from './message-state.ts';
 import { chooseConversation, lastDeviceId, privacyOf, shareTargets } from './messages-ui.ts';
 import { STALE_NODE_MS } from './node-cache.ts';
@@ -109,7 +111,23 @@ export const mapWorkspace = new MapWorkspace(fieldMap, {
       block: c.messageBlockReason ?? c.messaging.sendBlockReason,
     };
   },
-  decode: (payload, identity) => {
+  decode: (payload, identity, messageId) => {
+    const direct = payload.destination !== 'broadcast';
+    if (direct && isPrivateMessage(payload.ciphertext)) {
+      const item = {
+        device: payload.destination,
+        origin: payload.origin,
+        destination: payload.destination,
+        channel: payload.channel,
+        payloadHex: payload.ciphertext,
+      };
+      if (!messageId) return currentPrivate().openSaved(item);
+      const opened = currentPrivate().open({ ...item, messageId });
+      return opened.state === 'decrypted' ? opened.text : undefined;
+    }
+    // A direct message that isn't private is never taken in. An item already on the map stays.
+    if (messageId && isOpenDirect(payload.origin, payload.destination, payload.ciphertext))
+      return undefined;
     if (payload.ciphertext) {
       const result = encryption?.decrypt(
         hexBytes(payload.ciphertext),
@@ -120,14 +138,14 @@ export const mapWorkspace = new MapWorkspace(fieldMap, {
       );
       return result?.state === 'decrypted' ? result.text : undefined;
     }
-    return encryption?.isRequired(payload.channel) ? undefined : payload.text;
+    return !direct && encrypts(payload.destination, payload.channel) ? undefined : payload.text;
   },
-  budget: channel => (encryption?.isRequired(channel) ? 950 : 1024),
+  budget: (destination, channel) => (encrypts(destination, channel) ? 950 : 1024),
   send: sendOver,
   sendBlock: channelSendBlock,
   privacy: row => ({
     privacy: privacyOf(row.destination, row.channel),
-    locked: looksEncrypted(row.channel),
+    locked: looksEncrypted(row.destination, row.channel),
   }),
   shareTargets: () => {
     const device = lastDeviceId();

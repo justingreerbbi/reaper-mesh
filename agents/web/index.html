@@ -101,7 +101,39 @@
       <main class="stage">
         <section class="comms" aria-label="Comms">
           <aside class="inbox-pane" aria-label="Conversations">
-            <h1 class="inbox-title">Comms</h1>
+            <header class="inbox-head">
+              <h1 class="inbox-title">Comms</h1>
+              <div class="thread-menu">
+                <button
+                  id="new-channel"
+                  class="round"
+                  type="button"
+                  aria-label="New channel"
+                  title="New channel"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  aria-controls="new-channel-menu"
+                >
+                  <i data-icon="plus"></i>
+                </button>
+                <div
+                  id="new-channel-menu"
+                  class="options-menu"
+                  role="menu"
+                  aria-label="New channel"
+                  aria-describedby="new-channel-note"
+                  hidden
+                >
+                  <button id="new-channel-create" role="menuitem" type="button">
+                    <i data-icon="plus"></i>Create a channel
+                  </button>
+                  <button id="new-channel-join" role="menuitem" type="button">
+                    <i data-icon="scan-line"></i>Join with a code
+                  </button>
+                  <small id="new-channel-note" class="menu-note" role="status" hidden></small>
+                </div>
+              </div>
+            </header>
             <label class="sr-only" for="conversation-search">Search conversations</label>
             <input
               id="conversation-search"
@@ -177,6 +209,13 @@
                   aria-label="Encrypted"
                   hidden
                 ></i>
+                <i
+                  data-icon="shield-check"
+                  id="conversation-verified"
+                  class="lock-icon"
+                  aria-label="Verified"
+                  hidden
+                ></i>
               </h2>
               <small id="conversation-subtitle" class="muted"></small>
               <div class="thread-menu">
@@ -194,6 +233,9 @@
                 <div id="conversation-options-menu" class="options-menu" role="menu" hidden>
                   <button id="conversation-channel-settings" role="menuitem" type="button" hidden>
                     <i data-icon="settings-2"></i>Channel settings
+                  </button>
+                  <button id="conversation-verify" role="menuitem" type="button" hidden>
+                    <i data-icon="scan-line"></i>Scan their code
                   </button>
                   <button id="conversation-show-map" role="menuitem" type="button" hidden>
                     <i data-icon="map-pin"></i>Show on map
@@ -244,10 +286,28 @@
             ></button>
             <form id="message-form" class="composer">
               <p id="thread-other-key" class="notice" data-tone="warn" hidden></p>
+              <p id="thread-private" class="notice" data-tone="warn" role="status" hidden></p>
               <p id="message-support" class="composer-note small" data-tone="warn"></p>
+              <p id="message-other-networks" class="composer-note small" hidden></p>
               <div class="composer-actions">
                 <button id="message-scan" class="compact" type="button" hidden>
                   <i data-icon="scan-line"></i>Scan its code
+                </button>
+                <button id="thread-private-setup" class="compact" type="button" hidden>
+                  Set up private messages
+                </button>
+                <button id="thread-private-scan" class="compact" type="button" hidden>
+                  <i data-icon="scan-line"></i
+                  ><span id="thread-private-scan-label">Scan their code</span>
+                </button>
+                <button id="thread-private-ask" class="compact" type="button" hidden>
+                  Ask again
+                </button>
+                <button id="thread-private-accept" class="compact" type="button" hidden>
+                  Use new key…
+                </button>
+                <button id="thread-private-refuse" class="compact" type="button" hidden>
+                  Keep old key
                 </button>
                 <button id="message-allow-clear" class="compact" type="button" hidden>
                   Send unencrypted…
@@ -689,6 +749,13 @@
                 ></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
+              <button class="setting-row" data-page-target="private" type="button">
+                <span class="setting-icon"><i data-icon="key-round"></i></span>
+                <span class="setting-text"
+                  ><span>Private messages</span><small class="muted">Your code and key</small></span
+                >
+                <i data-icon="chevron-right" class="faint"></i>
+              </button>
               <button class="setting-row" data-page-target="bluetooth" type="button">
                 <span class="setting-icon"><i data-icon="bluetooth"></i></span>
                 <span class="setting-text"
@@ -846,6 +913,22 @@
                     </select>
                   </div>
                   <p id="radio-range-warning" class="notice" data-tone="warn" hidden></p>
+                  <label id="radio-other-networks-row" class="toggle-row" hidden>
+                    <span
+                      ><span>Meshtastic and MeshCore on Public</span
+                      ><small class="muted"
+                        >Also send and receive Public on their default public channels.</small
+                      ></span
+                    >
+                    <input id="radio-other-networks" type="checkbox" />
+                  </label>
+                  <p
+                    id="radio-other-networks-warning"
+                    class="notice"
+                    data-tone="warn"
+                    role="status"
+                    hidden
+                  ></p>
                   <button class="setting-row inset" data-page-target="network" type="button">
                     <span class="setting-icon"><i data-icon="lock"></i></span>
                     <span class="setting-text"
@@ -1161,7 +1244,7 @@
               <button class="round" data-page-back type="button" aria-label="Back">
                 <i data-icon="chevron-left"></i>
               </button>
-              <h1 class="grow">Channels</h1>
+              <h1 id="channels-title" class="grow">Channels</h1>
               <small id="channels-status" class="muted"></small>
             </header>
             <div class="page-body">
@@ -1174,7 +1257,7 @@
                     <i data-icon="scan-line"></i>Scan a channel QR code
                   </button>
                   <form id="channel-new-form" class="field">
-                    <label for="channel-new-name">New channel</label>
+                    <label id="channel-new-label" for="channel-new-name">New channel</label>
                     <small id="channel-new-help" class="muted"></small>
                     <div class="inline">
                       <input
@@ -1247,7 +1330,11 @@
                       <i data-icon="lock"></i>Create a key
                     </button>
                   </div>
-                  <small class="faint">
+                  <small id="channel-about-public" class="muted" hidden>
+                    Public is on every device and is never encrypted. For a private group, make a
+                    new channel.
+                  </small>
+                  <small id="channel-about-key" class="faint">
                     Everyone with the key shares it, and it can't prove which person sent a message.
                     To shut someone out, create a new channel and share it only with the people you
                     keep.
@@ -1259,36 +1346,13 @@
                     <button id="channel-share-open" class="primary" type="button">
                       <i data-icon="qr-code"></i><span id="channel-share-label">Share channel</span>
                     </button>
-                    <small id="channel-share-none" class="muted">
-                      Every device already has Public. Create a key to share one.
-                    </small>
+                    <small id="channel-share-none" class="muted"></small>
                   </div>
-                  <form id="channel-name-form" class="card field-card">
-                    <div class="field">
-                      <label for="channel-name">Channel name</label>
-                      <small class="muted"
-                        >Renaming keeps the channel. Only this device sees the new name.</small
-                      >
-                      <div class="inline">
-                        <input
-                          id="channel-name"
-                          class="grow"
-                          maxlength="8"
-                          pattern="[A-Za-z0-9_-]{1,8}"
-                          required
-                          autocomplete="off"
-                        />
-                        <button id="channel-name-save" class="compact" type="submit">Rename</button>
-                      </div>
-                    </div>
+                  <div id="channel-remove-card" class="card field-card">
                     <small id="channel-id" class="faint mono"></small>
-                  </form>
-                  <div class="card field-card">
                     <button id="channel-remove" class="compact" type="button">
-                      <i data-icon="trash-2"></i
-                      ><span id="channel-remove-label">Remove channel from device</span>
+                      <i data-icon="trash-2"></i>Remove channel from device
                     </button>
-                    <small id="channel-remove-status" class="muted" role="status"></small>
                   </div>
                 </div>
               </div>
@@ -1315,6 +1379,9 @@
                     QR code.
                   </p>
                   <p id="share-warning" class="notice"></p>
+                  <button id="share-open" class="primary" type="button" hidden>
+                    Open conversation
+                  </button>
                   <div class="field-stack">
                     <button id="share-native" class="compact" type="button" hidden>
                       <i data-icon="share-2"></i>Share QR code
@@ -1327,6 +1394,95 @@
                     </button>
                   </div>
                   <small id="share-status" class="muted" role="status"></small>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="device-page" data-page="private" hidden>
+            <header class="page-head">
+              <button class="round" data-page-back type="button" aria-label="Back">
+                <i data-icon="chevron-left"></i>
+              </button>
+              <h1 class="grow">Private messages</h1>
+            </header>
+            <div class="page-body">
+              <p id="private-error" class="notice" data-tone="bad" role="alert" hidden></p>
+              <p id="private-no-radio" class="empty" hidden>
+                Connect a radio to see its code. Your key is made the first time.
+              </p>
+              <div id="private-locked" class="card field-card" hidden>
+                <h2>Private messages are locked</h2>
+                <small class="muted"
+                  >Your private message keys could not be opened. They were kept, and nothing
+                  private is sent.</small
+                >
+                <button id="private-start-over" class="compact" type="button">
+                  <i data-icon="trash-2"></i>Start over with a new key…
+                </button>
+              </div>
+              <div id="private-unsettled" class="card field-card" hidden>
+                <h2 id="private-unsettled-title"></h2>
+                <small id="private-unsettled-body" class="muted"></small>
+                <small class="muted">
+                  To copy the key, open Device, then Private messages, on the other phone or
+                  browser. Choose Show private key, then scan it here.
+                </small>
+                <button id="private-copy-here" class="primary" type="button">
+                  <i data-icon="scan-line"></i>Scan the key
+                </button>
+                <button id="private-only-here" type="button">I only use it here</button>
+              </div>
+              <div id="private-ready" class="share-layout" hidden>
+                <div id="private-code" class="qr-frame"></div>
+                <div class="field-stack">
+                  <h2 id="private-name"></h2>
+                  <p class="muted">
+                    Show this to someone in person. When they scan it, they know that private
+                    messages from this radio are really from you. It holds no secrets.
+                  </p>
+                  <button id="private-scan" class="primary" type="button">
+                    <i data-icon="scan-line"></i>Scan someone's code
+                  </button>
+                  <button id="private-copy" class="compact" type="button">
+                    <i data-icon="copy"></i>Copy as text
+                  </button>
+                  <small id="private-status" class="muted" role="status"></small>
+                  <div class="card field-card">
+                    <h2>Use this radio on another phone or browser</h2>
+                    <small class="muted">
+                      Your other app needs the same key to read your private messages. Showing it
+                      lets anyone who sees the screen read them too.
+                    </small>
+                    <button id="private-show-key" class="compact" type="button">
+                      <i data-icon="key-round"></i>Show private key…
+                    </button>
+                  </div>
+                  <small class="muted">
+                    Direct messages are always private. If your radio is in Open mode, people nearby
+                    can still see which radios write to each other, and when.
+                  </small>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="device-page" data-page="private-key" hidden>
+            <header class="page-head">
+              <button class="round" data-page-back type="button" aria-label="Back">
+                <i data-icon="chevron-left"></i>
+              </button>
+              <h1 class="grow">Your private key</h1>
+            </header>
+            <div class="page-body">
+              <div class="share-layout">
+                <div id="private-key-code" class="qr-frame"></div>
+                <div class="field-stack">
+                  <p id="private-key-warning" class="notice" data-tone="bad"></p>
+                  <p class="muted">
+                    On your other phone or browser, connect this same radio, open Device, then
+                    Private messages, and scan this. Leave this page when it's done.
+                  </p>
                 </div>
               </div>
             </div>
@@ -1356,7 +1512,9 @@
                   </div>
                 </div>
                 <div class="field-stack">
-                  <p class="muted">Point the camera at a channel's or team's QR code.</p>
+                  <p class="muted">
+                    Point the camera at the QR code of a channel, a team or a person.
+                  </p>
                   <div class="field">
                     <label for="scan-image">Or choose an image of a code</label>
                     <input id="scan-image" type="file" accept="image/*" />
@@ -1803,6 +1961,16 @@
       </div>
     </dialog>
 
+    <dialog id="private-setup" class="sheet" aria-labelledby="private-setup-title">
+      <h2 id="private-setup-title"></h2>
+      <p id="private-setup-body" class="muted"></p>
+      <form method="dialog" class="sheet-actions">
+        <button class="primary grow" value="only">No, only here</button>
+        <button class="grow" value="copy">Yes, copy its key</button>
+        <button class="grow" value="later">Later</button>
+      </form>
+    </dialog>
+
     <dialog id="join-sheet" class="sheet" aria-labelledby="join-title">
       <h2 id="join-title"></h2>
       <p id="join-notice" class="notice"></p>
@@ -1849,10 +2017,6 @@
       <h2 id="access-title">Unlock Reaper Mesh</h2>
       <p id="access-description" class="muted">Enter your app PIN.</p>
       <form id="app-unlock-form" class="field-stack">
-        <div id="legacy-access" class="field" hidden>
-          <label for="legacy-password">Existing key password</label>
-          <input id="legacy-password" type="password" autocomplete="current-password" />
-        </div>
         <div class="field">
           <label for="app-pin">PIN</label>
           <input

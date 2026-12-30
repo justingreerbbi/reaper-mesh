@@ -21,6 +21,12 @@ bool aes256_ccm_seal(const Key& key, const std::uint8_t* nonce, const std::uint8
 bool aes256_ccm_open(const Key& key, const std::uint8_t* nonce, const std::uint8_t* aad,
                      std::size_t aad_size, const std::uint8_t* cipher, std::size_t size,
                      std::uint8_t* plain, const std::uint8_t* tag);
+// One AES-128 block, for the published keys of other networks' public channels only (D75). It hides
+// nothing: Reaper Mesh's own traffic uses the functions above. Not in the Zephyr boards' backend.
+inline constexpr std::size_t kAesBlockBytes = 16;
+using Key128 = std::array<std::uint8_t, 16>;
+bool aes128_encrypt(const Key128& key, const std::uint8_t* in, std::uint8_t* out);
+bool aes128_decrypt(const Key128& key, const std::uint8_t* in, std::uint8_t* out);
 // Takes the same time wherever the bytes differ.
 inline bool equal(const std::uint8_t* a, const std::uint8_t* b, std::size_t size) {
   std::uint8_t difference = 0;

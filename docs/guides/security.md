@@ -10,12 +10,13 @@ limits are. It describes what is built today. The approved plan for the rest is 
 
 ## What protects what
 
-Reaper Mesh has three independent layers. You can use any combination.
+Reaper Mesh has four independent layers. Direct messages are always private. The others are your choice.
 
 | Layer | Protects | Where the keys live | Set it up in |
 | --- | --- | --- | --- |
 | **Team network** | Who can read, send and relay over the radio at all, including discovery and positions | Relay key on the board; team key in the app, loaded into the board's memory | **Device → Radio network** |
 | **Channel encryption** | The text of messages on one channel | Only in the apps. Boards never see channel keys | **Device → Channels** |
+| **Private direct messages** | Messages between two people, always | Only in the apps. Boards never see them | Nothing to set up. To check someone, **Device → Private messages** |
 | **App PIN** | Keys and messages saved in this browser | In this browser | **Device → This app** |
 
 **Open mode** is the alternative to a team: any Reaper Mesh radio can hear and join, and
@@ -60,16 +61,15 @@ Channel encryption keeps message text private between the people who have the ch
 
 **Set it up:**
 
-1. In **Device → Channels**, create a channel with **Encrypt this channel** on (the default),
+1. In **Comms**, select **+** and then **Create a channel**, or use **Device → Channels**. Create it with **Encrypt this channel** on (the default),
    or open an existing channel and select **Create a key**. If other people already encrypt the
    channel, scan their code instead. The app does not offer **Create a key** there, because a new key
    would not match theirs.
-2. Select **Share**. The QR code is an `RMCH1` invite with the channel's ID, name and key.
-3. Others select **Scan a channel QR code**. The key is saved before the channel reaches their
+2. A channel made from Comms shows its code straight away. Otherwise select **Share**. The QR code is an `RMCH1` invite with the channel's ID, name and key.
+3. Others select **+** and then **Join with a code**, or **Scan a channel QR code** in Device. The key is saved before the channel reaches their
    board, so nobody ends up half-joined.
 
-Public has no invite because every board already has it; its share code is an `RMKEY1` key
-bundle. Treat every code as a secret: anyone who sees it, even in a photo, can read the channel.
+Public has no code, because every board already has it and it has no key. Treat every code as a secret: anyone who sees it, even in a photo, can read the channel.
 
 **How it behaves:**
 
@@ -77,10 +77,12 @@ bundle. Treat every code as a secret: anyone who sees it, even in a photo, can r
   only ciphertext, and the radio acknowledgment means the board received the ciphertext, not
   that anyone decrypted it.
 - **A channel with a key is always encrypted** (D69). The app sends only encrypted messages on it and
-  hides unencrypted ones that arrive after the key, until you select **Show**. Earlier versions could turn this off for a channel. It comes
-  back on when the app opens, or when you enter your PIN if you use one.
-- **Public can go back to unencrypted.** **Reset Public** on its page removes its key from that app. If
-  an earlier version left Public unencrypted while keeping its key, it stays that way.
+  hides unencrypted ones that arrive after the key, until you select **Show**.
+- **Public is always open** (D72). Anyone nearby can read it, or everyone on your team if your board uses
+  a team network. It can't be given a key.
+- **Public can reach Meshtastic and MeshCore** (D75), on a Heltec V4 with the switch on. Then strangers can read
+  what you send there with your device's name, and may copy it to the internet. Names on messages from those
+  networks are not checked: anyone can use any name. Private channels and direct messages never go there.
 - **A channel keeps one key for life.** If a code leaks or a phone is lost, create a new channel,
   share its code only with the people you keep, and have everyone remove the old channel. The person
   you shut out keeps the messages they already have, and can still use the old channel with anyone
@@ -90,12 +92,43 @@ bundle. Treat every code as a secret: anyone who sees it, even in a photo, can r
   messages then use the code's key. The old key is kept only for reading messages.
 - **Without the key, sending stops** (D71). An app sends nothing on a channel others are known to encrypt,
   or that you have not said is open, until you choose **Send unencrypted**. Both apps remember this apart
-  from the messages, so deleting them changes nothing. Public is open unless someone encrypts it.
-- Earlier versions could replace a channel's key (D68). Channels where that happened still work, and
-  their replaced keys are kept so old messages stay readable. The web portal keeps up to 512 keys.
-  Past that, the oldest replaced key goes first, and a channel's current key is never dropped.
+  from the messages, so deleting them changes nothing. Public is always open, so it is never held up.
+- The web portal keeps up to 512 keys, including replaced ones. Past that, the oldest replaced key goes first, and a channel's current key is never dropped.
 - Removing a channel from a board keeps its key in the browser, so rejoining restores its
   history. Keys belong to the channel ID, not the slot.
+
+## Direct messages
+
+A direct message can only be read by your app and the other person's (D73). Everyone else on the channel, on
+your team, or holding either radio sees only scrambled bytes. There is nothing to turn on, and no way to send one open.
+
+**How it behaves:**
+
+- Your app makes a pair of keys for each radio you connect. The **private key** stays in the app. The **public
+  key** is sent to the other person's app when you first write to each other.
+- **If their key hasn't arrived,** your message waits in your app, even across a restart, and says
+  *Waiting for Sam's key*. Sam needs Reaper Mesh open and connected to their radio, because the key comes from
+  the app and not the radio. Your message goes out by itself when the key arrives, or you can cancel it.
+  The app asks again after 10 minutes, 1 hour and 6 hours, and shows when it last asked. Sam's radio
+  holds a request until an app connects, unless it restarts first. If nothing happens once Sam is connected,
+  choose **Ask again**.
+  **Scan Sam's code** gets the key without the radio.
+- **If a key changes,** sending stops and the app warns you. A new phone or a wiped browser causes this, and so
+  does someone pretending to be them. Ask the person before you choose **Use new key…**, or scan their code.
+- **To be sure who it is,** open **Device → Private messages** and scan each other's code in person. The chat then
+  shows **Verified**. Accepting a changed key removes it.
+- **Reached their radio** means the board has it. **Delivered** means their app opened it, not that they
+  read it. *Sam's app couldn't read this* is a hint that anyone could fake, so it never changes a key.
+- **An open direct message is never shown.** Reaper Mesh doesn't send them, so one that arrives could be from
+  anyone. The chat says that something was hidden, and you get no notification for it.
+
+**Using one radio with a phone and a browser:** both need the same private key, or the other person sees your key
+keep changing. The first time you connect, the app asks. On the device that has the key, open **Device →
+Private messages** and select **Show private key…**, then scan it on the other one. Anyone who sees that code can read your
+direct messages, so never photograph or send it.
+
+If you erase an app without copying its key, messages sent to the old key can't be read. The people you write to
+are warned that your key changed.
 
 ## App PIN and local wipe
 
@@ -112,12 +145,18 @@ bundle. Treat every code as a secret: anyone who sees it, even in a photo, can r
 ## Limits to know
 
 - **Shared keys are shared.** Anyone with a channel key can read every message on it and send
-  messages that look like they came from another member. Direct messages use the channel's key,
-  so they are not private from other key holders.
+  messages that look like they came from another member. Direct messages use each person's own key.
+- **First contact is trusted.** The first key your app sees for a radio is believed. Someone nearby who answers in the
+  other person's place could read and change what you both write, until you scan each other's codes.
+- **A stolen private key** opens recorded messages that were sent to you, and lets the thief write to you as
+  someone else. Making a new key means people see a warning.
+- **Old recordings.** The app remembers the last 2,048 private messages so a recorded one can't be played back to
+  you as new. One older than that could be.
 - **Not forward-secret.** Someone who keeps an old key can read recordings made with it.
   Moving to a new channel protects new messages only.
 - **Metadata shows.** Even encrypted, radios can see that traffic exists, its size and timing.
-  In Open mode, discovery and positions are readable by anyone in range.
+  In Open mode, discovery and positions are readable by anyone in range, and so is which radios
+  send each other direct messages. A team network hides both from people outside the team.
 - **The PIN is a convenience lock.** A 4–6 digit PIN cannot resist offline guessing of copied
   browser storage, and nothing protects an unlocked app from malicious extensions or malware.
 - **The hosted portal's storage belongs to its domain.** Browsers isolate storage by origin, and
@@ -128,6 +167,9 @@ bundle. Treat every code as a secret: anyone who sees it, even in a photo, can r
   code plugins run in an isolated sandbox (D40).
 
 ## Technical details
+
+The format, limits and codes for private direct messages are in
+[Private direct messages](../reference/messaging.md#private-direct-messages).
 
 ### RME2 message envelope
 
@@ -169,7 +211,8 @@ sealed, how epochs and proofs work and what each radio stores are in
 
 ### Test it on hardware
 
-With both radios on and browser connections closed:
+With both radios on and browser connections closed. The check adds a private channel named `QaTemp` to each
+radio and removes it afterward, so each needs one free channel:
 
 ```sh
 node tools/hardware-encryption-smoke.ts .tools/espressif/python_env/idf5.5_py3.12_env/bin/python \

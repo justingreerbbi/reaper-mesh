@@ -2,6 +2,13 @@
 
 Reaper Mesh is licensed under the Apache License 2.0 (`LICENSE`, with attribution in `NOTICE`). Bundled third-party code keeps its own license, listed below. Keep `NOTICE` in sync with this page when a bundled dependency is added or removed.
 
+## Meshtastic and MeshCore
+
+Public can use these networks' default channels (D75). No code from either project is included. The Meshtastic
+part is written from its public documentation, because its code is under the GPL. The MeshCore part follows the
+message format in [MeshCore](https://github.com/meshcore-dev/MeshCore) (MIT License, copyright its authors). Neither
+project endorses Reaper Mesh, and both names belong to their owners.
+
 ## Semtech SX126x driver
 
 The radio component vendors the unmodified core of Semtech's official sx126x_driver 2.5.0 at commit a10c5dfdf89788c6ac805e9fe98889de44175aa2. Source/provenance and the full Clear BSD license are in firmware/components/reaper_radio/vendor/. Include that LICENSE.txt in binary release materials, preserve source notices, and do not imply endorsement. The Clear BSD license does not grant patent rights. LR-FHSS/BPSK modules and Arduino/RadioLib/Meshtastic code are not included.

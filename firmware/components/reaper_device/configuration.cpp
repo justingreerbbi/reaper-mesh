@@ -55,9 +55,10 @@ bool parse_ids(const protocol::FieldValue& field, std::array<std::uint32_t, 8>& 
 }
 bool equal(const Settings& a, const Settings& b) {
   return same_screen(a.screen, b.screen) && a.led == b.led &&
-         same_position(a.position, b.position) && a.region == b.region && equal(a.label, b.label) &&
-         equal(a.radio, b.radio) && a.discovery.beacon == b.discovery.beacon &&
-         a.discovery.respond == b.discovery.respond && a.discovery.interval == b.discovery.interval;
+         a.other_networks == b.other_networks && same_position(a.position, b.position) &&
+         a.region == b.region && equal(a.label, b.label) && equal(a.radio, b.radio) &&
+         a.discovery.beacon == b.discovery.beacon && a.discovery.respond == b.discovery.respond &&
+         a.discovery.interval == b.discovery.interval;
 }
 bool identity(const Text<64>& value) {
   if (!value.length || value.length > 64)
@@ -202,8 +203,9 @@ bool encode_record(const Snapshot& snapshot, std::uint8_t* output, std::size_t c
   size = 0;
   if (!output || !settings_valid(snapshot.settings))
     return false;
-  // Always the whole of record 9 (D66). It is record 8 with a preset that is meant: earlier
-  // records stored Fast because there was nothing else. Firmware before v0.13.0 refuses it.
+  // Always the whole of record 10 (D75): record 9 with the other networks' switch beside the LED's.
+  // Record 9 (D66) was the first with a preset that is meant: earlier ones stored Fast because
+  // there was nothing else. Firmware refuses records newer than it knows.
   const auto& settings = snapshot.settings;
   const auto& radio = settings.radio;
   const auto length = 71 + settings.label.length + radio.channels.length;
@@ -211,7 +213,7 @@ bool encode_record(const Snapshot& snapshot, std::uint8_t* output, std::size_t c
     return false;
   output[0] = 'R';
   output[1] = 'C';
-  output[2] = 9;
+  output[2] = 10;
   write32(output + 3, snapshot.revision);
   output[7] = static_cast<std::uint8_t>(settings.region);
   output[8] = static_cast<std::uint8_t>(settings.label.length);
@@ -239,7 +241,7 @@ bool encode_record(const Snapshot& snapshot, std::uint8_t* output, std::size_t c
     write32(next, id);
     next += 4;
   }
-  *next = settings.led ? 1 : 0;
+  *next = (settings.led ? 1 : 0) | (settings.other_networks ? 2 : 0);
   write32(output + length - 4, protocol::crc32(output, length - 4));
   size = length;
   return true;
@@ -247,7 +249,7 @@ bool encode_record(const Snapshot& snapshot, std::uint8_t* output, std::size_t c
 
 bool decode_record(const std::uint8_t* data, std::size_t size, Snapshot& output) {
   if (!data || size < 13 || size > kMaxRecord || data[0] != 'R' || data[1] != 'C' ||
-      (data[2] < 1 || data[2] > 9) || data[7] > 2 || data[8] > 64 ||
+      (data[2] < 1 || data[2] > 10) || data[7] > 2 || data[8] > 64 ||
       (data[2] == 1 && size != std::size_t(data[8]) + 13) ||
       read32(data + size - 4) != protocol::crc32(data, size - 4))
     return false;
@@ -308,9 +310,10 @@ bool decode_record(const std::uint8_t* data, std::size_t size, Snapshot& output)
   else
     next.settings.radio.channel_ids = legacy_channel_ids(next.settings.radio.channels);
   if (led_bytes) {
-    if (data[size - 5] > 1)
+    if (data[size - 5] > (data[2] >= 10 ? 3 : 1))
       return false;
-    next.settings.led = data[size - 5] != 0;
+    next.settings.led = (data[size - 5] & 1) != 0;
+    next.settings.other_networks = (data[size - 5] & 2) != 0;
   }
   if (!settings_valid(next.settings))
     return false;
@@ -414,6 +417,13 @@ bool decode_command(const protocol::Message& message, Command& output) {
     next.has_led = true;
     next.settings.led = led.number != 0;
   }
+  const auto& others = message.fields[protocol::kConfigureOtherNetworks];
+  if (others.present) {
+    if (others.number > 1)
+      return false;
+    next.has_other_networks = true;
+    next.settings.other_networks = others.number != 0;
+  }
   if (!valid(next))
     return false;
   output = next;
@@ -473,6 +483,7 @@ Result Configuration::apply(const Command& command) {
           previous.has_radio != command.has_radio ||
           previous.has_discovery != command.has_discovery ||
           previous.has_screen != command.has_screen || previous.has_led != command.has_led ||
+          previous.has_other_networks != command.has_other_networks ||
           !equal(previous.settings, command.settings)) {
         return {Outcome::Rejected, snapshot_.revision};
       }
@@ -509,6 +520,8 @@ Result Configuration::apply(const Command& command) {
         next.settings.screen = snapshot_.settings.screen;
       if (!command.has_led)
         next.settings.led = snapshot_.settings.led;
+      if (!command.has_other_networks)
+        next.settings.other_networks = snapshot_.settings.other_networks;
       if (next.settings.region != Region::Us)
         next.settings.radio.mode = RadioMode::Off;
       std::array<std::uint8_t, kMaxRecord> record{};

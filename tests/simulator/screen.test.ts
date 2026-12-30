@@ -171,3 +171,32 @@ test('journaled screen commands restore exactly and corrupt screen recovery data
   corrupt.commands.entries[0].command.config.screen.timeout = 5;
   assert.throws(() => Connection.fromJournal(corrupt), /screen/);
 });
+
+test('the other networks setting needs feature bit 20, and base edits leave it alone', () => {
+  const unsupported = ready({ features: 7 }, { otherNetworks: 0 });
+  assert.equal(unsupported.supportsOtherNetworks, false);
+  assert.equal(unsupported.sync.config?.otherNetworks, undefined);
+  const config = { region: 'US', label: '' };
+  assert.throws(() => unsupported.configure({ ...config, otherNetworks: true }, 0), /networks/);
+
+  const agent = ready({ features: 7 | 1048576 }, { otherNetworks: 0 });
+  assert.equal(agent.sync.config?.otherNetworks, false);
+  agent.configure({ region: 'US', label: 'base edit' }, 0);
+  const [base] = sent(agent);
+  assert.equal(base.type === 'configure' && base.otherNetworks, undefined);
+  const on = ready({ features: 7 | 1048576 }, { otherNetworks: 0 });
+  const id = on.configure({ ...on.sync.config!, otherNetworks: true }, 0);
+  const [configure] = sent(on);
+  assert.equal(configure.type === 'configure' && configure.otherNetworks, 1);
+  // It survives a reload, and damage to it doesn't.
+  const journal = on.exportJournal();
+  const entry = Connection.fromJournal(journal).commands.history.find(
+    item => item.command.id === id,
+  );
+  assert.equal(entry?.command.config.otherNetworks, true);
+  const corrupt = JSON.parse(JSON.stringify(journal));
+  corrupt.commands.entries[0].command.config.otherNetworks = 'on';
+  assert.throws(() => Connection.fromJournal(corrupt), /networks/);
+  const bad = ready({ features: 7 | 1048576 }, { otherNetworks: 2 });
+  assert.notEqual(bad.sync.state, 'ready');
+});

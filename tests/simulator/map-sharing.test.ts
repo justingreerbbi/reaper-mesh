@@ -157,21 +157,21 @@ test('plugins install, persist settings, disable, update atomically and uninstal
 });
 test('encrypted map sharing uses existing text encryption and persists only ciphertext until acceptance', () => {
   const left = new EncryptionVault(new Memory());
-  left.unlock('long test password', 'long test password');
-  left.generate(0);
+  left.setPin('1234', '1234');
+  left.generate(2);
   const right = new EncryptionVault(new Memory());
-  right.unlock('another test password', 'another test password');
-  right.importBundle(left.exportBundle(0), 0);
+  right.setPin('5678', '5678');
+  right.importBundle(left.exportBundle(2), 2);
   const wire = encodeMap(operation(), 950),
-    bytes = left.encrypt(wire, 0, 'node-0000000000000001', 'broadcast');
-  const decrypted = right.decrypt(bytes, 0, 'node-0000000000000001', 'broadcast', 'rx-1');
+    bytes = left.encrypt(wire, 2, 'node-0000000000000001', 'broadcast');
+  const decrypted = right.decrypt(bytes, 2, 'node-0000000000000001', 'broadcast', 'rx-1');
   assert.equal(decrypted.state, 'decrypted');
   const op = decodeMap(decrypted.text!)!,
     memory = new Memory(),
     store = new MapStore(memory, () => true);
   const incoming: SharedPayload = {
     origin: 'node-0000000000000001',
-    channel: 0,
+    channel: 2,
     destination: 'broadcast',
     ciphertext: Buffer.from(bytes).toString('hex'),
   };
@@ -180,7 +180,7 @@ test('encrypted map sharing uses existing text encryption and persists only ciph
   assert.ok(!memory.getItem(MAP_STORE_KEY)!.includes('Meeting point'));
   assert.ok(!memory.getItem(MAP_STORE_KEY)!.includes('Approach from east'));
   right.lock();
-  assert.equal(right.decrypt(bytes, 0, incoming.origin, 'broadcast').state, 'locked');
+  assert.equal(right.decrypt(bytes, 2, incoming.origin, 'broadcast').state, 'locked');
   assert.equal(
     new MapStore(memory, () => true).state.shared[0].accepted?.ciphertext,
     incoming.ciphertext,

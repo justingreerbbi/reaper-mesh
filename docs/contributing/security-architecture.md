@@ -28,13 +28,13 @@ These points come from the current code, not from a test against a live attacker
 
 | Exposure | Where | Consequence |
 | --- | --- | --- |
-| The 54-byte radio header is plaintext | [`radio_packet.cpp:89`](../../firmware/components/reaper_mesh/radio_packet.cpp) | Anyone can see who talks to whom, on which channel and how often, even when the message body is encrypted |
+| In Open mode the radio header is plaintext. It is part of the 58 bytes each frame adds | [Radio protocol](../reference/radio-protocol.md) | Anyone can see who talks to whom, on which channel and how often, even when the message body is encrypted |
 | Beacons and presence replies carry the name and position in plaintext | [`discovery.cpp:105`](../../firmware/components/reaper_device/discovery.cpp) | Anyone in range can read the position |
 | A discovery request from anyone gets a reply | [`discovery.cpp:239`](../../firmware/components/reaper_device/discovery.cpp) | With respond and sharing on, an outsider can ask a radio where it is |
 | Node reports are accepted without authentication | [`discovery.cpp:168`](../../firmware/components/reaper_device/discovery.cpp) | An outsider can add false nodes and positions, and push real nodes out of the 32-entry table |
 | ACKs are accepted without authentication | [`mesh.cpp:134`](../../firmware/components/reaper_mesh/mesh.cpp) | An outsider can mark an undelivered message as delivered |
 | The channel ID is the only admission check | [`mesh.cpp:130`](../../firmware/components/reaper_mesh/mesh.cpp) | The ID is visible on air, so an outsider can inject on a channel and use its relays |
-| Direct messages use the channel key | [`security.md`](../guides/security.md#limits-to-know) | Every channel member can read and forge them |
+| Direct messages are private, but not who writes to whom (D73) | [`security.md`](../guides/security.md#direct-messages) | In Open mode, anyone in range can see which radios exchange direct messages, when, and how long they are |
 | A channel has one key for life (D68) | [`encryption.ts`](../../agents/web/encryption.ts) | There is no forward secrecy, and shutting someone out takes a new channel |
 | Keys and settings are unencrypted in flash, and a USB host has full access | D12, D47 | A stolen radio gives up everything it stores |
 
@@ -81,7 +81,7 @@ constants for the relay and team keys, so there is no plaintext branch to downgr
   they do now.
 - **Needs one reflash.** The radio format changes for everyone, once.
 - **Adds no new protection.** Headers, beacons and ACKs stay readable and forgeable, and the
-  interface labels this **Open: anyone can read this**. Direct messages stay on the channel key.
+  interface labels this **Open: anyone can read this**. Direct messages use each person's own key there too (D73).
 
 A radio out of the box stays silent until someone chooses a mode. Radios already stay off until
 configured, so this adds one choice at the point where the region is set.
@@ -275,7 +275,13 @@ Confirm step comes before the switch.
 
 ## Direct messages
 
-Use **Noise pattern K** (`Noise_K_25519_ChaChaPoly_BLAKE2b`) from the
+**Built in the apps (D73)**, ahead of the roster. Until step 4 there is no team authority to vouch for a
+key, so an app remembers the first key it sees for a radio, and people can check it by QR code. The key
+belongs to a radio's node ID, and each app that uses the radio holds a copy. How it behaves is in
+[Security and privacy](../guides/security.md#direct-messages), and the bytes are in
+[Private direct messages](../reference/messaging.md#private-direct-messages).
+
+It uses **Noise pattern K** (`Noise_K_25519_ChaChaPoly_BLAKE2b`) from the
 [Noise framework](https://noiseprotocol.org/noise.html): both static keys are known in advance, and
 each message carries a fresh ephemeral key (`-> e, es, ss`).
 
@@ -283,7 +289,8 @@ each message carries a fresh ephemeral key (`-> e, es, ss`).
   may be offline for hours. An interactive handshake or a double ratchet would stall or lose sync,
   while this keeps no state between messages and needs no reply.
 - **Fits the recovery rules.** The ciphertext is created once and retries reuse it byte for byte.
-- **Smaller.** About 52 bytes of overhead against 77 for RME2, because a one-time key needs no nonce.
+- **Smaller.** 61 bytes of overhead against 77 for RME2, because a one-time key needs no nonce. Eight of
+  them are short key IDs, so an app can tell an old key from a damaged message.
   The ephemeral key also serves as the duplicate-suppression ID.
 - **Binding.** The source and destination node IDs go in the Noise prologue, so a message cannot be
   redirected.
@@ -294,7 +301,8 @@ Limits, as the Noise specification states for this pattern:
   private key can forge messages to you that appear to come from others.
 - Forward secrecy covers sender compromise only. Stealing the recipient's key exposes recorded
   messages to that key.
-- Messages can be replayed, so the agent must suppress duplicates.
+- Messages can be replayed, so the agent must suppress duplicates. The apps remember the last 2,048
+  messages across all contacts, so a recording older than that could be shown again.
 
 The envelope carries a key generation number from the first version, so members can later rotate
 their Diffie-Hellman key with a signed update. That extends forward secrecy to recipients without a

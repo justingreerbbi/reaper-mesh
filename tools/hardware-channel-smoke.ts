@@ -85,7 +85,7 @@ async function outcome(sender: Board, id: string) {
 }
 async function direct(sender: Board, receiver: Board, channel: number, label: string) {
   const text = `Reaper ${label} ${crypto.randomUUID()}`;
-  const id = sender.adapter.sendMessage(text, receiver.connection.device!, channel);
+  const id = sender.adapter.sendOpenForTest(text, receiver.connection.device!, channel);
   const status = await outcome(sender, id);
   await waitFor(
     () => sender.connection.messaging.history.find(item => item.id === id)?.state !== 'transmitted',
@@ -183,7 +183,7 @@ try {
       receiver.connection.device!,
     );
     assert.equal(parseEncryptedHeader(payload)?.channel, channel);
-    const id = sender.adapter.sendMessagePayload(payload, receiver.connection.device!, channel);
+    const id = sender.adapter.sendOpenForTest(payload, receiver.connection.device!, channel);
     await outcome(sender, id);
     await waitFor(
       () =>

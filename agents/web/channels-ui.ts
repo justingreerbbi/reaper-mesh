@@ -25,16 +25,27 @@ import {
   writableConfig,
 } from './app-state.ts';
 import { element, text } from './dom.ts';
-import { otherKeyNotice, publicStillEncrypted } from './messages-ui.ts';
+import { chooseConversation, otherKeyNotice } from './messages-ui.ts';
 import { clearTextBlock, looksEncrypted } from './outgoing.ts';
 import { findCode } from './channel-invite.ts';
-import { currentPage, isShowing, onPageChange, openPage, backPage } from './nav.ts';
+import {
+  backPage,
+  currentPage,
+  isShowing,
+  onPageChange,
+  openedFromComms,
+  openPage,
+  openPageFromComms,
+  setView,
+  type Page,
+} from './nav.ts';
 import { saveConfig, UncertainSave, type SaveOutcome } from './config-save.ts';
-import { confirmSheet, downloadBlob, icon, setNotice } from './ui.ts';
+import { bindMenu, confirmSheet, downloadBlob, icon, setNotice } from './ui.ts';
 import { qrPixels, qrSvg, readQr } from './qr.ts';
-import { TEAM_PREFIX } from './team.ts';
 
 const CHANNEL_NAME = /^[A-Za-z0-9_-]{1,8}$/;
+const CHANNEL_SLOTS = 8;
+const SLOTS_FULL = 'All 8 channel slots are in use. Remove one to add another.';
 const SCAN_INTERVAL_MS = 250;
 const SCAN_WIDTH = 640;
 
@@ -55,8 +66,6 @@ const OUTCOME_ERRORS: Partial<Record<SaveOutcome, string>> = {
 };
 
 let selected: number | undefined;
-/** The channel page came back with a reload, so its name is filled in once the device reports it. */
-let nameDue = false;
 let listSignature = '';
 let qrCode = '';
 let found: ChannelCode | undefined;
@@ -128,12 +137,12 @@ function nameProblem(name: string, others: readonly { name: string }[]) {
 }
 
 /** Asks before sending without encryption where others encrypt, or may. The one way past the block. */
-export async function askSendUnencrypted(id: number) {
+export async function askSendUnencrypted(destination: string, id: number) {
   const name = table().find(channel => channel.id === id)?.name ?? 'this channel';
   const yes = await confirmSheet({
     title: `Send unencrypted on ${name}?`,
     body:
-      clearTextBlock(id) === 'encrypted'
+      clearTextBlock(destination, id) === 'encrypted'
         ? 'Other people encrypt this channel. Anyone in range could read what you send, and the others may see it only as a hidden message. Scan their QR code instead if you can.'
         : "Anyone in range could read what you send. If the others here use a key, they may see your messages only as hidden ones, and you can't read theirs. Scan their QR code instead if you can.",
     confirm: 'Send unencrypted',
@@ -170,23 +179,47 @@ export function closeSecrets() {
 
 /** The channel its page is about, for returning to it after a reload. */
 export const openChannelId = () => selected;
-export function returnToChannel(id: number) {
-  openChannel(id);
-  nameDue = true;
-}
-
 export function openChannel(id: number) {
   selected = id;
-  nameDue = false;
   setNotice('channel-error', undefined);
-  text('channel-remove-status', '');
-  element<HTMLInputElement>('channel-name').value = selectedChannel()?.name ?? '';
   openPage('channel');
+}
+
+/** Why a channel can't be made or joined right now, for the + menu in Comms. */
+function newChannelBlock() {
+  const blocked = blockedReason();
+  const full = table().length >= CHANNEL_SLOTS;
+  return { create: blocked ?? (full ? SLOTS_FULL : undefined), join: blocked };
+}
+
+function renderNewMenu() {
+  const { create, join } = newChannelBlock();
+  element<HTMLButtonElement>('new-channel-create').disabled = !!create;
+  element<HTMLButtonElement>('new-channel-join').disabled = !!join;
+  text('new-channel-note', create ?? '');
+  element('new-channel-note').hidden = !create;
+}
+
+/** The conversation for a channel, once a step that began in Comms is done. */
+function openChannelConversation(id: number) {
+  chooseConversation('broadcast', id);
+  setView('comms');
+  const title = element('conversation-title');
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
+  render();
 }
 
 function renderList() {
   const channels = table();
-  const free = channels.length < 8;
+  const free = channels.length < CHANNEL_SLOTS;
+  // Opened from Comms, this page is only for making a channel.
+  const creating = openedFromComms();
+  text('channels-title', creating ? 'New channel' : 'Channels');
+  text('channel-new-label', creating ? 'Name' : 'New channel');
+  element('channels-status').hidden = creating;
+  element('managed-channels').hidden = creating;
+  element('channel-scan-open').hidden = creating;
   const blocked = blockedReason();
   text('channels-status', `${channels.length} of 8 in use`);
   text(
@@ -194,21 +227,21 @@ function renderList() {
     free
       ? (nameProblem(element<HTMLInputElement>('channel-new-name').value, channels) ??
           'Up to 8 letters, digits, - or _.')
-      : 'All 8 channel slots are in use. Remove one to add another.',
+      : SLOTS_FULL,
   );
   setNotice('channels-blocked', blocked, 'warn');
   const privacy = channels.map(channel => {
+    if (channel.id === 0) return { locked: false, detail: 'Open: anyone nearby can read this' };
     const required = !!encryption?.isRequired(channel.id);
     const hasKey = !!encryption?.hasKey(channel.id);
     if (required && hasKey) return { locked: true, detail: 'Encrypted' };
-    if (looksEncrypted(channel.id)) return { locked: true, detail: 'Encrypted, no key' };
+    if (looksEncrypted('broadcast', channel.id))
+      return { locked: true, detail: 'Encrypted, no key' };
     if (!hasKey && clearText.encryptedByOthers(channel.id))
       return { locked: false, detail: 'Others encrypt this. You send unencrypted' };
-    if (clearTextBlock(channel.id)) return { locked: false, detail: 'No key in this browser' };
-    return {
-      locked: false,
-      detail: channel.slot === 0 ? 'Open to everyone' : 'Not encrypted',
-    };
+    if (clearTextBlock('broadcast', channel.id))
+      return { locked: false, detail: 'No key in this browser' };
+    return { locked: false, detail: 'Not encrypted' };
   });
   const signature = JSON.stringify([channels, privacy]);
   if (signature !== listSignature) {
@@ -249,39 +282,38 @@ function renderDetail() {
   element('channel-gone').hidden = !!channel;
   element('channel-content').hidden = !channel;
   if (!channel) return;
-  if (nameDue) {
-    nameDue = false;
-    element<HTMLInputElement>('channel-name').value = channel.name;
-  }
   text('channel-title', channel.name);
+  const isPublic = channel.id === 0;
   const required = !!encryption?.isRequired(channel.id);
   const hasKey = !!encryption?.hasKey(channel.id);
   const unlocked = !!encryption?.unlocked && recovery.writable;
-  const block = clearTextBlock(channel.id);
+  const block = clearTextBlock('broadcast', channel.id);
   const byOthers = !hasKey && (required || clearText.encryptedByOthers(channel.id));
   const unconfirmed = block === 'unconfirmed';
-  const locked = looksEncrypted(channel.id);
+  const locked = looksEncrypted('broadcast', channel.id);
   element('channel-lock-on').hidden = !locked;
   element('channel-lock-off').hidden = locked;
   text(
     'channel-status',
     encryptionError ||
-      (required && hasKey
-        ? 'Encrypted'
-        : required
-          ? 'Encrypted, but this browser has no key'
-          : hasKey
-            ? "Not encrypted. The saved key isn't used"
+      (isPublic
+        ? 'Open: anyone nearby can read this'
+        : required && hasKey
+          ? 'Encrypted'
+          : required
+            ? 'Encrypted, but this browser has no key'
             : byOthers
               ? 'Encrypted by others, but this browser has no key'
               : unconfirmed
                 ? 'No key in this browser'
                 : 'Not encrypted'),
   );
-  element('channel-unkeyed').hidden = hasKey;
+  element('channel-unkeyed').hidden = hasKey || isPublic;
+  element('channel-about-public').hidden = !isPublic;
+  element('channel-about-key').hidden = isPublic;
   element('channel-allow-clear').hidden = !block || required;
-  setNotice('channel-other-key', otherKeyNotice(channel.id), 'warn');
-  element('channel-scan').hidden = channel.id === 0 && !byOthers && !otherKeyNotice(channel.id);
+  setNotice('channel-other-key', otherKeyNotice('broadcast', channel.id), 'warn');
+  element('channel-scan').hidden = isPublic;
   const createButton = element<HTMLButtonElement>('channel-create-key');
   createButton.disabled = !unlocked;
   // A key made here wouldn't match the one other people already use.
@@ -296,32 +328,25 @@ function renderDetail() {
         : 'Without a key, anyone in range with a Reaper device can read this channel.',
   );
 
-  // Public can't be invited to, since every device already has it. Only its key can be shared.
   const keyless = byOthers || unconfirmed;
-  const code = !keyless && (channel.id !== 0 || hasKey);
+  const code = !keyless && !isPublic;
   element('channel-share-open').hidden = !code;
   element('channel-share-none').hidden = code;
   text(
     'channel-share-none',
-    keyless
-      ? encryption?.unlocked
+    isPublic
+      ? "Every device already has Public, so there's nothing to share."
+      : encryption?.unlocked
         ? 'Add its key here before sharing it.'
-        : 'This channel is encrypted. Unlock the app to share it with its key.'
-      : 'Every device already has Public. Create a key to share one.',
+        : 'This channel is encrypted. Unlock the app to share it with its key.',
   );
   text('channel-share-label', hasKey ? 'Share channel and key' : 'Share channel');
 
-  const isPublic = channel.slot === 0;
   const blocked = blockedReason();
-  element('channel-name-form').hidden = isPublic;
-  element<HTMLButtonElement>('channel-name-save').disabled =
+  text('channel-id', `Channel ID ${formatChannelId(channel.id)}`);
+  element('channel-remove-card').hidden = isPublic;
+  element<HTMLButtonElement>('channel-remove').disabled =
     !!blocked || committing || current().pending;
-  text('channel-id', isPublic ? '' : `Channel ID ${formatChannelId(channel.id)}`);
-  text('channel-remove-label', isPublic ? 'Reset Public' : 'Remove channel from device');
-  const hasKeys = hasKey || required || clearText.encryptedByOthers(channel.id);
-  element<HTMLButtonElement>('channel-remove').disabled = isPublic
-    ? !recovery.writable || !hasKeys || !encryption?.unlocked
-    : !!blocked || committing || current().pending;
 }
 
 function renderShare() {
@@ -332,7 +357,7 @@ function renderShare() {
     !encryption?.hasKey(channel.id) &&
     (encryption?.isRequired(channel.id) ||
       clearText.encryptedByOthers(channel.id) ||
-      !!clearTextBlock(channel.id));
+      !!clearTextBlock('broadcast', channel.id));
   const code = channel && encryption && !missing ? shareCodeFor(channel, encryption) : null;
   element('share-none').hidden = !!code;
   element('share-content').hidden = !code;
@@ -348,6 +373,7 @@ function renderShare() {
     qrCode = '';
     element('share-qr').replaceChildren();
   }
+  element('share-open').hidden = !openedFromComms();
   if (!channel || !code) return;
   const hasKey = !!encryption?.hasKey(channel.id);
   text('share-title', `Share ${channel.name}`);
@@ -371,6 +397,7 @@ function renderScan() {
 }
 
 export function renderChannels() {
+  if (!element('new-channel-menu').hidden) renderNewMenu();
   if (isShowing('channels')) renderList();
   if (isShowing('channel')) renderDetail();
   if (isShowing('channel-share')) renderShare();
@@ -401,21 +428,36 @@ function stopCamera() {
   element('scan-idle').hidden = false;
 }
 
-let teamCodeHandler: ((value: string) => Promise<void>) | undefined;
-/** Team codes are scanned here too, and handled by the radio network page. */
-export function setTeamCodeHandler(handler: (value: string) => Promise<void>) {
-  teamCodeHandler = handler;
+const codeHandlers = new Map<string, (value: string) => Promise<void>>();
+/** Every kind of code is scanned here. Team, contact and private key codes are handled elsewhere. */
+export function setCodeHandler(prefix: string, handler: (value: string) => Promise<void>) {
+  codeHandlers.set(prefix, handler);
+}
+/** Lets the same code be read again, after someone said no to it. */
+export function rescan() {
+  lastRead = undefined;
+}
+let doneTarget: Page = 'channels';
+/** What a scan did, and where Done goes. */
+export function showScanDone(message: string, target: Page = 'channels') {
+  doneTarget = target;
+  text('scan-done-text', message);
+  element('scan-content').hidden = true;
+  element('scan-done').hidden = false;
+  element<HTMLInputElement>('scan-paste').value = '';
 }
 
 function readCode(value: string | undefined) {
   if (!value || value === lastRead || found) return;
   lastRead = value;
-  if (findCode(value).startsWith(TEAM_PREFIX) && teamCodeHandler) {
-    stopCamera();
-    setNotice('scan-error', undefined);
-    teamCodeHandler(value).catch(error => showError('scan-error', error));
-    return;
-  }
+  const code = findCode(value);
+  for (const [prefix, handler] of codeHandlers)
+    if (code.startsWith(prefix)) {
+      stopCamera();
+      setNotice('scan-error', undefined);
+      handler(value).catch(error => showError('scan-error', error));
+      return;
+    }
   try {
     const code = parseChannelCode(value);
     setNotice('scan-error', undefined);
@@ -467,6 +509,7 @@ function askJoin(code: ChannelCode) {
 
 async function confirmJoin() {
   const code = found!;
+  const quick = openedFromComms();
   const button = element<HTMLButtonElement>('join-confirm');
   button.disabled = true;
   try {
@@ -483,17 +526,17 @@ async function confirmJoin() {
     const name = plan.existing?.name ?? code.name;
     element<HTMLDialogElement>('join-sheet').close();
     found = undefined;
-    text(
-      'scan-done-text',
+    if (quick && openedFromComms() && isShowing('channel-scan')) {
+      openChannelConversation(code.id);
+      return;
+    }
+    showScanDone(
       plan.existing && code.key
         ? `Key ${replacing ? 'replaced for' : 'added to'} ${name}.`
         : plan.existing
           ? `Already joined ${name}.`
           : `Joined ${name}${code.key ? ', encrypted' : ''}.`,
     );
-    element('scan-content').hidden = true;
-    element('scan-done').hidden = false;
-    element<HTMLInputElement>('scan-paste').value = '';
   } catch (error) {
     element<HTMLDialogElement>('join-sheet').close();
     found = undefined;
@@ -562,7 +605,38 @@ async function readImage(file: File) {
   }
 }
 
+/** The page with a channel's QR code. */
+function openShare(id: number, open = openPage) {
+  selected = id;
+  qrCode = '';
+  text('share-status', '');
+  element('share-native').hidden = !navigator.canShare?.({
+    files: [new File([new Uint8Array(1)], 'code.png', { type: 'image/png' })],
+  });
+  open('channel-share');
+}
+
 export function initChannels() {
+  const closeMenu = bindMenu(
+    element<HTMLButtonElement>('new-channel'),
+    element('new-channel-menu'),
+    renderNewMenu,
+  );
+  element('new-channel-create').addEventListener('click', () => {
+    closeMenu();
+    setNotice('channels-error', undefined);
+    // Whatever was chosen for the last one, a new channel starts out encrypted.
+    element<HTMLInputElement>('channel-new-encrypt').checked = true;
+    openPageFromComms('channels');
+    render();
+    element('channel-new-name').focus();
+  });
+  element('new-channel-join').addEventListener('click', () => {
+    closeMenu();
+    openPageFromComms('channel-scan');
+    render();
+  });
+  element('share-open').addEventListener('click', () => openChannelConversation(selected!));
   onPageChange((left, entered) => {
     const secret = left === 'channel-share' || left === 'channel-scan';
     if (!secret) return;
@@ -584,6 +658,7 @@ export function initChannels() {
     event.preventDefault();
     const input = element<HTMLInputElement>('channel-new-name');
     if (element<HTMLButtonElement>('channel-new-add').disabled) return;
+    const quick = openedFromComms();
     setNotice('channels-error', undefined);
     try {
       const name = input.value;
@@ -599,10 +674,19 @@ export function initChannels() {
         // Kept when the device may have the channel, which then shows up encrypted.
         if (encrypt && !(error instanceof UncertainSave)) vault().reset(id);
         if (!encrypt && error instanceof UncertainSave) clearText.allow(id);
+        if (encrypt && error instanceof UncertainSave)
+          throw new Error(
+            `${error.message} If ${name} is on the device when it reconnects, its key is already in this browser.`,
+          );
         throw error;
       }
       if (!encrypt) clearText.allow(id);
       input.value = '';
+      if (quick && openedFromComms() && isShowing('channels')) {
+        // Chosen first, so Back from the code goes to the conversation as well.
+        chooseConversation('broadcast', id);
+        openShare(id, openPageFromComms);
+      }
     } catch (error) {
       showError('channels-error', error);
     }
@@ -611,20 +695,10 @@ export function initChannels() {
   element('channel-scan-open').addEventListener('click', () => openPage('channel-scan'));
 
   element('channel-scan').addEventListener('click', () => openPage('channel-scan'));
-  element('channel-create-key').addEventListener('click', async () => {
+  element('channel-create-key').addEventListener('click', () => {
     setNotice('channel-error', undefined);
-    const id = selected!;
-    if (id === 0) {
-      const yes = await confirmSheet({
-        title: 'Encrypt Public?',
-        body: "Everyone uses Public, and direct messages go over it. Once you send with a key here, people without it can't read you, and their apps stop sending on Public. Anything they send unencrypted, including a call for help, stays hidden here until you choose Show. For a private group, make a new channel instead.",
-        confirm: 'Encrypt Public',
-        danger: true,
-      });
-      if (!yes) return;
-    }
     try {
-      createKey(id, vault(), clearText);
+      createKey(selected!, vault(), clearText);
     } catch (error) {
       showError('channel-error', error);
     }
@@ -632,61 +706,14 @@ export function initChannels() {
   });
   element('channel-allow-clear').addEventListener(
     'click',
-    () => void askSendUnencrypted(selected!),
+    () => void askSendUnencrypted('broadcast', selected!),
   );
-  element('channel-share-open').addEventListener('click', () => {
-    qrCode = '';
-    text('share-status', '');
-    const share = element('share-native');
-    share.hidden = !navigator.canShare?.({
-      files: [new File([new Uint8Array(1)], 'code.png', { type: 'image/png' })],
-    });
-    openPage('channel-share');
-  });
-  element('channel-name-form').addEventListener('submit', async event => {
-    event.preventDefault();
-    setNotice('channel-error', undefined);
-    const channel = selectedChannel();
-    const name = element<HTMLInputElement>('channel-name').value.trim();
-    try {
-      if (!channel || channel.slot === 0 || name === channel.name) return;
-      const problem = nameProblem(
-        name,
-        table().filter(row => row.id !== channel.id),
-      );
-      if (problem) throw new Error(problem);
-      await commit(radio => withChannel(radio, channel.slot, name, channel.id));
-    } catch (error) {
-      showError('channel-error', error);
-    }
-    render();
-  });
+  element('channel-share-open').addEventListener('click', () => openShare(selected!));
   element('channel-remove').addEventListener('click', async () => {
     setNotice('channel-error', undefined);
     const channel = selectedChannel();
-    if (!channel) return;
+    if (!channel || channel.slot === 0) return;
     try {
-      if (channel.slot === 0) {
-        const yes = await confirmSheet({
-          title: 'Reset Public?',
-          body: 'Its key is removed from this browser, so Public goes back to unencrypted and anyone in range can read what you send on it, including direct messages. Messages stay, but encrypted ones can no longer be read here.',
-          confirm: 'Reset',
-          danger: true,
-        });
-        if (!yes) return;
-        if (encryption?.hasKey(channel.id) || encryption?.isRequired(channel.id))
-          encryption.reset(channel.id);
-        clearText.clear(channel.id);
-        // Messages stay, and encrypted ones among them would turn sending off again.
-        // Marked first, since only a channel known to be encrypted can be allowed past that.
-        if (publicStillEncrypted()) {
-          clearText.sawEncrypted(channel.id);
-          clearText.allow(channel.id);
-        }
-        text('channel-remove-status', 'Public was reset.');
-        render();
-        return;
-      }
       const yes = await confirmSheet({
         title: `Remove ${channel.name}?`,
         body: 'This device stops sending and receiving on it, and messages waiting to send are cancelled. Its chat history and key stay in this browser, so you can rejoin later with its QR code.',
@@ -740,7 +767,7 @@ export function initChannels() {
     lastRead = undefined;
     readCode(element<HTMLInputElement>('scan-paste').value);
   });
-  element('scan-done-close').addEventListener('click', () => openPage('channels'));
+  element('scan-done-close').addEventListener('click', () => openPage(doneTarget));
   element('join-confirm').addEventListener('click', () => void confirmJoin());
   const cancelJoin = () => {
     found = undefined;

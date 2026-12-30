@@ -54,8 +54,8 @@ chip (ESP32-S3 with 2 MB embedded PSRAM, 16 MB flash) and the factory image's bo
 (`heltec_wifi_lora_32_V4`). Its hardware version, and so which amplifier it has, was not read.
 On December 29 the build with the radio gate open was installed with the command-line updater. Its
 radio passed the start-up probe with the amplifier powered, receive mode ran, and settings survived a
-restart. Not tried yet: the browser installer, the screen, button, LED, battery, Bluetooth and any
-transmission. Its USB link stopped answering twice during repeated reconnects; see
+restart. On December 30 it exchanged Public messages with Meshtastic and MeshCore boards
+([D75](../contributing/decisions.md#d75-public-with-meshtastic-and-meshcore)). Its USB link has stopped answering several times, during reconnects and after installs; see
 [known hardware quirks](../overview/status.md#known-hardware-quirks).
 
 Sources: Heltec's [V4 product page](https://heltec.org/project/wifi-lora-32-v4/), the

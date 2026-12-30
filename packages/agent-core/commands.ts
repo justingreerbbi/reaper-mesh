@@ -15,6 +15,7 @@ import {
 } from '../protocol/radio-config.ts';
 import {
   ledFields,
+  otherNetworksFields,
   screenFields,
   validScreen,
   type ScreenConfig,
@@ -148,6 +149,9 @@ export class Commands {
       const led = config.led;
       if (led !== undefined && typeof led !== 'boolean')
         throw new Error('invalid LED recovery setting');
+      const otherNetworks = config.otherNetworks;
+      if (otherNetworks !== undefined && typeof otherNetworks !== 'boolean')
+        throw new Error('invalid other networks recovery setting');
       const command: ConfigCommand = Object.freeze({
         id: identity.id,
         boot,
@@ -160,6 +164,7 @@ export class Commands {
           ...(radio ? { radio } : {}),
           ...(screen ? { screen } : {}),
           ...(led !== undefined ? { led } : {}),
+          ...(otherNetworks !== undefined ? { otherNetworks } : {}),
         }),
       });
       encodeMessage({
@@ -175,6 +180,7 @@ export class Commands {
         ...radioFields(radio),
         ...screenFields(screen),
         ...ledFields(led),
+        ...otherNetworksFields(otherNetworks),
       } as import('../protocol/messages.ts').Message);
       const outcome = recovery.string(item.outcome);
       if (!['pending', 'unknown', 'committed', 'conflict', 'rejected'].includes(outcome))

@@ -5,12 +5,22 @@ import {
   eraseLocalData,
   WIPE_SIGNAL,
 } from './local-data.ts';
-import { access, app, encryption, encryptionError, models, recovery, render } from './app-state.ts';
+import {
+  access,
+  app,
+  encryption,
+  encryptionError,
+  models,
+  privateVault,
+  recovery,
+  render,
+} from './app-state.ts';
 import { element, text } from './dom.ts';
 import { invalidateThread } from './messages-ui.ts';
 import { endSession, inSession } from './connection-ui.ts';
 import { closeSecrets } from './channels-ui.ts';
 import { closeTeamSecrets } from './network-ui.ts';
+import { closePrivateSecrets } from './private-ui.ts';
 import { onPageChange } from './nav.ts';
 
 let localAppStopped = false;
@@ -34,29 +44,17 @@ export function renderAccess(active: boolean): boolean {
     invalidateThread();
     closeSecrets();
     closeTeamSecrets();
-    text(
-      'app-unlock-submit',
-      access?.setup ? 'Set PIN' : access?.migration ? 'Save PIN' : 'Unlock app',
-    );
-    text(
-      'access-title',
-      access?.setup
-        ? 'Set your app PIN'
-        : access?.migration
-          ? 'Switch to an app PIN'
-          : 'Unlock Reaper Mesh',
-    );
+    closePrivateSecrets();
+    text('app-unlock-submit', access?.setup ? 'Set PIN' : 'Unlock app');
+    text('access-title', access?.setup ? 'Set your app PIN' : 'Unlock Reaper Mesh');
     text(
       'access-description',
-      access?.migration
-        ? 'Enter your existing key password once, then choose a PIN for the whole app.'
-        : access?.setup
-          ? 'Choose 4–6 numbers to unlock this app on this browser.'
-          : 'Enter your PIN to continue.',
+      access?.setup
+        ? 'Choose 4–6 numbers to unlock this app on this browser.'
+        : 'Enter your PIN to continue.',
     );
-    element('legacy-access').hidden = !access?.migration;
-    element('pin-confirmation').hidden = !(access?.setup || access?.migration);
-    element<HTMLInputElement>('app-pin-confirm').required = !!(access?.setup || access?.migration);
+    element('pin-confirmation').hidden = !access?.setup;
+    element<HTMLInputElement>('app-pin-confirm').required = !!access?.setup;
     element<HTMLButtonElement>('app-unlock-submit').disabled = !access || !recovery.writable;
     if (!access || !recovery.writable)
       text('access-error', encryptionError || 'Open the device-owning tab to unlock the app.');
@@ -93,6 +91,7 @@ export function stopLocalApp() {
   for (const hook of stopHooks) hook();
   recovery.release();
   encryption?.dispose();
+  privateVault.dispose();
   for (const input of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
     'input, textarea',
   ))
@@ -145,8 +144,7 @@ export function resetLanding(wiped = false) {
 export function initAccess() {
   accessDialog.addEventListener('cancel', event => event.preventDefault());
   accessDialog.addEventListener('close', () => {
-    for (const id of ['app-pin', 'app-pin-confirm', 'legacy-password'])
-      element<HTMLInputElement>(id).value = '';
+    for (const id of ['app-pin', 'app-pin-confirm']) element<HTMLInputElement>(id).value = '';
     text('access-error', '');
   });
   element('app-unlock-form').addEventListener('submit', event => {
@@ -156,10 +154,8 @@ export function initAccess() {
       access.unlock(
         element<HTMLInputElement>('app-pin').value,
         element<HTMLInputElement>('app-pin-confirm').value,
-        element<HTMLInputElement>('legacy-password').value,
       );
-      for (const id of ['app-pin', 'app-pin-confirm', 'legacy-password'])
-        element<HTMLInputElement>(id).value = '';
+      for (const id of ['app-pin', 'app-pin-confirm']) element<HTMLInputElement>(id).value = '';
       text('access-error', '');
       render();
     } catch (e) {

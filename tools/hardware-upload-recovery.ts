@@ -13,6 +13,13 @@ import { Connection } from '../packages/agent-core/connection.ts';
 import { proofAt, type Hmac } from '../packages/agent-core/rotation.ts';
 import { FrameDecoder, encodeFrame } from '../packages/protocol/framing.ts';
 import { decodeMessage, type Message } from '../packages/protocol/messages.ts';
+import type { RadioConfig } from '../packages/protocol/radio-config.ts';
+import {
+  addTemporary,
+  removeTemporary,
+  temporaryChannel,
+  type TemporaryChannel,
+} from './temporary-channel.ts';
 
 const [python, firstPort, secondPort] = process.argv.slice(2);
 if (!python || !firstPort || !secondPort || firstPort === secondPort)
@@ -186,6 +193,14 @@ class Rig {
     this.agent.close();
     await this.stop();
   }
+  async saveRadio(radio: RadioConfig) {
+    const id = this.agent.configure({ ...this.agent.sync.config!, radio }, now());
+    this.flush();
+    const result = () => this.agent.commands.status(id).outcome;
+    await this.until(() => result() !== 'pending', 'settings to save');
+    assert.equal(result(), 'committed');
+    await this.until(() => this.agent.sync.state === 'ready', 'settings to come back');
+  }
   entry(id: string) {
     return this.agent.messaging.history.find(item => item.id === id)!;
   }
@@ -216,17 +231,24 @@ const memory = () => {
 const hmac: Hmac = (secret, message) => createHmac('sha256', secret).update(message).digest();
 const vaults = [new EncryptionVault(memory()), new EncryptionVault(memory())];
 const plaintexts: string[] = [];
+/** The private channel everything here is sent on, since Public never has a key. */
+let channel: TemporaryChannel;
 const settled = ['acknowledged', 'failed', 'rejected', 'unknown'];
 
 /** A new message. Plaintext stays here, and everything on the wire is scanned for it afterward. */
 function seal(sender: number, to: Rig, bytes: number) {
   const body = `secret ${crypto.randomUUID()} `.padEnd(bytes, 'x');
   plaintexts.push(body);
-  const envelope = vaults[sender].encrypt(body, 0, rigs[sender].agent.device!, to.agent.device!);
+  const envelope = vaults[sender].encrypt(
+    body,
+    channel.id,
+    rigs[sender].agent.device!,
+    to.agent.device!,
+  );
   return { body, envelope, payloadHex: hex(envelope) };
 }
 function send(from: Rig, to: Rig, envelope: Uint8Array) {
-  const id = from.agent.sendMessagePayload(envelope, to.agent.device!, 0, now());
+  const id = from.agent.sendOpenForTest(envelope, to.agent.device!, channel.id, now());
   from.flush();
   return id;
 }
@@ -239,9 +261,10 @@ async function delivered(to: Rig, sender: Rig, receiver: number, sealed: ReturnT
   assert.equal(to.copies(sealed.payloadHex), 1, 'more than one copy arrived');
   const item = to.agent.inbox.history.find(entry => entry.payloadHex === sealed.payloadHex)!;
   assert.equal(item.text, '');
+  assert.equal(item.channel, channel.id);
   const opened = vaults[receiver].decrypt(
     sealed.envelope,
-    0,
+    channel.id,
     item.origin,
     item.destination ?? 'broadcast',
     `${item.device}:${item.origin}:${item.messageId}`,
@@ -598,10 +621,13 @@ try {
     assert.equal(config.region, 'US');
     assert.equal(config.radio?.mode, 'mesh');
   }
-  vaults[0].unlock('upload recovery test one', 'upload recovery test one');
-  vaults[1].unlock('upload recovery test two', 'upload recovery test two');
-  vaults[0].generate(0);
-  vaults[1].importBundle(vaults[0].exportBundle(0), 0);
+  vaults[0].setPin('1234', '1234');
+  vaults[1].setPin('5678', '5678');
+  channel = temporaryChannel(rigs.map(rig => rig.agent.sync.config!.radio!));
+  vaults[0].generate(channel.id);
+  vaults[1].importBundle(vaults[0].exportBundle(channel.id), channel.id);
+  for (const rig of new Set(rigs))
+    await rig.saveRadio(addTemporary(rig.agent.sync.config!.radio!, channel));
 
   for (const rig of rigs) await chooseNetwork(rig, 'open');
   await rigs[0].until(() => rigs[0].agent.radioInfo?.reason === 'ready', 'radio ready');
@@ -667,6 +693,15 @@ try {
     } catch (error) {
       process.exitCode = 1;
       console.error('Check this board network by hand:', error);
+    }
+    try {
+      if (rig.agent.sync.state !== 'ready') await rig.open();
+      const radio = rig.agent.sync.config!.radio!;
+      const without = channel! && removeTemporary(radio, channel);
+      if (without) await rig.saveRadio(without);
+    } catch (error) {
+      process.exitCode = 1;
+      console.error('Remove the channel QaTemp from this board by hand:', error);
     }
     await rig.shutdown();
   }

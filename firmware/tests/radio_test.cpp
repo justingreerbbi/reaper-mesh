@@ -193,10 +193,10 @@ int main(int argc, char** argv) {
     CHECK(radio.configure(m::kLongProfile, m::TxLevel::High, false, true, true));
     CHECK(bus.last(0x8b)[1] == 11 && bus.last(0x8b)[4] == 0);  // SF11, no low-rate optimization.
     CHECK(bus.last(0x88)[1] == 1 && bus.last(0x88)[2] == 33 && bus.last(0x88)[3] == 10);
-    // The transmit limit follows the frame's 903 ms, which the old fixed second nearly met.
+    // The transmit limit follows the frame's 968 ms, which the old fixed second nearly met.
     CHECK(radio.transmit(bytes.data(), bytes.size(), 0) == r::Start::Started);
     const auto tx = bus.last(0x83);
-    CHECK((tx[1] << 16 | tx[2] << 8 | tx[3]) == 1803 * 64);
+    CHECK((tx[1] << 16 | tx[2] << 8 | tx[3]) == 1868 * 64);
     CHECK(!radio.poll(1800).tx_done);
     bus.irq = SX126X_IRQ_TX_DONE;
     CHECK(radio.poll(1801).tx_success);
@@ -241,6 +241,115 @@ int main(int argc, char** argv) {
     bus.pauses = 0;
     CHECK(radio.transmit(bytes.data(), bytes.size(), 40000) == r::Start::Started);
     CHECK(bus.pauses > 5 && bus.pauses < 40);
+  } else if (scenario == "sharing") {
+    const auto frequency = [&] {
+      const auto c = bus.last(0x86);
+      return std::uint32_t(c[1]) << 24 | c[2] << 16 | c[3] << 8 | c[4];
+    };
+    const auto steps = [](std::uint32_t hz) {
+      return static_cast<std::uint32_t>((std::uint64_t(hz) << 25) / 32000000);
+    };
+    const auto near = [](std::uint32_t a, std::uint32_t b) { return a - b + 1 <= 2; };
+    // Off, it never looks anywhere else, and Fast cannot take part.
+    CHECK(radio.configure(m::kLongProfile, m::TxLevel::High, false, true, true));
+    bus.commands.clear();
+    CHECK(!radio.sharing() && radio.step(1) == 100 && bus.commands.empty());
+    m::OtherFrame other{};
+    other.net = m::Net::Meshtastic;
+    other.size = 60;
+    CHECK(radio.transmit_other(other, 1) == r::Start::Rejected);
+    radio.share(true);
+    CHECK(radio.configure(m::kFastProfile, m::TxLevel::High, false, true, true));
+    CHECK(!radio.sharing() && bus.last(0x82).size());
+    bus.commands.clear();
+    CHECK(radio.configure(m::kLongProfile, m::TxLevel::High, false, true, true));
+    CHECK(radio.sharing() && !bus.has(0x82) && bus.last(0x97)[4] == 64);
+    // It looks at each network in turn, with that network's rate and sync word.
+    CHECK(radio.step(10) > 0 && near(frequency(), steps(906875000)));
+    CHECK(bus.last(0x8b)[1] == 11 && bus.last(0x8b)[2] == SX126X_LORA_BW_250);
+    CHECK(bus.last(0x8c)[2] == 16 && bus.registers[0x0740] >> 4 == 2 &&
+          bus.registers[0x0741] >> 4 == 11 && (bus.registers[0x0889] & 4));
+    CHECK(bus.last(0x88)[1] == 1 && bus.last(0x88)[4] == 1);  // Two symbols, then receive.
+    CHECK(radio.step(30) > 0 && near(frequency(), steps(910525000)));
+    CHECK(bus.last(0x8b)[1] == 7 && bus.last(0x8b)[2] == SX126X_LORA_BW_062);
+    CHECK(bus.last(0x8c)[2] == 32 && bus.registers[0x0740] >> 4 == 1 &&
+          bus.registers[0x0741] >> 4 == 2 && bus.last(0x88)[1] == 2);
+    CHECK(radio.step(40) > 0 && near(frequency(), steps(915000000)));
+    CHECK(bus.last(0x8b)[2] == SX126X_LORA_BW_500 && bus.last(0x8c)[2] == 24 &&
+          bus.registers[0x0740] >> 4 == 5 && !(bus.registers[0x0889] & 4));
+    // A signal keeps it there, and nothing is sent over a frame that is arriving.
+    bus.channel_active = true;
+    radio.step(50);
+    bus.channel_active = false;
+    auto sent = bus.commands.size();
+    CHECK(radio.step(75) > 100 && radio.counts(m::Net::Meshtastic).hits == 1);
+    CHECK(bus.commands.size() <= sent + 2);
+    CHECK(radio.transmit(bytes.data(), bytes.size(), 80) == r::Start::Wait);
+    bus.irq = SX126X_IRQ_PREAMBLE_DETECTED | SX126X_IRQ_HEADER_VALID;
+    CHECK(radio.step(200) > 1000);
+    bus.incoming.assign(60, 0x5a);
+    bus.irq = SX126X_IRQ_RX_DONE;
+    radio.step(900);
+    m::OtherFrame heard{};
+    CHECK(radio.take_other(heard) && heard.net == m::Net::Meshtastic && heard.size == 60 &&
+          heard.bytes[59] == 0x5a && !radio.take_other(heard) && !radio.poll(900).received);
+    CHECK(near(frequency(), steps(910525000)));  // And on to the next.
+    // A signal that comes to nothing is left when the chip gives up, or when it should have.
+    bus.channel_active = true;
+    radio.step(910);
+    bus.channel_active = false;
+    radio.step(920);
+    CHECK(radio.counts(m::Net::Reaper).hits == 1);
+    bus.irq = SX126X_IRQ_TIMEOUT;
+    radio.step(1000);
+    CHECK(radio.counts(m::Net::Reaper).empty == 1 && near(frequency(), steps(906875000)));
+    // Its own network still works as before.
+    radio.step(1020);
+    bus.channel_active = true;
+    radio.step(1030);
+    bus.channel_active = false;
+    radio.step(1040);
+    bus.incoming = bytes;
+    bus.irq = SX126X_IRQ_RX_DONE | SX126X_IRQ_HEADER_VALID;
+    radio.step(2000);
+    CHECK(radio.poll(2001).received && !radio.poll(2002).received);
+    // Sending goes to the right network, after a check there.
+    CHECK(radio.transmit_other(other, 2010) == r::Start::Started && radio.transmitting());
+    CHECK(near(frequency(), steps(906875000)) && bus.last(0x8c)[4] == 60 && bus.amplifier);
+    CHECK(radio.step(2020) > 100 && !radio.poll(2020).tx_done);
+    bus.irq = SX126X_IRQ_TX_DONE;
+    radio.step(2700);
+    const auto done = radio.poll(2701);
+    CHECK(done.tx_done && done.tx_success && !radio.transmitting() && !bus.amplifier);
+    CHECK(radio.transmit(bytes.data(), bytes.size(), 2710) == r::Start::Started);
+    CHECK(near(frequency(), steps(915000000)) && bus.registers[0x0740] >> 4 == 5);
+    bus.irq = SX126X_IRQ_TX_DONE;
+    radio.step(3700);
+    CHECK(radio.poll(3700).tx_success);
+    other.net = m::Net::MeshCore;
+    bus.channel_active = true;
+    CHECK(radio.transmit_other(other, 3710) == r::Start::Wait && !radio.transmitting());
+    bus.channel_active = false;
+    CHECK(radio.step(3720) > 0);
+    // A check that never ends is started again, and a chip that stops answering is a fault that
+    // still ends what was being sent.
+    bus.cad_stuck = true;
+    radio.step(3800);
+    const auto looks = radio.counts(m::Net::Reaper).looks + radio.counts(m::Net::Meshtastic).looks +
+                       radio.counts(m::Net::MeshCore).looks;
+    radio.step(3801);
+    CHECK(radio.counts(m::Net::Reaper).looks + radio.counts(m::Net::Meshtastic).looks +
+              radio.counts(m::Net::MeshCore).looks ==
+          looks);
+    radio.step(4000);
+    CHECK(radio.counts(m::Net::Reaper).looks + radio.counts(m::Net::Meshtastic).looks +
+              radio.counts(m::Net::MeshCore).looks ==
+          looks + 1);
+    CHECK(radio.transmit(bytes.data(), bytes.size(), 5000) == r::Start::Started);
+    bus.fail = true;
+    radio.step(5001);
+    const auto fault = radio.poll(5002);
+    CHECK(fault.tx_done && !fault.tx_success && !radio.healthy() && radio.step(5003) == 100);
   } else if (scenario == "settings") {
     CHECK(radio.configure(m::kLongProfile, m::TxLevel::High, false, true, true));
     CHECK(bus.resets == 1 && bus.registers[0x08ac] == 0x96 && (bus.registers[0x08b5] & 1));

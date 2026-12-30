@@ -7,11 +7,13 @@ struct RegionalProfile {
   std::uint32_t bandwidth_hz = 500000;
   std::uint8_t spreading_factor = 7, coding_rate = 1, max_power_dbm = 22;
   std::uint16_t preamble = 8;
+  std::uint8_t sync_word = 0x52;
 };
 // The two presets (D66), which differ only in spreading factor. SF11 at 500 kHz hears about 12 dB
 // weaker signals than SF7 and takes about ten times as long on air.
 inline constexpr RegionalProfile kUs915Lab1{};
-inline constexpr RegionalProfile kUs915Long1{915000000, 500000, 11};
+// Its preamble is long enough for a radio that also listens to other networks to find it (D75).
+inline constexpr RegionalProfile kUs915Long1{915000000, 500000, 11, 1, 22, 24};
 // The preset as settings and stored records hold it.
 inline constexpr std::uint8_t kFastProfile = 1, kLongProfile = 2, kDefaultProfile = kLongProfile;
 constexpr bool valid_profile(std::uint8_t id) {
@@ -26,7 +28,7 @@ constexpr const char* preset_name(std::uint8_t id) {
 // Zero for a name this firmware does not know.
 std::uint8_t preset_id(const std::uint8_t* name, std::size_t size);
 // Every wait that depends on how long a frame is on air. A full frame takes 86 ms on Fast and
-// 903 ms on Long range.
+// 968 ms on Long range.
 struct Timing {
   std::uint32_t seen_ms = 750;            // An echo of a frame can arrive this long after it.
   std::uint32_t jitter_ms = 100;          // Longest random wait before a relay forwards a frame.

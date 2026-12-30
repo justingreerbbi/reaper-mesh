@@ -91,22 +91,22 @@ test('resetting a channel deletes its keys and requirement and leaves other chan
   // A key an earlier version replaced is kept beside the newer one, and both go.
   const [older, newer] = [1, 2].map(epoch => {
     const maker = new EncryptionVault(new MemoryStorage());
-    maker.generate(0);
-    const json = Buffer.from(maker.exportBundle(0).slice(7), 'base64url').toString();
+    maker.generate(5);
+    const json = Buffer.from(maker.exportBundle(5).slice(7), 'base64url').toString();
     return `RMKEY1.${Buffer.from(JSON.stringify({ ...JSON.parse(json), epoch })).toString('base64url')}`;
   });
-  vault.importBundle(older, 0);
-  vault.importBundle(newer, 0);
+  vault.importBundle(older, 5);
+  vault.importBundle(newer, 5);
   vault.generate(0x9c41e2a7);
-  const saved = vault.encrypt('old', 0, 'node-0000001122334455', 'broadcast');
-  vault.reset(0);
-  assert.equal(vault.hasKey(0), false);
-  assert.equal(vault.isRequired(0), false);
+  const saved = vault.encrypt('old', 5, 'node-0000001122334455', 'broadcast');
+  vault.reset(5);
+  assert.equal(vault.hasKey(5), false);
+  assert.equal(vault.isRequired(5), false);
   assert.equal(vault.hasKey(0x9c41e2a7), true);
   assert.equal(vault.isRequired(0x9c41e2a7), true);
-  assert.equal(vault.decrypt(saved, 0, 'node-0000001122334455', 'broadcast').state, 'key-needed');
+  assert.equal(vault.decrypt(saved, 5, 'node-0000001122334455', 'broadcast').state, 'key-needed');
   assert.deepEqual(
-    [...vault.encrypt('plain', 0, 'node-0000001122334455', 'broadcast')],
+    [...vault.encrypt('plain', 5, 'node-0000001122334455', 'broadcast')],
     [...new TextEncoder().encode('plain')],
   );
 });

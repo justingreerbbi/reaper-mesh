@@ -46,7 +46,8 @@
     "fields": {
       "link": "id",
       "boot": "id",
-      "request": "u32"
+      "request": "u32",
+      "time": "u32?"
     }
   },
   "snapshot": {
@@ -75,7 +76,8 @@
       "screenWake": "u32?",
       "channelIds": "channelIds?",
       "txBoost": "u32?",
-      "ledEnabled": "u32?"
+      "ledEnabled": "u32?",
+      "otherNetworks": "u32?"
     }
   },
   "event": {
@@ -103,7 +105,8 @@
       "screenWake": "u32?",
       "channelIds": "channelIds?",
       "txBoost": "u32?",
-      "ledEnabled": "u32?"
+      "ledEnabled": "u32?",
+      "otherNetworks": "u32?"
     }
   },
   "ping": {
@@ -146,7 +149,8 @@
       "screenWake": "u32?",
       "channelIds": "channelIds?",
       "txBoost": "u32?",
-      "ledEnabled": "u32?"
+      "ledEnabled": "u32?",
+      "otherNetworks": "u32?"
     }
   },
   "result": {

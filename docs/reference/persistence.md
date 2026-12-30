@@ -94,6 +94,12 @@ Earlier records hold only profile 1, because there was one preset. They load as 
 other setting is kept, including power and Boost. The change is stored with the next save. Firmware
 that reads only records 1–8 fails closed on a record 9 after a downgrade, without erasing it.
 
+## Other networks record 10
+
+Record 10 (D75, next release) has the record 9 layout. Its LED byte now holds two switches: 1 for the LED and 2
+for Public with other networks. Readers accept records 1–10. Earlier records load with the other networks off.
+Firmware that reads only records 1–9 fails closed on a record 10 after a downgrade, without erasing it.
+
 ## Boot counter
 
 The application keeps a 4-byte boot counter in `reaper_nvs` under the key `boot`, separate from the configuration record, and raises it once per boot before the radio can transmit (D50). A read, write or commit failure, or a counter at its maximum, returns zero, and the radio then transmits nothing. The counter is not part of configuration revisions or snapshots. A board with no saved counter starts from a random value, so erasing the partition does not repeat old message IDs. See [radio protocol](radio-protocol.md#identity-and-boot-counter).

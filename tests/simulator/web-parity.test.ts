@@ -1,7 +1,7 @@
 // Logic behind the portal's mobile-parity screens: channel codes, QR, geo, position and caches.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { formatInvite } from '../../agents/web/channel-invite.ts';
 import { parseChannelCode, planJoin, shareCodeFor } from '../../agents/web/channel-codes.ts';
 import { EncryptionVault, parseKeyBundle } from '../../agents/web/encryption.ts';
@@ -95,7 +95,7 @@ test('channel codes cover unencrypted invites, keys on their own and bad input',
     name: 'Team',
     keyOnly: false,
   });
-  // Every device already has Public, so there's nothing to share until it has a key.
+  // Every device already has Public, so there's nothing to share.
   assert.equal(shareCodeFor(PUBLIC), null);
   // An encrypted channel whose key is locked away never gets an invite without its key.
   const locked = new EncryptionVault(new MemoryStorage());
@@ -105,10 +105,10 @@ test('channel codes cover unencrypted invites, keys on their own and bad input',
   assert.equal(shareCodeFor(TEAM, locked), null);
   assert.equal(shareCodeFor(PUBLIC, new EncryptionVault(new MemoryStorage())), null);
   const vault = new EncryptionVault(new MemoryStorage());
-  vault.generate(0);
-  const key = shareCodeFor(PUBLIC, vault)!;
+  vault.generate(TEAM.id);
+  const key = vault.exportBundle(TEAM.id);
   assert.match(key, /^RMKEY1\./);
-  assert.deepEqual(parseChannelCode(key), { id: 0, name: null, key, keyOnly: true });
+  assert.deepEqual(parseChannelCode(key), { id: TEAM.id, name: null, key, keyOnly: true });
 
   assert.throws(() => parseChannelCode('hello'), /isn't a Reaper Mesh channel code/);
   assert.throws(() => parseChannelCode('RMCH1.####'), /invalid/);
@@ -128,8 +128,6 @@ test('joining finds a free slot and refuses what would not work', () => {
     existing: TEAM,
     slot: 1,
   });
-  // Public's key joins the permanent Public channel, whatever its name says.
-  assert.equal(planJoin({ id: 0, name: null, keyOnly: true }, [PUBLIC]).existing, PUBLIC);
   assert.throws(
     () => planJoin({ id: 42, name: null, keyOnly: true }, [PUBLIC]),
     /Join this channel before adding its key/,
@@ -303,19 +301,20 @@ test('a forgotten node stays gone until the device hears it again, across reload
   assert.equal(readOnly.values.size, 0);
 });
 
-test('a class the portal looks for around a click exists in its page', () => {
-  // The thread menu closed itself on every click when its wrapper was renamed in the markup alone.
-  const folder = new URL('../../agents/web/', import.meta.url);
-  const page = readFileSync(new URL('index.html', folder), 'utf8');
-  const classes = new Set([...page.matchAll(/class="([^"]+)"/g)].flatMap(m => m[1].split(/\s+/)));
-  const looked = readdirSync(folder)
-    .filter(name => name.endsWith('.ts'))
-    .flatMap(name => [
-      ...readFileSync(new URL(name, folder), 'utf8').matchAll(/closest\('\.([\w-]+)'\)/g),
-    ])
-    .map(match => match[1]);
-  assert.ok(looked.includes('thread-menu'));
-  for (const name of looked) assert.ok(classes.has(name), `no .${name} in index.html`);
+test('every menu sits beside the button that opens it, which is how a click in it is recognised', () => {
+  const page = readFileSync(new URL('../../agents/web/index.html', import.meta.url), 'utf8');
+  const code = ['channels-ui', 'messages-ui']
+    .map(name => readFileSync(new URL(`../../agents/web/${name}.ts`, import.meta.url), 'utf8'))
+    .join('\n');
+  const bound = [...code.matchAll(/bindMenu\(\s*element<HTMLButtonElement>\('([\w-]+)'\)/g)];
+  assert.equal(bound.length, 2);
+  for (const [, id] of bound)
+    assert.match(
+      page,
+      new RegExp(
+        `<div class="thread-menu">\\s*<button\\s+id="${id}"[^>]*>(?:(?!</button>)[^])*</button>\\s*<div\\s+id="${id}-menu"`,
+      ),
+    );
 });
 
 test('every conversation can be deleted except Public', () => {
@@ -404,7 +403,7 @@ test('delivery wording stays honest about what each state means', () => {
     deliveryOf({ ...base, destination: 'broadcast', state: 'transmitted' }).label,
     /no acknowledgment/,
   );
-  assert.equal(deliveryOf({ ...base, state: 'acknowledged' }).icon, 'done');
+  assert.equal(deliveryOf({ ...base, state: 'acknowledged' }).icon, 'sent');
   assert.ok(!deliveryOf({ ...base, state: 'acknowledged' }).label.includes('read'));
   assert.equal(deliveryOf({ ...base, state: 'failed', reason: 'x' }).label, 'Failed: x');
   assert.equal(deliveryOf({ ...base, state: 'unknown' }).icon, 'unknown');
@@ -431,7 +430,7 @@ test('the field simulator behaves as a full device over the real codec', async (
     connection.supportsDiscovery && connection.supportsPosition && connection.supportsScreen,
   );
 
-  const id = adapter.sendMessage('hello', 'node-00000000bb01e7f2', 0);
+  const id = adapter.sendOpenForTest('hello', 'node-00000000bb01e7f2', 0);
   for (let i = 0; i < 200; i++) {
     if (connection.messaging.history.find(m => m.id === id)?.state === 'acknowledged') break;
     await new Promise(resolve => setTimeout(resolve, 5));

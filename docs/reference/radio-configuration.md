@@ -12,7 +12,7 @@ same one. The apps call them Long range and Fast.
 | | Long range, `US915_LONG1` (default) | Fast, `US915_LAB1` |
 | --- | ---: | ---: |
 | Spreading factor | 11 | 7 |
-| Airtime of a full frame (218 bytes) | 903 ms | 86 ms |
+| Airtime of a full frame (218 bytes) | 968 ms | 86 ms |
 | Airtime of a link test (59 bytes) | 309 ms | 29 ms |
 | Longest wait for a delivery | 180 s | 60 s |
 | Shortest time between link tests | 5 s | 2 s |
@@ -58,12 +58,14 @@ Radio/channel policy changes share the device's atomic revision/receipt rules. A
 
 ## Persistent record migration
 
+Record 10 (next release) stores the switch for [Public with other networks](radio-protocol.md#public-with-other-networks); see [persistence](persistence.md#other-networks-record-10).
+
 Record 9 (`v0.13.0`) moves every board to Long range once; see [persistence](persistence.md#radio-preset-record-9). Record 7 (`v0.4.0`) stores the level and boost in the existing power byte; see [persistence](persistence.md#transmit-power-levels-record-7). Record 6 (`v0.3.0`) keeps the record 5 layout and adds the eight slot channel IDs (32 bytes, little-endian) before the CRC; see [persistence](persistence.md#channel-ids-record-6).
 
 The backend still stores one atomic NVS blob. Default radio settings keep the original RC/version-1 record format unchanged. Nondefault settings write RC/version-2: preserve the original prefix through label, then append mode (u8), power (u8), relay (u8), channel-string length (u8), channel bytes, profile ID (u8), then the same CRC32. Maximum size is 151 bytes. Version 1 loads with radio off/default channels. Version 2 validates every added field, complete length, region and CRC. No migration erases storage or resets revision. Downgrading to firmware that only reads record 1 may fail closed on record 2; ROM reinstall does not imply backward config migration.
 
 ## Regional bring-up target
 
-Both [presets](#presets) target 915 MHz center, nominal 500 kHz bandwidth, CR4/5, eight preamble symbols, explicit header and CRC, and output up to the board's maximum in the [power table](#transmit-power), at most +22 dBm, or about +28.7 dBm on the Heltec V4 (D67). LoRa sync word is 0x52; Reaper packet magic/version further identify the protocol. A project token bucket charges every original, retry, forwarded and ACK packet, replenishes at 10%, and permits a 20-second burst. With Boost on it replenishes at 1% with a one-second burst, the amplifier's datasheet limit. On Long range that is about one short frame every 30 seconds, so long messages do not finish. Before it sends, a radio also listens for LoRa activity on the channel and waits while there is some, for a bounded time. This courtesy bound is not a regulatory compliance determination, and neither are the power levels. The pinned Semtech driver independently agrees with the airtime calculator after rounding to milliseconds.
+Both [presets](#presets) target 915 MHz center, nominal 500 kHz bandwidth, CR4/5, 24 preamble symbols on Long range and eight on Fast, explicit header and CRC, and output up to the board's maximum in the [power table](#transmit-power), at most +22 dBm, or about +28.7 dBm on the Heltec V4 (D67). LoRa sync word is 0x52; Reaper packet magic/version further identify the protocol. A project token bucket charges every original, retry, forwarded and ACK packet, replenishes at 10%, and permits a 20-second burst. With Boost on it replenishes at 1% with a one-second burst, the amplifier's datasheet limit. On Long range that is about one short frame every 30 seconds, so long messages do not finish. Before it sends, a radio also listens for LoRa activity on the channel and waits while there is some, for a bounded time. This courtesy bound is not a regulatory compliance determination, and neither are the power levels. The pinned Semtech driver independently agrees with the airtime calculator after rounding to milliseconds.
 
 Primary sources checked November 1, 2026: [47 CFR 15.247](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-A/part-15/subpart-C/section-15.247) sets bandwidth/power/PSD and other requirements for applicable digital modulation systems; nominal modem settings do not establish measured compliance. [Semtech SX1262](https://www.semtech.com/products/wireless-rf/lora-connect/sx1262) supplies the hardware/driver reference. Actual band/antenna and board emission qualification remain separate; do not claim certification or apply US settings in the EU. The home-built-device provisions in [15.23](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-A/part-15/subpart-A/section-15.23) have conditions and are not a general exemption for distributing modified development boards.

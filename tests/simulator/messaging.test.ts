@@ -105,7 +105,7 @@ test('lost acceptance recovers by query while old boot remains unknown', () => {
 });
 test('late partial receipts cannot regress transmission or restart an abandoned upload', () => {
   const { messages, status, session, reopen } = setup();
-  const packet = messages.send('hello', 'node-B', 0, 'node-A', 0);
+  const packet = messages.sendOpenForTest('hello', 'node-B', 0, 'node-A', 0);
   messages.receive(session, status(packet.id, 'queued', 1), 0);
   messages.receive(session, status(packet.id, 'transmitted', 1), 0);
   messages.receive(session, status(packet.id, 'queued', 1), 0);
@@ -206,10 +206,16 @@ test('encrypted payload is checkpointed once and RACE recovery never re-encrypts
 
 test('completed history rolls over through hundreds of sends and reload without blocking or reusing IDs', () => {
   const { messages, sync, status, session } = setup();
-  const pending = messages.send('uncertain', 'node-B', 0, 'node-A', 0);
+  const pending = messages.sendOpenForTest('uncertain', 'node-B', 0, 'node-A', 0);
   messages.receive(session, status(pending.id, 'unknown', 0), 0);
   for (let i = 2; i <= 500; i++) {
-    const packet = messages.send('saved ' + i, i % 2 ? 'node-B' : 'broadcast', 0, 'node-A', 0);
+    const packet = messages.sendOpenForTest(
+      'saved ' + i,
+      i % 2 ? 'node-B' : 'broadcast',
+      0,
+      'node-A',
+      0,
+    );
     assert.equal(packet.id, `owner:${i}`);
     messages.receive(session, status(packet.id, i % 2 ? 'acknowledged' : 'transmitted', 1), 0);
     assert.equal(messages.sendBlockReason, undefined);

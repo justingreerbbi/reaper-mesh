@@ -149,6 +149,64 @@ class Aes256 {
   std::array<std::uint8_t, 240> schedule_{};
 };
 // RFC 3610 with a 13-byte nonce, a 2-byte length field and an 8-byte tag.
+// AES-128, both ways, written from the standard for the other networks' vectors.
+class Aes128 {
+ public:
+  explicit Aes128(const Key128& key) {
+    std::memcpy(schedule_.data(), key.data(), key.size());
+    std::uint8_t round = 1;
+    for (std::size_t i = 16; i < schedule_.size(); i += 4) {
+      std::array<std::uint8_t, 4> word{schedule_[i - 4], schedule_[i - 3], schedule_[i - 2],
+                                       schedule_[i - 1]};
+      if (i % 16 == 0) {
+        word = {box_[word[1]], box_[word[2]], box_[word[3]], box_[word[0]]};
+        word[0] ^= round;
+        round = twice(round);
+      }
+      for (std::size_t j = 0; j < 4; ++j)
+        schedule_[i + j] = schedule_[i + j - 16] ^ word[j];
+    }
+  }
+  Block encrypt(Block state) const {
+    add(state, 0);
+    for (std::size_t round = 1; round <= 10; ++round) {
+      Block next{};
+      for (std::size_t i = 0; i < 16; ++i)
+        next[i] = box_[state[(i + (i % 4) * 4) % 16]];
+      state = round == 10 ? next : mix(next, {2, 3, 1, 1});
+      add(state, round);
+    }
+    return state;
+  }
+  Block decrypt(Block state) const {
+    for (std::size_t round = 10; round >= 1; --round) {
+      add(state, round);
+      const Block mixed = round == 10 ? state : mix(state, {14, 11, 13, 9});
+      for (std::size_t i = 0; i < 16; ++i)
+        for (unsigned value = 0; value < 256; ++value)
+          if (box_[value] == mixed[i])
+            state[(i + (i % 4) * 4) % 16] = static_cast<std::uint8_t>(value);
+    }
+    add(state, 0);
+    return state;
+  }
+
+ private:
+  const std::array<std::uint8_t, 256> box_ = sbox();
+  std::array<std::uint8_t, 176> schedule_{};
+  static Block mix(const Block& in, const std::array<std::uint8_t, 4>& row) {
+    Block out{};
+    for (std::size_t c = 0; c < 4; ++c)
+      for (std::size_t r = 0; r < 4; ++r)
+        for (std::size_t k = 0; k < 4; ++k)
+          out[c * 4 + r] ^= multiply(in[c * 4 + k], row[(k + 4 - r) % 4]);
+    return out;
+  }
+  void add(Block& state, std::size_t round) const {
+    for (std::size_t i = 0; i < 16; ++i)
+      state[i] ^= schedule_[round * 16 + i];
+  }
+};
 Block ccm_mac(const Aes256& aes, const std::uint8_t* nonce, const std::uint8_t* aad,
               std::size_t aad_size, const std::uint8_t* plain, std::size_t size) {
   Block mac{};
@@ -250,5 +308,19 @@ bool aes256_ccm_open(const Key& key, const std::uint8_t* nonce, const std::uint8
   for (std::size_t i = 0; i < expected.size(); ++i)
     expected[i] = mac[i] ^ first[i];
   return equal(expected.data(), tag, expected.size());
+}
+bool aes128_encrypt(const Key128& key, const std::uint8_t* in, std::uint8_t* out) {
+  Block block{};
+  std::memcpy(block.data(), in, block.size());
+  block = Aes128(key).encrypt(block);
+  std::memcpy(out, block.data(), block.size());
+  return true;
+}
+bool aes128_decrypt(const Key128& key, const std::uint8_t* in, std::uint8_t* out) {
+  Block block{};
+  std::memcpy(block.data(), in, block.size());
+  block = Aes128(key).decrypt(block);
+  std::memcpy(out, block.data(), block.size());
+  return true;
 }
 }  // namespace reaper::crypto

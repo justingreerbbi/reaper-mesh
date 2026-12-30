@@ -22,13 +22,38 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Added:** Public can send and receive on Meshtastic's and MeshCore's default public channels, on the Heltec
+  V4 (D75). It is off by default. Turning it on warns that you may miss messages. Settings record 10.
+- **Changed:** Long range frames start with a longer preamble on every board, so a full frame takes 968 ms instead
+  of 903.
+- **Verified:** on the Heltec V4 (December 30), side by side at low power. With Meshtastic 2.8.4 on the T-Beam, 19
+  of 20 messages arrived at the V4 and 20 of 20 at the T-Beam. With MeshCore it was 20 of 20 both ways.
+  With the switch on, the V4's radio missed about 5 of 100 Reaper messages from the T-Beam. With it off it missed
+  none.
+- **Found, not fixed:** a board takes in at most 8 Reaper messages every 2 minutes and drops the rest, with the switch
+  on or off. See [Status](status.md#known-hardware-quirks).
+- **Not verified:** range with the switch on, and busy networks. The phone app has no switch yet.
+- **Added:** direct messages are private (D73). Only you and the other person's app can read them, and their app
+  shows that they came from you. Your app makes a key for each radio and swaps it on the first message. If theirs hasn't
+  arrived, your message waits and is never sent open. If someone's key changes, sending stops until you decide.
+  **Device → Private messages** has a code to check each other in person, and copies your key to your second device.
+- **Changed:** a direct message shows **Reached their radio** first, then **Delivered** once their app has opened it.
+- **Changed:** a direct message that isn't private is never shown. That includes direct messages from before this
+  change. They stay saved. No firmware or protocol change.
+- **Removed:** support for older encrypted data (D74). A key for Public is no longer used, so encrypted messages
+  saved on Public can't be read. The key password from before the app PIN no longer works. Private channels and
+  their keys are not affected.
+- **Added:** a **+** at the top of Comms, with **Create a channel** and **Join with a code** (D72). A new channel shows
+  its QR code first, then opens its conversation. A joined one opens its conversation.
+- **Changed:** Public is always open and can't be encrypted (D72). Nobody can create, scan or share a key for it.
+- **Removed:** renaming a channel. A channel keeps the name it was created with. None of these three change the firmware or
+  the protocol. Not tested on hardware.
 - **Changed:** apps ask before the first unencrypted message on a channel they have no key for, unless you created or
   joined it without one (D71). Before, a private channel whose key had been erased looked like an open one.
 - **Fixed:** location sharing that is turned off in another app stays off. The portal used to turn it back on within
   seconds. It now stops following that board and says so.
 - **Fixed:** creating a key no longer hides messages you had already read. Later unencrypted messages are still hidden,
-  with **Show** to open one, since it may be a call for help. **Create a key** on Public now asks first, and
-  **Reset Public** keeps the chat.
+  with **Show** to open one, since it may be a call for help.
 - **Fixed:** one missed reply no longer stops the inbox or the Nodes list until the next connection. Both try again
   every 5 seconds, and Comms says when messages were missed.
 - **Fixed:** the field test keeps your place while you stand still.
@@ -40,9 +65,7 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   The app asks first, then sends with the code's key and keeps the old one for reading. **Create a key** no longer
   appears on a private channel that other people already encrypt. No firmware or protocol change. Not tested on hardware.
 - **Removed:** **Require encryption** and **Remove key** on a channel (D69). A channel with a key is now always
-  encrypted, and unencrypted messages on it are always rejected. Channels where encryption had been turned off
-  are encrypted again after the update. Public keeps the choice it had, and **Reset Public** still makes it
-  unencrypted, including when encrypted direct messages remain. No firmware or protocol change. Not tested on hardware.
+  encrypted, and unencrypted messages on it are always rejected. No firmware or protocol change. Not tested on hardware.
 - **Removed:** **Rotate key** on a channel (D68). It changed the key only in the app where it was
   pressed, so everyone else lost the channel until they scanned a new code. To shut someone out, create a
   new channel. Channels whose key was already replaced keep working and their history stays readable.

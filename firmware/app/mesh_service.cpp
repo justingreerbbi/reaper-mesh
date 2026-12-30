@@ -14,7 +14,7 @@ bool changed(const d::Settings& a, const d::Settings& b) {
   return a.region != b.region || a.radio.mode != b.radio.mode || a.radio.level != b.radio.level ||
          a.radio.boost != b.radio.boost || a.radio.profile != b.radio.profile ||
          a.radio.relay != b.radio.relay || a.radio.channels.bytes != b.radio.channels.bytes ||
-         a.radio.channel_ids != b.radio.channel_ids;
+         a.radio.channel_ids != b.radio.channel_ids || a.other_networks != b.other_networks;
 }
 std::uint64_t destination(const d::Text<64>& text) {
   if (text.length == 9 && !std::memcmp(text.bytes.data(), "broadcast", 9))
@@ -105,10 +105,18 @@ MeshService::MeshService(d::MessageQueue& messages, d::Inbox& inbox, d::RadioInf
 #endif
       mesh_(node),
       discovery_(node, boot),
-      link_test_(node, boot) {
+      link_test_(node, boot)
+#ifdef REAPER_OTHER_NETWORKS
+      ,
+      other_(static_cast<std::uint32_t>(node), seed)
+#endif
+{
   literal(info_.state, "off");
   literal(info_.reason, "radio-off");
   info_.tx_boost = Driver::kHasBoost;
+#ifdef REAPER_OTHER_NETWORKS
+  info_.other_networks = true;
+#endif
 }
 void MeshService::begin() {
   mesh_.link().seed(nonce_seed_);
@@ -123,12 +131,62 @@ void MeshService::begin() {
     literal(info_.state, "fault");
     literal(info_.reason, reason);
   }
+#if defined(REAPER_OTHER_NETWORKS) && defined(ESP_PLATFORM)
+  else if (!radio_.begin())
+    info_.other_networks = false;
+#endif
 }
+#ifdef REAPER_OTHER_NETWORKS
+// Messages from other networks go to the inbox as Public ones, under a name for the network they
+// came from. They have no claim on the space of a message sent to this board.
+void MeshService::hear_others(std::uint64_t now, bool attached) {
+  m::OtherFrame frame{};
+  static m::OtherMessage message;
+  while (radio_.take_other(frame)) {
+    increment(info_.received);
+    if (!other_.receive(frame.net, frame.bytes.data(), frame.size, now, message) ||
+        (!attached && inbox_.next_replaces_own()))
+      continue;
+    const bool meshtastic = message.net == m::Net::Meshtastic;
+    char from[32]{}, id[32]{};
+    std::snprintf(from, sizeof(from), "%s-%08lx", meshtastic ? "meshtastic" : "meshcore",
+                  static_cast<unsigned long>(message.sender));
+    std::snprintf(id, sizeof(id), "%s-%08lx", meshtastic ? "mt" : "mc",
+                  static_cast<unsigned long>(message.id));
+    d::Text<64> sender{}, message_id{};
+    literal(sender, from);
+    literal(message_id, id);
+    inbox_.append(sender, message_id, broadcast_destination(), 0, message.text.data(),
+                  message.size);
+  }
+}
+// Only what a person typed on Public goes out. Everything an agent sends for its own use starts
+// with "RM" and a capital letter, and some of it is secret if pasted by mistake.
+void MeshService::send_public(const d::MessageRecord& message, std::uint64_t now) {
+  const auto* bytes = message.bytes.data();
+  const bool own_format =
+      message.size > 2 && bytes[0] == 'R' && bytes[1] == 'M' && bytes[2] >= 'A' && bytes[2] <= 'Z';
+  if (!sharing_ || message.channel || own_format ||
+      !reaper::protocol::valid_message_text(bytes, message.size))
+    return;
+  char name[65]{};
+  std::memcpy(name, settings_.label.bytes.data(), settings_.label.length);
+  const auto time =
+      info_.unix_time
+          ? info_.unix_time + static_cast<std::uint32_t>((now - info_.unix_time_at) / 1000)
+          : 0;
+  other_.send(bytes, message.size, name, time, now);
+}
+#endif
 void MeshService::sent(bool success, std::uint64_t now) {
   if (sender_ == Sender::Discovery)
     discovery_.complete_tx(success, now);
   else if (sender_ == Sender::LinkTest)
     link_test_.complete_tx(success, now);
+#ifdef REAPER_OTHER_NETWORKS
+  else if (sender_ == Sender::Other)
+    other_.complete_tx(success, now);
+#endif
   else
     mesh_.complete_tx(success, now);
 }
@@ -195,9 +253,22 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
     messages_.deadline(m::radio_timing(settings_.radio.profile).deadline_ms);
     const bool receive =
         settings_.region == d::Region::Us && settings_.radio.mode != d::RadioMode::Off;
+#ifdef REAPER_OTHER_NETWORKS
+    // A team's Public stays inside the team, and Fast has no time to look elsewhere.
+    sharing_ = receive && settings_.other_networks && info_.other_networks &&
+               network_.mode() == d::NetworkMode::Open &&
+               settings_.radio.profile == m::kLongProfile;
+    if (!sharing_)
+      other_.clear();
+#endif
     if (receive && info_.probe)
       radio_.configure(settings_.radio.profile, settings_.radio.level, settings_.radio.boost, true,
-                       settings_.radio.mode == d::RadioMode::Mesh && antenna_verified_);
+                       settings_.radio.mode == d::RadioMode::Mesh && antenna_verified_
+#ifdef REAPER_OTHER_NETWORKS
+                       ,
+                       sharing_
+#endif
+      );
   }
   if (!info_.probe) {
     literal(info_.state, "fault");
@@ -272,6 +343,23 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
     }
     network_.sync(mesh_.link());
   }
+#ifdef REAPER_OTHER_NETWORKS
+  if (sharing_)
+    hear_others(now, attached);
+#endif
+#ifdef REAPER_SHARE_COUNTS
+  // Shown for 12 seconds of every minute, because apps only send while the reason is ready.
+  if (sharing_ && now / 4000 % 15 < 3) {
+    char text[64]{};
+    const auto net = now / 4000 % 15;
+    const auto c = radio_.counts(static_cast<m::Net>(net));
+    std::snprintf(text, sizeof(text), "net%u-looks%lu-hits%lu-empty%lu-frames%lu",
+                  static_cast<unsigned>(net), static_cast<unsigned long>(c.looks),
+                  static_cast<unsigned long>(c.hits), static_cast<unsigned long>(c.empty),
+                  static_cast<unsigned long>(c.frames));
+    literal(info_.reason, text);
+  }
+#endif
   std::uint16_t announced = 0;
   reaper::crypto::Key announced_proof{};
   if (network_.take_announcement(announced, announced_proof))
@@ -320,6 +408,10 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
       if (!mesh_.enqueue(identity, target, message.channel, message.bytes.data(), message.size,
                          now))
         messages_.fail(message.message_id, "mesh-capacity");
+#ifdef REAPER_OTHER_NETWORKS
+      else if (target == m::kBroadcast)
+        send_public(message, now);
+#endif
     } else if (known->state == m::SendState::Failed)
       messages_.fail(message.message_id, "delivery-unconfirmed");
     else if (known->state == m::SendState::Transmitted ||
@@ -367,5 +459,17 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
         }
       }
     }
+#ifdef REAPER_OTHER_NETWORKS
+    // This network's own traffic goes first.
+    const auto* other = sharing_ && !pending_ && !tx_ ? other_.next_tx(now) : nullptr;
+    if (other) {
+      sender_ = Sender::Other;
+      const auto result = radio_.transmit_other(*other, now);
+      if (result == r::Start::Started)
+        tx_ = true;
+      else if (result != r::Start::Wait)
+        sent(false, now);
+    }
+#endif
   }
 }

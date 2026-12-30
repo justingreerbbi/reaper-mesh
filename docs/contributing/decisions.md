@@ -34,7 +34,8 @@ Resolved: Q2 → D6 (Apache-2.0), Q4 → D38 (keep TLV), Q6 → D40 (sandboxed c
 
 ### D1. Independent protocol
 Nov 1 · **Confirmed**. Reaper Mesh uses its own documented protocol. Meshtastic is a functional
-reference only: no interoperability and no copied code.
+reference only: no copied code, and no interoperability beyond Public on the boards that support it
+([D75](#d75-public-with-meshtastic-and-meshcore)).
 
 ### D2. One monorepo
 Nov 1 · **Adopted**. Firmware, protocol schema, agent core and agents live in one repository.
@@ -463,7 +464,7 @@ keys and the same frame format, and a radio stays silent until a mode is chosen.
 alert lets a backgrounded mobile app learn of new messages. Amends D16, D24, D33, D34, D45 and D47
 as each step ships, and sets the direction for Q5 and Q10. The new radio format comes before field
 qualification (D37 otherwise stands). An independent security review is still outstanding. See
-[Security architecture](security-architecture.md).
+[Security architecture](security-architecture.md). Direct messages are built (D73).
 
 ### D51. Team setup in the portal before field qualification
 Nov 4 · **Confirmed**. Owner direction: the owner tests through the web app, so team setup cannot wait behind D37, and test tools are not the way to use it. This is an exception to the pause on portal features, like D49. The portal's Radio network page creates or joins a team by an `RMTEAM1` QR code, adds a radio as a member or relay, and reloads the team key when a radio needs it. It needs no firmware change. This first version has no roster, deputies, rotation or member removal, so anyone with the code can join, and removing someone means creating a new team. A missing PIN only shows a warning for now, although D50 calls for requiring one in team mode. See the [web portal guide](../guides/web-portal.md).
@@ -513,8 +514,8 @@ actions beside their section.
 ### D33. Agent-side channel encryption
 Nov 2 · **Adopted**; **superseded in part by [D50](#d50-trusted-device-security-model)** once built:
 radios will hold a relay key and, in memory, a team key, while channel and direct keys stay off radios. XChaCha20-Poly1305 envelopes created in the agent; devices carry
-ciphertext only and never see keys. Direct messages use the channel group key: not pairwise
-private, members can forge, no forward secrecy. A channel without
+ciphertext only and never see keys. Direct messages used the channel group key until D73 gave each
+person their own. A channel without
 a key is plaintext, and one with a key is always encrypted (D69). See [security and privacy](../guides/security.md#channel-encryption).
 
 ### D68. A channel's key is never replaced
@@ -522,17 +523,15 @@ Dec 29 · **Confirmed**. Owner direction. **Rotate key** is removed from the app
 key only in the app where it was pressed. Everyone else still had to scan a new code, two people
 rotating at once could not read each other, and a removed member could still send with the old key.
 Shutting someone out means a new channel, which has its own random ID and key. The key number (epoch)
-stays in the `RME2` envelope, `RMKEY1` codes and saved keys, so formats do not change and channels
-whose key was already replaced keep working; new keys are always number 1. Team network rotation
+stays in the `RME2` envelope, `RMKEY1` codes and saved keys, so formats do not change; new keys are
+always number 1. Team network rotation
 (D52) is separate and stays.
 
 ### D69. A channel with a key is always encrypted
 Dec 29 · **Confirmed**. Owner direction. **Require encryption** and **Remove key** are removed from the
 apps. Turning encryption off sent plain text that other members' apps rejected and strangers could
-read, and showed plain text from anyone as if it came from a member. Every channel with a key is now
-required to be encrypted when its keys load, including where an earlier version had turned that off.
-Public is the exception: an update leaves it as it was, so nobody is cut off, and **Reset Public** is
-the way back to unencrypted. The saved list of encrypted channels stays, because a PIN-locked app
+read, and showed plain text from anyone as if it came from a member. Having a key is what makes a
+channel encrypted, so nothing saved can turn that off. Public never has one (D72). The saved list of encrypted channels stays, because a PIN-locked app
 needs it to know which channels are encrypted before it can read the keys.
 
 ### D70. A scanned code can replace a wrong key
@@ -540,8 +539,7 @@ Dec 29 · **Confirmed**. Owner direction. Narrows D68. An app that made its own 
 members already encrypt could not read them, and scanning the right code did not help, because both
 keys were number 1. **Create a key** is no longer offered on a private channel known to be encrypted
 by others. When a code's key differs from the one held, the app asks, then sends with the code's key.
-That includes a code with a lower number, with a warning, because an earlier version could replace a
-key in one app alone. The old key is marked `replaced` in the app's saved keys. It still opens
+That includes a code with a lower number, with a warning. The old key is marked `replaced` in the app's saved keys. It still opens
 messages made with it, so saved history stays readable, including any new ones from someone who
 still has that key, but it is never used to send or share. Codes and envelopes do not change.
 
@@ -549,10 +547,90 @@ still has that key, but it is never used to send or share. Codes and envelopes d
 Dec 30 · **Adopted**. From the owner-requested review of both apps. An app with no key for a channel cannot
 tell an open channel from a private one whose key was erased, or that another phone added to the board. So
 it asks once before the first unencrypted message, unless the person created or joined the channel without
-a key. Public is exempt, because it is open unless someone encrypts it. The answer is remembered apart from
-the messages, so deleting them does not change it. An app that had already sent there unencrypted is not asked.
+a key. Public is exempt, because it is always open (D72). The answer is remembered apart from
+the messages, so deleting them does not change it.
 Two rules follow the same idea. An unencrypted message hidden by a key can still be opened, because
 it may be a call for help. Location sharing turned off on a board from another app stays off.
+
+### D72. Public is always open, channels start from Comms, and names do not change
+Dec 30 · **Confirmed**. Owner direction. Three changes to channels in both apps, with no firmware or
+protocol change. The firmware never knew whether Public was encrypted.
+
+- **Public is never encrypted.** The apps cannot create, scan, import or share a key for it, and always
+  send on it in the clear. A message that was encrypted is never offered again unencrypted. The rule is
+  about a conversation, not a channel: direct messages also travel on channel ID 0, and have keys of
+  their own (D73).
+- **Channels start from Comms.** A **+** there offers **Create a channel** and **Join with a code**, using
+  the existing form and scanner. A new channel opens its QR code first, because the others need it, then
+  its conversation. A joined one opens its conversation.
+- **A channel keeps its name.** The web portal's rename is removed, and scanning a code for a channel
+  already on the board does not change its name. The name was only ever local to one board, so renaming
+  left people with different names for the same channel.
+
+### D73. Direct messages are private, with keys in the apps
+Dec 30 · **Confirmed**. Owner direction: direct messages use a public and a private key and are secure from
+the start, and the keys live in the apps, so a lost radio can't reveal messages. It builds the direct
+message part of [D50](#d50-trusted-device-security-model) before the rest of step 4, with no firmware,
+radio or USB change. It has had no independent security review.
+
+- **One key pair for each radio**, made by the app on first connection. Every app that uses the radio needs the
+  same pair, so the first setup asks about other devices, and the key can be copied by a QR code.
+- **Noise K, as D50 planned.** The version, the kind and both node IDs are bound to each message. The web portal
+  uses libsodium and the mobile app uses `@noble/curves` and `@noble/hashes`. Both pass the published Noise
+  test vectors and read each other's messages.
+- **Never open.** A message without a key waits in the app. There is no way to send it open instead, and the
+  shared sending code refuses plain text to one node. Hardware test tools have a separate, named route.
+- **First key trusted, changes never.** The first key seen for a radio is remembered. A different one stops sending
+  until the person scans the code or accepts it. The weak point is first contact: someone who answers first with
+  a false key is believed until the two people compare codes.
+- **Key traffic is limited**, so a stranger can't use up a radio's airtime. The limits are in
+  [Private direct messages](../reference/messaging.md#private-direct-messages).
+- **An open direct message is never shown**, whether or not the sender's key is known. It isn't announced either,
+  and a map item in one isn't taken in. Anyone could have written it.
+- **Delivered has a new meaning.** The radio's acknowledgment shows as **Reached their radio**, and **Delivered**
+  means the other person's app opened the message.
+
+Not chosen: keys on the radio, which would let one radio serve several apps without copying, but would give up
+every message to whoever finds it.
+
+### D75. Public with Meshtastic and MeshCore
+Dec 30 · **Confirmed**. Owner request; amends [D1](#d1-independent-protocol). A board can use Public on the
+default public channels of Meshtastic (Long Fast) and MeshCore, to send and to receive. It is a courtesy, so
+it is off by default, and turning it on warns that messages can be missed.
+
+- **Public only.** Private channels, direct messages, positions and discovery stay on Reaper Mesh. So does
+  Public on a team's network.
+- **Taking turns.** There is one radio. It checks each network for a moment in turn and stays when it hears a
+  message starting. While it receives or sends on one network, it is deaf to the others.
+- **A longer start on every Long range frame.** The preamble grew from 8 to 24 symbols on every board, so a board
+  taking turns has time to notice a Reaper frame. A full frame takes 968 ms instead of 903.
+- **Why firmware.** An app cannot retune a radio within milliseconds, and the board has to hear with no app
+  attached (D41).
+- **Heltec WiFi LoRa 32 V4 only**, on Long range. The other boards have no switch yet.
+- **Not trusted.** The board gives such messages a sender of their own, `meshtastic-` or `meshcore-` and eight
+  digits, and the apps show which network it was. Nobody has checked the name: anyone there can use any name.
+- **No copied code.** The Meshtastic part is written from its public documentation, because its code is GPL.
+
+Not chosen: turning it on by default, which would cost every board messages of its own. Open: passing these
+messages on to boards without the switch. Not planned: joining Meshtastic to MeshCore, or repeating for MeshCore.
+
+Details: [Public with other networks](../reference/radio-protocol.md#public-with-other-networks).
+
+### D74. Encryption assumes a new system
+Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not
+support older apps, older keys or older encrypted data. It applies D42 to the apps' encryption, and ends at
+core v1 with it.
+
+- **Nothing is carried over.** Removed with this decision: reading with an old Public key and the notice about it,
+  showing open direct messages from apps without private ones, and the key password that came before the app PIN.
+- **Unknown formats are refused, not repaired.** Something an app can't read says so.
+- **Saved data is never erased for it.** An app still opens with what is saved. A key or message it no longer uses
+  stays in storage, unread. Losing a private channel or its key needs the owner's approval first.
+
+Kept, because they are not about old apps: replacing a wrong channel key (D70), the warning when a person's key
+changes, copying a private key to a second device, and replay protection. Also kept, because removing them would
+change a format, the firmware or team code: key numbers in codes and envelopes, channel IDs 1 to 7, the `heltec-`
+form of node IDs, and dropping a team saved before rotation (D52).
 
 ### D34. Optional browser PIN and local wipe
 Nov 2 · **Confirmed**; [D50](#d50-trusted-device-security-model) will require the PIN in team mode
@@ -626,7 +704,7 @@ using the same slot shared a channel.
   accepted. The 32-bit width is fixed by the header; widening it later would need a new radio
   version. IDs are visible on air, like slot numbers were, so they are not secret. Removing a
   channel empties its slot and keeps its history and key in the browser, so an invite restores it.
-  Public cannot be removed, only reset.
+  Public cannot be removed.
 
 Details: [radio configuration](../reference/radio-configuration.md#channel-ids),
 [protocol](../reference/protocol.md#channel-ids-v1-d45),
@@ -650,7 +728,7 @@ latest `main`. See [Development and CI](development.md#github-pages).
 Nov 4 · **Confirmed**. Owner direction: the portal should look like the Reaper Mesh mobile app and support everything it does, including channels and QR creation. This is an owner-directed exception to the pause on new portal features (D37). It adds no firmware, radio or USB change, and no storage or wire format change, so the field qualification plan is unaffected (D41).
 
 - **Same formats.** QR codes carry the existing `RMCH1` invites and `RMKEY1` bundles (D45), so the app and the portal read each other's codes.
-- **Portal features kept.** Search and filters, PIN protection, plugins, recovery tools, renaming a channel and Reset Public have no mobile equivalent and stay.
+- **Portal features kept.** Search and filters, PIN protection, plugins, and recovery tools have no mobile equivalent and stay. Renaming a channel and Reset Public also stayed until D72.
 - **Mobile features adapted.** Following the phone becomes following this browser, with the same limits. Bluetooth scanning becomes the browser's chooser, and USB stays alongside it. Swiping a row becomes a trash button, shown on hover or focus for conversations and always on a touchscreen.
 - **Earlier removals reversed.** Following the app brings back deleting a sent message and a conversation, and a way to show a node on the map from its thread, which the portal removed on November 3. The portal keeps its confirmation before deleting all of a conversation's messages, which the app does not ask for.
 - **Not carried over.** Orientation lock has no equivalent in a browser tab. Keeping the screen on was left out at first because a desktop browser is not mounted on a rig; D59 adds it for a laptop in a vehicle.

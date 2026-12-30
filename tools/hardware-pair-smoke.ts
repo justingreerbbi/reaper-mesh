@@ -59,7 +59,7 @@ try {
         1024,
         'x',
       );
-    const id = sender.adapter.sendMessage(text, receiver.connection.device!, 0);
+    const id = sender.adapter.sendOpenForTest(text, receiver.connection.device!, 0);
     await waitFor(() =>
       ['acknowledged', 'failed', 'rejected', 'unknown'].includes(
         sender.connection.messaging.history.find(item => item.id === id)?.state ?? '',

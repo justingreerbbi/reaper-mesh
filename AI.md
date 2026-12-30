@@ -15,7 +15,8 @@ a functional reference only.
 - **Not stable yet (D42).** The project is in active development, used only by its maintainer
   and not deployed. Until core v1, breaking protocol or storage changes are allowed with owner
   approval when they simplify the core; propose one instead of adding another compatibility
-  layer for an earlier prototype build. Fixtures are still changed only deliberately, never
+  layer for an earlier prototype build. Encryption changes assume a new system (D74): no
+  support for older apps, keys or encrypted data, but never erase saved data. Fixtures are still changed only deliberately, never
   silently. Full compatibility rules start at core v1.
 
 See [design principles](docs/overview/how-it-works.md#design-principles) and the

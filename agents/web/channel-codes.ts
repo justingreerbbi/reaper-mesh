@@ -4,6 +4,7 @@
  */
 import { INVITE_PREFIX, findCode, formatInvite, parseInvite } from './channel-invite.ts';
 import { KEY_BUNDLE_PREFIX, parseKeyBundle } from './encryption.ts';
+import { PUBLIC_CODE_REASON } from './public-open.ts';
 
 export type ChannelCode = Readonly<{
   id: number;
@@ -31,6 +32,7 @@ export function parseChannelCode(text: string): ChannelCode {
     const bundle = parseKeyBundle(value);
     if (bundle.channel === undefined)
       throw new Error("This key doesn't say which channel it's for.");
+    if (bundle.channel === 0) throw new Error(PUBLIC_CODE_REASON);
     return { id: bundle.channel, name: null, key: value, keyOnly: true };
   }
   throw new Error("This isn't a Reaper Mesh channel code.");
@@ -43,14 +45,14 @@ type Vault = {
 };
 
 /**
- * The code to share for a channel. Public has no invite because every device already has it, so
- * only its key can be shared. Returns null if there's nothing to share, which includes an encrypted
- * channel whose key isn't available: an invite without it would send people in unencrypted.
+ * The code to share for a channel. Returns null if there's nothing to share: Public, which every
+ * device already has, and an encrypted channel whose key isn't available, since an invite without it
+ * would send people in unencrypted.
  */
 export function shareCodeFor(channel: { id: number; name: string }, vault?: Vault) {
+  if (channel.id === 0) return null;
   const hasKey = !!vault?.hasKey(channel.id);
   if (!hasKey && vault?.isRequired(channel.id)) return null;
-  if (channel.id === 0) return hasKey ? vault!.exportBundle(0) : null;
   return formatInvite({
     id: channel.id,
     name: channel.name,
@@ -66,7 +68,8 @@ export function planJoin(
   code: ChannelCode,
   channels: readonly { slot: number; id: number; name: string }[],
 ) {
-  const existing = code.id === 0 ? channels[0] : channels.find(row => row.id === code.id);
+  if (code.id === 0) throw new Error(PUBLIC_CODE_REASON);
+  const existing = channels.find(row => row.id === code.id);
   if (code.keyOnly && !existing) throw new Error('Join this channel before adding its key.');
   if (existing) return { existing, slot: existing.slot };
   if (channels.some(row => row.name === code.name))

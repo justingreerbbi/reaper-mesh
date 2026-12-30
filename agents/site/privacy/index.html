@@ -22,7 +22,7 @@
           <span class="eyebrow">Privacy policy</span>
           <h1 class="display">Your data stays with you</h1>
           <p class="lead">
-            Effective 8 November 2026. This policy covers the Reaper Mesh apps for iOS and Android,
+            Effective 30 December 2026. This policy covers the Reaper Mesh apps for iOS and Android,
             the Reaper Mesh web app and this website, reapermesh.com.
           </p>
         </div>
@@ -51,8 +51,8 @@
               <p>
                 We don't collect any data. There are no accounts, analytics, ads or tracking, and
                 the apps don't talk to any server of ours. Your messages, contacts, map items and
-                keys stay on your phone or in your browser. The only outside service is Esri's map
-                tiles, described below.
+                secret keys stay on your phone or in your browser unless you send or share them. The
+                only outside service is Esri's map tiles, described below.
               </p>
             </div>
           </div>
@@ -70,7 +70,9 @@
               kept on your phone in a single store encrypted with AES-256. The key to that store is
               held by the iOS Keychain or the Android Keystore. It is never backed up and never
               moves to another phone, so the data cannot be restored from a backup or read on a
-              different device.
+              different device. You can choose to copy your private message key to your own second
+              phone or browser by showing it as a QR code. Anyone who sees that code can read your
+              direct messages.
             </p>
             <p>
               <strong>Web app.</strong> Messages, keys and settings are kept in your browser's
@@ -87,6 +89,21 @@
               has a channel's key can read that channel's messages, and anyone who receives a
               message may keep it. Deleting something on your phone does not delete it from other
               people's devices or from your radio.
+            </p>
+            <p>
+              Direct messages are encrypted so that only the other person's app can read them. To do
+              this, the app sends your public key over the radio to people you exchange direct
+              messages with, and to any app that asks for it. The public key cannot be used to read
+              your messages. When your app opens a direct message, it also tells the sender's app
+              that it was delivered. Unless your radio is on a team network, anyone in range can see
+              which radios send each other direct messages, and when.
+            </p>
+            <p>
+              Some radios have a switch, off by default, that also sends your
+              <strong>Public</strong> messages and your radio's name to nearby Meshtastic and
+              MeshCore users. They are strangers, and their devices may copy what they receive to
+              the internet. Your direct messages, private channels and location are not sent to
+              those networks.
             </p>
           </section>
           <section id="permissions">
@@ -106,7 +123,11 @@
               location.
             </p>
             <h3>Camera</h3>
-            <p>Used only to scan channel and team QR codes. Nothing is recorded or stored.</p>
+            <p>
+              Used only to scan QR codes: for a channel, a team, a person's public key, or your own
+              private message key when you copy it to another device. The picture is never recorded
+              or stored.
+            </p>
             <h3>Photos</h3>
             <p>
               The app adds a channel QR image to your photo library only when you choose to save

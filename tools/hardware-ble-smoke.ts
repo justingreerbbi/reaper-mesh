@@ -30,7 +30,7 @@ async function waitFor(test: () => boolean, what: string, timeout = 65000) {
 }
 async function direct(sender: Board, receiver: Board, text: string, label: string) {
   const started = performance.now();
-  const id = sender.adapter.sendMessage(text, receiver.connection.device!, 0);
+  const id = sender.adapter.sendOpenForTest(text, receiver.connection.device!, 0);
   const sent = () => sender.connection.messaging.history.find(item => item.id === id);
   await waitFor(
     () => ['acknowledged', 'failed', 'rejected', 'unknown'].includes(sent()?.state ?? ''),

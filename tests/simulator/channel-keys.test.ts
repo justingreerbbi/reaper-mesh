@@ -29,14 +29,9 @@ test('a channel other people encrypt needs their code, not a key made here', () 
   assert.equal(needsCode(5, vault, guard), false);
 });
 
-test('a channel with no sign of encryption, and Public always, can be given a key', () => {
+test('a channel with no sign of encryption can be given a key', () => {
   const { vault, guard } = setup();
   assert.equal(needsCode(6, vault, guard), false);
   createKey(6, vault, guard);
   assert.ok(vault.isRequired(6));
-  guard.sawEncrypted(0);
-  assert.equal(needsCode(0, vault, guard), false);
-  createKey(0, vault, guard);
-  assert.ok(vault.isRequired(0));
-  assert.equal(guard.encryptedByOthers(0), false);
 });

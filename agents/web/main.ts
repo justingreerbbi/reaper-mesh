@@ -7,6 +7,7 @@ import {
   current,
   encryption,
   models,
+  privateVault,
   recovery,
   render,
   setError,
@@ -27,7 +28,8 @@ import {
   renderMessages,
   returnToConversation,
 } from './messages-ui.ts';
-import { initChannels, openChannelId, renderChannels, returnToChannel } from './channels-ui.ts';
+import { initChannels, openChannel, openChannelId, renderChannels } from './channels-ui.ts';
+import { initPrivate, renderPrivate, tickPrivate } from './private-ui.ts';
 import { initNetwork, renderNetwork } from './network-ui.ts';
 import { initSettings, renderBluetooth, renderGeneral, settleLateSave } from './settings-ui.ts';
 import { settleCommands } from './config-save.ts';
@@ -54,6 +56,7 @@ initNavigation();
 initAccess();
 initMessages();
 initChannels();
+initPrivate();
 initNetwork();
 initSettings();
 initMap();
@@ -68,7 +71,7 @@ let placed = false;
 function returnToPlace() {
   const place = places.read();
   if (place) {
-    if (place.page === 'channel') returnToChannel(place.channel!);
+    if (place.page === 'channel') openChannel(place.channel!);
     else if (place.page !== 'home') openPage(place.page);
     setView(place.view);
     returnToConversation(place.conversation);
@@ -107,7 +110,9 @@ function renderApp() {
   renderGeneral();
   renderBluetooth();
   renderNetwork();
+  tickPrivate();
   renderMessages();
+  renderPrivate();
   renderInbox();
   renderNodes();
   renderChannels();
@@ -140,6 +145,7 @@ window.addEventListener('pagehide', () => {
   keepPlace();
   clearInterval(timer);
   encryption?.lock();
+  privateVault.lock();
   void models.demo.adapter.disconnect();
   void models.usb.adapter.disconnect();
   recovery.release();

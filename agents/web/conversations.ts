@@ -1,3 +1,5 @@
+import { heldText, RESULT_TEXT } from './private-words.ts';
+
 /** UI projections only. No transport state, message replay, or fabricated timestamps. */
 export type Outgoing = Readonly<{
   id: string;
@@ -11,6 +13,13 @@ export type Outgoing = Readonly<{
   state: string;
   reason?: string;
   messageId?: string;
+  /** Sealed with a private key. */
+  isPrivate?: boolean;
+  /** What the recipient's app said about a private message. */
+  result?: 'delivered' | 'unreadable';
+  /** One still waiting in this app (`state` is 'waiting'), and when it was written. */
+  waiting?: 'key' | 'held' | 'turn';
+  at?: number;
 }>;
 export type Incoming = Readonly<{
   device: string;
@@ -24,8 +33,10 @@ export type Incoming = Readonly<{
   messageId: string;
   /** The device was already holding it when this app connected, so it arrived earlier. */
   late?: boolean;
-  /** The words of an unencrypted message that is hidden because its channel needs a key. */
+  /** The words of an unencrypted message that is hidden because it should have been encrypted. */
   rejectedText?: string;
+  /** Sealed with a private key. */
+  isPrivate?: boolean;
 }>;
 export type Conversation = Readonly<{
   key: string;
@@ -153,6 +164,7 @@ export function threadMessages(
   return inOrder<(typeof received)[number] | (typeof sent)[number]>([received, sent], order);
 }
 export function deliveryLabel(m: Outgoing) {
+  if (m.result === 'delivered') return RESULT_TEXT.delivered;
   if (m.reason === 'local-delivery') return 'Delivered locally · no radio transmission';
   if (m.state === 'transmitted' && m.destination === 'broadcast')
     return 'Broadcast transmitted · no recipient ACK';
@@ -162,7 +174,8 @@ export function deliveryLabel(m: Outgoing) {
         receiving: 'Uploading',
         queued: 'Queued on device',
         transmitted: 'Transmitted · delivery unconfirmed',
-        acknowledged: 'Delivered · destination acknowledged',
+        acknowledged: RESULT_TEXT.radio,
+        waiting: 'Waiting in this app',
         failed: 'Failed',
         rejected: 'Rejected',
         unknown: 'Unknown · not resent',
@@ -172,9 +185,13 @@ export function deliveryLabel(m: Outgoing) {
 }
 /**
  * Icon, color and wording for a sent message. Transmitted is not delivery, and acknowledged means
- * the destination device accepted it, not that anyone read it. Same wording as the mobile app.
+ * the destination device accepted it. Delivered means that the person's app opened it, not that
+ * they read it. Same wording as the mobile app. `name` is who it was sent to.
  */
-export function deliveryOf(m: Outgoing): {
+export function deliveryOf(
+  m: Outgoing,
+  name = 'The other person',
+): {
   icon: 'pending' | 'sent' | 'unconfirmed' | 'done' | 'failed' | 'unknown';
   tone: 'good' | 'muted' | 'bad' | 'warn';
   label: string;
@@ -183,6 +200,20 @@ export function deliveryOf(m: Outgoing): {
 } {
   if (m.reason === 'local-delivery')
     return { icon: 'done', tone: 'good', label: 'Delivered locally, no radio transmission' };
+  if (m.result === 'delivered') return { icon: 'done', tone: 'good', label: RESULT_TEXT.delivered };
+  if (m.result === 'unreadable')
+    return { icon: 'failed', tone: 'warn', label: RESULT_TEXT.unreadable(name), again: true };
+  if (m.state === 'waiting')
+    return {
+      icon: 'pending',
+      tone: m.waiting === 'held' ? 'warn' : 'muted',
+      label:
+        m.waiting === 'held'
+          ? heldText(name)
+          : m.waiting === 'key'
+            ? `Waiting for ${name}'s key`
+            : 'Waiting to send',
+    };
   if (m.state === 'transmitted' && m.destination === 'broadcast')
     return {
       icon: 'sent',
@@ -202,7 +233,7 @@ export function deliveryOf(m: Outgoing): {
         again: true,
       };
     case 'acknowledged':
-      return { icon: 'done', tone: 'good', label: 'Delivered to the destination device' };
+      return { icon: 'sent', tone: 'good', label: RESULT_TEXT.radio };
     case 'failed':
       return {
         icon: 'failed',
@@ -236,11 +267,14 @@ export function privacyText(input: {
   /** The person chose to send there unencrypted anyway. */
   allowed: boolean;
   hasKey: boolean;
+  /** Public itself, which is always open. */
+  open?: boolean;
   /** The radio's team, which can read everything its radios send. */
   team?: string;
 }) {
-  const { self, encrypted, others, allowed, hasKey, team } = input;
+  const { self, encrypted, others, allowed, hasKey, open, team } = input;
   if (self) return 'This device';
+  if (open) return `Open: ${team ? `everyone on ${team}` : 'anyone nearby'} can read this`;
   if ((encrypted || others) && !hasKey)
     return allowed
       ? "Others encrypt this. Your messages aren't private"
@@ -258,6 +292,7 @@ export function otherKeySenders(incoming: readonly Incoming[], channel: number) 
   for (const m of incoming)
     if (
       m.channel === channel &&
+      (m.destination ?? 'broadcast') === 'broadcast' &&
       (m.encryptionState === 'key-needed' || m.encryptionState === 'decrypted')
     )
       last.set(canonicalNode(m.origin), m.encryptionState === 'key-needed');
@@ -292,14 +327,14 @@ export function conversations(
               destination,
               peers,
             );
-    const messages = threadMessages(device, destination, channel, outgoing, incoming, order);
+    const last = threadMessages(device, destination, channel, outgoing, incoming, order).at(-1);
     rows.set(key, {
       key,
       destination,
       channel,
       name,
       kind,
-      preview: messages.at(-1)?.text ?? (kind === 'channel' ? 'No messages yet' : 'Direct message'),
+      preview: last ? last.text : kind === 'channel' ? 'No messages yet' : 'Direct message',
     });
   };
   for (const channel of channels) add('broadcast', channel.id);

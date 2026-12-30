@@ -3,7 +3,9 @@
 import type { BleBluetooth } from '../../packages/agent-core/ble.ts';
 import { SerialAdapter } from '../../packages/agent-core/serial.ts';
 import type { Config } from '../../packages/agent-core/sync.ts';
+import { PrivateMessages } from '../../packages/agent-core/private-messages.ts';
 import { FieldDevice } from '../../packages/simulator/field-device.ts';
+import { PrivatePeers } from '../../packages/simulator/private-peers.ts';
 import { ConfigModel } from './model.ts';
 import { BrowserRecovery } from './recovery.ts';
 import { MessageState } from './message-state.ts';
@@ -11,6 +13,7 @@ import { AppAccess } from './app-access.ts';
 import { EncryptionVault } from './encryption.ts';
 import { ClearTextGuard } from './clear-text.ts';
 import { KeyTimes } from './key-times.ts';
+import { MemoryPrivateStore, PrivateVault, sodiumPrimitives } from './private-crypto.ts';
 import { NodeCache } from './node-cache.ts';
 import { TrackStore } from './track-store.ts';
 import { readPreferences, writePreferences, type Preferences } from './preferences.ts';
@@ -35,6 +38,7 @@ export const bluetoothHelp = desktopApp
 export const app = document.querySelector('.app') as HTMLElement;
 
 export const demo = new FieldDevice();
+export const demoPeople = new PrivatePeers(demo, sodiumPrimitives);
 export let recovery: BrowserRecovery;
 try {
   recovery = await BrowserRecovery.open(localStorage, navigator.locks);
@@ -62,8 +66,21 @@ try {
 /** Channels other people encrypt, which must not be sent to in the clear by accident. */
 export const clearText = new ClearTextGuard(localStorage, () => recovery.writable);
 export const keyTimes = new KeyTimes(localStorage, () => recovery.writable);
-export const access = encryption ? new AppAccess(encryption, localStorage) : undefined;
+/** Private message keys (D73). They follow the app PIN, in storage of their own. */
+export const privateVault = new PrivateVault(localStorage, () => recovery.writable);
+/** The demo's keys are made up again each time, and never mix with real ones. */
+const privateMessages = {
+  demo: new PrivateMessages(
+    sodiumPrimitives,
+    new MemoryPrivateStore(() => encryption?.unlocked ?? false),
+  ),
+  usb: new PrivateMessages(sodiumPrimitives, privateVault),
+};
+export const access = encryption
+  ? new AppAccess(encryption, localStorage, Date.now, privateVault)
+  : undefined;
 export const current = () => models[mode.value];
+export const currentPrivate = () => privateMessages[mode.value];
 export const nodeCache = new NodeCache(localStorage, () => recovery.writable);
 /** This browser's recorded track (map breadcrumbs). */
 export const track = new TrackStore(localStorage, () => recovery.writable);

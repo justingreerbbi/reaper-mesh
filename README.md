@@ -226,7 +226,8 @@ Reaper Mesh is licensed under the [Apache License 2.0](LICENSE). See [`NOTICE`](
 attribution and [Third-party notices](docs/contributing/third-party-notices.md) for bundled
 dependencies.
 
-Reaper Mesh uses its own protocol and is not affiliated with or compatible with Meshtastic.
+Reaper Mesh uses its own protocol and is not affiliated with Meshtastic or MeshCore. A Heltec V4 can also send and
+receive on their default public channels, from Public, when its owner turns that on.
 
 <br>
 

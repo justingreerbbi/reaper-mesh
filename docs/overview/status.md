@@ -31,7 +31,9 @@ when that changes. Plans belong in the [roadmap](roadmap.md) and release notes i
 | Radio | Radio format version 2, SX1262, SX1276 and LR1110 drivers, shared airtime budget, low/medium/high power, T-Beam boost | Direct delivery at every power level, with and without boost; settings kept across a reset | Range, coexistence, measured output power |
 | Channels | 8 slots with 32-bit on-air IDs, QR invites, remove and reset | Joining by invite into different slots; a non-member cannot see or send; channels survive a reset | Relay on a channel; the channel screens in a native browser over USB |
 | Discovery and position | Beacons, manual discovery, rate-limited replies, saved fixed position, opt-in sharing | Two-board discovery, silence when opted out, periodic beacons, position exchange and persistence | Native browser QA of these controls |
-| Channel encryption | XChaCha20-Poly1305 group keys in the app; boards carry ciphertext only | Encrypted direct messages both ways; faults during upload never resend, duplicate or leak plaintext | Restart during transmit, real cable pull, relay, security review |
+| Channel encryption | XChaCha20-Poly1305 group keys in the app; boards carry ciphertext only | Messages encrypted with a channel key both ways; faults during upload never resend, duplicate or leak plaintext | Restart during transmit, real cable pull, relay, security review |
+| Private direct messages | A key pair for each radio in the app, Noise K, key swap, changed-key warning, QR check, delivery receipts (D73) | Exchanged between a Heltec V4 and a T-Beam over the air, from the portal over USB (December 30) | Two apps on one radio, a phone and a browser together, security review |
+| Public with Meshtastic and MeshCore | Heltec V4 only, off by default, with a warning in the web portal (D75) | On the V4 with the T-Beam beside it, at low power (December 30): 20 messages each way with Meshtastic 2.8.4 (19 and 20 arrived) and with MeshCore (all arrived). About 5 of 100 Reaper messages missed with the switch on, none with it off | Range with the switch on, busy networks, the phone app (not built), the other boards (not built) |
 | Team networks | Open mode or a team; relay key stored, team key in memory; automatic key rotation with epoch proofs | Team membership, wrong-key and other-network rejection, restart behavior, and rotation on two boards and through a relay on a desk; set up and rotated through the portal by the owner | Rotation after the interval actually elapses, power cut during a key change, key changes over Bluetooth, security review |
 | Bluetooth | Physical-access pairing, LE Secure Connections only, four paired devices, Web Bluetooth in the portal | Pairing, connecting, messaging and reconnecting after a firmware install, from the portal (owner-reported) | A wrong passkey; effect on LoRa timing. Phone results belong to the mobile app's repository |
 | Device screen, buttons and LED | Startup screen, pages, button gestures, screen timeout, wake on message, battery display, status LED (off by default) | Confirmed by the owner on the Heltec V3 and T-Beam; settings round trip and persist over USB | Heltec battery voltage against a meter; the LED toggle in a native browser |
@@ -126,7 +128,8 @@ three board builds, and passed on `main` at `31abc1b`, which the site deploys on
 - EU transmission and other boards. The Heltec V4's full 28 dBm amplifier output (D64).
 - Signed releases, automatic rollback and a published support policy.
 - The rest of the security model (D50): rekeying and relay status (step 2b), background
-  delivery in the mobile app (3), private direct messages (4), signed senders (5), full team
+  delivery in the mobile app (3), the team roster (4; its private direct
+  messages are built, D73), signed senders (5), full team
   flows (6) and host key and release hardening (7). See
   [Security architecture](../contributing/security-architecture.md). No independent security
   review has started.
@@ -141,7 +144,13 @@ These all recovered, and they are inputs to future soak and interruption testing
 - One Heltec install stopped at 70%. Running the same install again succeeded.
 - The Heltec V4's USB link stopped answering twice while a test tool repeatedly reconnected to it
   (December 29), and once more right after a `v0.13.0` install. Several hundred other reconnects
-  worked. The cause is not known. A USB port reset brought it back the last two times, with no board
-  restart; replugging the cable should too.
+  worked. It happened three more times on December 30, twice
+  right after an install. The board itself kept working: it answered link tests over the radio while USB was
+  silent. The cause is not known. A USB port reset from the computer brought it back each time since the first
+  two; replugging the cable should too.
+- **A board takes in at most 8 Reaper messages every 2 minutes** and drops the rest without a sign, from all senders
+  together. Each of the 8 places for incoming messages (`Mesh::in_`) is held for 120 seconds after its message is
+  complete, to recognize repeats. With 100 messages sent about every 4 seconds, the V4's radio heard all of them and
+  its inbox got 32. The fix is to keep only the IDs of finished messages.
 - If the startup logo ever appears when a message arrives, the board restarted. Check the reset
   reason on the screen's Debug page.

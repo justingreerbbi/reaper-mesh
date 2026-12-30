@@ -11,6 +11,7 @@ export type Config = Readonly<{
   discovery?: DiscoveryConfig;
   screen?: ScreenConfig;
   led?: boolean;
+  otherNetworks?: boolean;
 }>;
 export type Event = Readonly<{
   session: number;

@@ -299,6 +299,14 @@ Boards hear each other only on the same preset. A device without the bit accepts
 
 `radioStatus` appends optional `lastRssi` and `lastSnr` for the last valid frame the radio heard, encoded as below.
 
+## Public with other networks (D75)
+
+Welcome feature bit 20 (1048576) means the device can use Public on Meshtastic and MeshCore. `otherNetworks` in `snapshot`, `event` and `configure` is 0 or 1, and 0 by default. A configure without it keeps the device's value. It does something only on Long range in Open mode.
+
+`sync` may carry `time`, the agent's Unix time in seconds. MeshCore messages hold the time they were sent and a board has no clock, so agents send it to a device with this bit.
+
+Messages from those networks arrive in the inbox on channel 0, for `broadcast`. Their `origin` is `meshtastic-` or `meshcore-` and 8 hex digits, their `messageId` starts with `mt-` or `mc-`, and their text is `Name: message`. MeshCore has no sender ID, so its digits come from the name. Never treat either as a node, and show which network it was.
+
 ## Link tests (D66)
 
 Welcome feature bit 19 (524288) means the device can send one test frame to one node, which answers with how well it heard it. The other board needs no app attached. Tests never enter an inbox or the message queue, and are never relayed or repeated.

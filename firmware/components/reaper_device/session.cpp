@@ -34,7 +34,7 @@ bool radio_changed(const Settings& a, const Settings& b) {
          a.radio.boost != b.radio.boost || a.radio.relay != b.radio.relay ||
          a.radio.profile != b.radio.profile || a.radio.channels.length != b.radio.channels.length ||
          a.radio.channels.bytes != b.radio.channels.bytes ||
-         a.radio.channel_ids != b.radio.channel_ids;
+         a.radio.channel_ids != b.radio.channel_ids || a.other_networks != b.other_networks;
 }
 const char* outcome(Outcome value) {
   switch (value) {
@@ -165,7 +165,7 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
                (discovery_ ? 384 : 0) | 512 | 1024 | 2048 |
                (radio_ && radio_->tx_boost ? 4096 : 0) | (pairing_ ? 8192 : 0) |
                (network_ ? 16384 + 65536 : 0) | (inbox_ ? 32768 : 0) | 131072 | 262144 |
-               (link_test_ ? 524288 : 0));
+               (link_test_ ? 524288 : 0) | (radio_ && radio_->other_networks ? 1048576 : 0));
     number(reply.fields[p::kWelcomeMaxPayload], p::kMaxPayload);
     number(reply.fields[p::kWelcomeReceiptCapacity], Configuration::kReceiptCapacity);
     number(reply.fields[p::kWelcomeOwnerCapacity], Configuration::kOwnerCapacity);
@@ -543,6 +543,11 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
     return true;
   }
   if (request.type == p::MessageType::Sync) {
+    // Boards have no clock. MeshCore's messages carry the time, so the agent says what it is.
+    if (radio_ && request.fields[p::kSyncTime].present) {
+      radio_->unix_time = request.fields[p::kSyncTime].number;
+      radio_->unix_time_at = now_;
+    }
     // Alerts are for messages from here on. The agent reads what is already waiting by query.
     if (!synchronized_ && inbox_)
       alerted_ = inbox_->latest();
@@ -581,6 +586,8 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
     number(reply.fields[p::kSnapshotScreenTimeout], snapshot.settings.screen.timeout);
     number(reply.fields[p::kSnapshotScreenWake], snapshot.settings.screen.wake);
     number(reply.fields[p::kSnapshotLedEnabled], snapshot.settings.led);
+    if (radio_ && radio_->other_networks)
+      number(reply.fields[p::kSnapshotOtherNetworks], snapshot.settings.other_networks);
     synchronized_ = true;
     return true;
   }
@@ -597,7 +604,8 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
                       std::memcmp(id.bytes.data(), owner_.bytes.data(), owner_.length) == 0;
     if (synchronized_ && admitted_ && owns && decode_command(request, command) &&
         (!command.has_position || discovery_) && command.settings.region != Region::Eu &&
-        (!command.has_radio || !command.settings.radio.boost || (radio_ && radio_->tx_boost))) {
+        (!command.has_radio || !command.settings.radio.boost || (radio_ && radio_->tx_boost)) &&
+        (!command.has_other_networks || (radio_ && radio_->other_networks))) {
       result = authority_.apply(command);
       Snapshot current{};
       if (messages_ && result.outcome == Outcome::Committed && authority_.snapshot(current)) {

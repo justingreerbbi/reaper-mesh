@@ -81,6 +81,57 @@ destination, so apps show them only in their channel.
 An inbox item may hold bytes that are neither text nor a known envelope. See
 [Agent features, payloads and inbox alert](protocol.md#agent-features-payloads-and-inbox-alert-d50).
 
+## Private direct messages
+
+Built in the apps (D73). To a device these are opaque payloads, which it accepts since `v0.8.0`. They are sent to one
+node on channel 0. Any other length or kind is rejected.
+
+Every frame starts with `RME`, version byte `0x03` and a kind byte.
+
+| Kind | Fields after the first 5 bytes | Size |
+| --- | --- | --- |
+| 1 Message | Sender key ID (4), recipient key ID (4), Noise message | 61 bytes plus the text, at most 963 bytes of text |
+| 2 Receipt | The same. The text is 1 to 16 message references of 8 bytes | 61 bytes plus 8 for each |
+| 3 Key request | Public key (32) | 37 |
+| 4 Key answer | Public key (32) | 37 |
+| 5 Unreadable | Recipient key ID (4), message reference (8) | 17 |
+
+- **Encryption** is one `Noise_K_25519_ChaChaPoly_BLAKE2b` message. The prologue is the text
+  `Reaper Mesh direct message`, the first 13 bytes of the frame, the channel ID (4 bytes, little-endian), then
+  the sender's and recipient's node IDs (8 bytes each, in the order they are written). So a message can't be redirected or
+  turned into a receipt. The ephemeral key is new for every message, and its first 8 bytes are the message's
+  reference. The upload is made once and resent byte for byte.
+- **Key IDs** are the first 4 bytes of BLAKE2b-512 over `Reaper Mesh key ID` and the public key. They only choose a key. Noise decides if it is right.
+- **Kinds 3 to 5 are not authenticated.** A first key is remembered. A different one is only shown as a warning, and
+  kind 5 only adds a hint to a sent message.
+- **Kinds 2 to 5 are not messages.** An app never lists, counts or notifies about them, and never answers a receipt.
+- **A direct message in any other form is not shown,** whether or not the sender's key is known.
+- **Repeats** are refused by the full ephemeral key. An app remembers 2,048 in total, and the contact with the most
+  loses its own oldest first.
+
+| Limit | Value |
+| --- | --- |
+| Key requests to one node | On the first message, then after 10 minutes, 1 hour and 6 hours while a message waits. **Ask again** after 1 minute |
+| Key requests in all | 12 an hour |
+| Answers and unreadable hints | 50 seconds apart for one node and kind, 4 an hour for one node, 8 an hour for strangers and 8 for known contacts. A hint that has to wait names the newest message |
+| Receipts | After 3 seconds, at least 15 seconds apart and 60 an hour for one node |
+| Kept | 512 contacts, 64 waiting messages, the words of 256 sent messages |
+
+Calculated airtime for one frame, from the firmware's own formula and not measured on air:
+
+| Payload | Long range | Fast |
+| --- | ---: | ---: |
+| 40 characters, open | 452 ms | 42 ms |
+| 40 characters, private (101 bytes) | 677 ms | 64 ms |
+| Receipt for one message (69 bytes) | 575 ms | 53 ms |
+| Key request or answer (37 bytes) | 452 ms | 41 ms |
+| Radio acknowledgment of any of these | 308 ms | 28 ms |
+
+**Codes.** `RMID1.` holds a node ID and its public key. `RMPRIV1.` holds a node ID and the private key, and is accepted
+only while that node is connected. Both are base64url JSON with `format`, `node` and `key`.
+
+`tests/fixtures/private-messages-v1.json` has shared test vectors.
+
 ## Live radio diagnostics
 
 Welcome feature bit 5 advertises diagnostics. A radio query returns the settings revision,

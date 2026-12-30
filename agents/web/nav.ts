@@ -10,11 +10,16 @@ const PARENT: Partial<Record<Page, Page>> = {
   'channel-share': 'channel',
   'channel-scan': 'channels',
   'team-share': 'network',
+  'private-key': 'private',
 };
 
 let page: Page = 'home';
+/** The page was opened from Comms, so Back returns there, not up through the Device tab. */
+let fromComms = false;
 /** The page a link inside another page was followed from, so Back returns there. */
 const cameFrom = new Map<Page, Page>();
+/** Where Back goes from a page opened as a step of another, such as the scanner. */
+let returnTo: Page | undefined;
 const viewHooks: (() => void)[] = [];
 const pageHooks: ((left: Page, entered: Page) => void)[] = [];
 export const currentPage = () => page;
@@ -38,16 +43,41 @@ export function setView(view: View) {
     else button.removeAttribute('aria-current');
   }
   // Leaving the Device tab counts as leaving its page, even though the page stays selected.
-  if (previous === 'device' && view !== 'device') for (const hook of pageHooks) hook(page, page);
+  if (previous === 'device' && view !== 'device') {
+    // A page opened from Comms was part of what was being done there, so it isn't left on Device.
+    const left = page;
+    if (fromComms) showPage('home');
+    fromComms = false;
+    for (const hook of pageHooks) hook(left, page);
+  }
   for (const hook of viewHooks) hook();
+}
+
+function showPage(target: Page) {
+  page = target;
+  for (const section of document.querySelectorAll<HTMLElement>('[data-page]'))
+    section.hidden = section.dataset.page !== target;
+}
+
+/** Opens a Device page as a step of something started in Comms. */
+export function openPageFromComms(target: Page) {
+  openPage(target);
+  fromComms = true;
+}
+export const openedFromComms = () => fromComms;
+/** Opens a page as a step of the one showing, so Back returns there. */
+export function openPageOver(target: Page) {
+  const from = page;
+  openPage(target);
+  returnTo = from;
 }
 
 export function openPage(target: Page) {
   const left = page;
-  page = target;
+  fromComms = false;
+  returnTo = undefined;
   if (left === 'home') cameFrom.delete(target);
-  for (const section of document.querySelectorAll<HTMLElement>('[data-page]'))
-    section.hidden = section.dataset.page !== target;
+  showPage(target);
   document.querySelector<HTMLElement>(`[data-page="${target}"] .page-body`)?.scrollTo({ top: 0 });
   if (currentView() !== 'device') setView('device');
   if (left === target) return;
@@ -62,7 +92,13 @@ export function openPage(target: Page) {
 }
 
 export function backPage() {
-  openPage(PARENT[page] ?? cameFrom.get(page) ?? 'home');
+  if (fromComms) {
+    setView('comms');
+    // Hidden behind an open conversation on a narrow screen, where this does nothing.
+    document.getElementById('new-channel')?.focus();
+    return;
+  }
+  openPage(returnTo ?? PARENT[page] ?? cameFrom.get(page) ?? 'home');
 }
 
 export function initNavigation() {

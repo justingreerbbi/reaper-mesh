@@ -4,6 +4,7 @@ import * as recovery from './recovery-data.ts';
 import { encodeMessage, validateField } from '../protocol/messages.ts';
 import { MESSAGE_FOLLOW_MS } from '../protocol/radio-config.ts';
 import { isMessagePayload, MAX_MESSAGE_BYTES } from '../protocol/encrypted-message.ts';
+import { hasPrivateMagic, isPrivateFrame } from '../protocol/private-message.ts';
 type Status = Extract<Message, { type: 'messageStatus' }>;
 export type Upload = Omit<Extract<Message, { type: 'submit' }>, 'link'>;
 export type MessageQuery = Omit<Extract<Message, { type: 'messageQuery' }>, 'link'>;
@@ -168,7 +169,9 @@ export class Messaging {
     this.#counter = counter;
     this.#entries = entries;
   }
+  /** Text goes to a channel only. A direct message has to be a private one (D73). */
   send(text: string, destination: string, channel: number, device: string, now: number): Upload {
+    if (destination !== 'broadcast') throw new Error('direct messages must be private');
     return this.#send(text, undefined, destination, channel, device, now);
   }
   sendPayload(
@@ -180,7 +183,22 @@ export class Messaging {
   ): Upload {
     if (!payload.length || payload.length > MAX_MESSAGE_BYTES)
       throw new Error('message payload is empty or too large');
+    if (destination === 'broadcast' ? hasPrivateMagic(payload) : !isPrivateFrame(payload))
+      throw new Error('direct messages must be private, and private messages direct');
     const hex = Array.from(payload, value => value.toString(16).padStart(2, '0')).join('');
+    return this.#send('', hex, destination, channel, device, now);
+  }
+  /** For the hardware test tools, which check what a radio carries. No app may use it. */
+  sendOpenForTest(
+    body: string | Uint8Array,
+    destination: string,
+    channel: number,
+    device: string,
+    now: number,
+  ): Upload {
+    if (typeof body === 'string')
+      return this.#send(body, undefined, destination, channel, device, now);
+    const hex = Array.from(body, value => value.toString(16).padStart(2, '0')).join('');
     return this.#send('', hex, destination, channel, device, now);
   }
   #send(

@@ -13,7 +13,7 @@ namespace m = reaper::mesh;
 int main() {
   CHECK(m::airtime_us(214) == 84544);
   CHECK(m::airtime_us(54) == 25664);
-  CHECK(m::airtime_us(0) == 0 && m::airtime_us(255) == 0);
+  CHECK(m::airtime_us(0) == 0 && m::airtime_us(256) == 0);
   auto slow = m::kUs915Lab1;
   slow.spreading_factor = 12;
   slow.bandwidth_hz = 125000;
@@ -24,7 +24,7 @@ int main() {
   // Three rounds of the longest message on Long range fit the 20-second burst.
   const auto& range = m::radio_profile(m::kLongProfile);
   CHECK(range.spreading_factor == 11 && range.bandwidth_hz == 500000);
-  CHECK(m::airtime_ms(218, range) == 903 && m::airtime_ms(218, m::kUs915Lab1) == 86);
+  CHECK(m::airtime_ms(218, range) == 968 && m::airtime_ms(218, m::kUs915Lab1) == 86);
   for (unsigned round = 0; round < 3; ++round) {
     for (unsigned i = 0; i < 6; ++i)
       CHECK(budget.reserve(0, m::airtime_us(218, range)));

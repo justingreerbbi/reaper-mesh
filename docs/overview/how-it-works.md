@@ -126,8 +126,9 @@ apply.
 - **Not guaranteed delivery.** Radio is lossy. Reaper Mesh tells you what happened; it cannot
   make every message arrive.
 - **Not anonymous.** Even with encryption, radios can see that traffic exists.
-- **Not compatible with Meshtastic** or other mesh networks. It uses its own protocol;
-  Meshtastic was only a reference for terminology.
+- **Not a Meshtastic or MeshCore device.** It uses its own protocol, and Meshtastic was only a reference for
+  terminology. The one exception is Public on a Heltec V4, which can also reach both networks' default public
+  channels when its switch is on (D75).
 - **Not a cloud product.** There is no MQTT, telemetry, Wi-Fi networking or remote
   administration. Map tiles are the only thing the portal fetches from the internet, and
   messaging works without them.
@@ -140,7 +141,7 @@ apply.
 | **Agent** | Software connected to a node: the web portal or the mobile app |
 | **Portal** | The web app in `agents/web/` |
 | **Channel** | A named messaging group, identified on the air by a 32-bit channel ID |
-| **Direct message** | A message addressed to one node. It is routed to that node, but on a shared channel key it is not private from other key holders |
+| **Direct message** | A message addressed to one node. Only the two people's apps can read it. See [Security and privacy](../guides/security.md#direct-messages) |
 | **Relay** | A node that forwards other nodes' packets |
 | **Team** | A private radio network with its own keys. See [Security and privacy](../guides/security.md) |
 | **Epoch** | One period of a team's keys. Keys move to a new epoch when they rotate |

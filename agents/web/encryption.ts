@@ -35,7 +35,7 @@ type StoredVault = {
   salt: string;
   nonce: string;
   ciphertext: string;
-  credential?: 'pin';
+  credential: 'pin';
 };
 export type Decryption =
   | { state: 'decrypted'; text: string }
@@ -102,8 +102,14 @@ function validateChannel(channel: number) {
     throw new Error('invalid channel');
 }
 
+/** Public is always open (D72), so no key for it is ever made, taken in, given out or used. */
+function refusePublic(channel: number) {
+  if (channel === 0) throw new Error("Public is open to everyone and can't have a key.");
+}
+
 /** The key a channel sends with: the highest number among those no scanned code has replaced. */
 function currentKey(keys: readonly KeyRecord[], channel: number) {
+  if (channel === 0) return undefined;
   return keys
     .filter(key => key.channel === channel && !key.replaced)
     .sort((a, b) => b.epoch - a.epoch)[0];
@@ -161,7 +167,6 @@ export class EncryptionVault {
   #seen = new Map<string, string>();
   #policies = new Set<number>();
   #exists = false;
-  #pin = false;
   #unprotected = false;
   constructor(storage: Pick<Storage, 'getItem' | 'setItem'>, writable: () => boolean = () => true) {
     this.#storage = storage;
@@ -173,8 +178,7 @@ export class EncryptionVault {
         if (stored.version === 2 && stored.protection === 'none') {
           this.#loadRecord(stored.record);
           this.#unprotected = true;
-        } else if (stored.version === 1) this.#pin = stored.credential === 'pin';
-        else throw new Error();
+        } else if (stored.version !== 1 || stored.credential !== 'pin') throw new Error();
       } catch {
         throw new Error('Saved keys are damaged; the original data was preserved.');
       }
@@ -196,13 +200,9 @@ export class EncryptionVault {
         throw new Error('Encryption policy is malformed; it was preserved and sending is blocked.');
       }
     }
-    this.#requireKeyed();
   }
   get protected() {
     return this.#exists && !this.#unprotected;
-  }
-  get pinConfigured() {
-    return this.#pin;
   }
   get exists() {
     return this.#exists;
@@ -211,10 +211,16 @@ export class EncryptionVault {
     return this.#unprotected || !!this.#vaultKey;
   }
   get requiredChannels() {
-    return [...this.#policies].sort((a, b) => a - b);
+    return [...new Set([...this.#policies, ...this.#keys.map(key => key.channel)])]
+      .filter(channel => channel !== 0)
+      .sort((a, b) => a - b);
   }
+  /**
+   * A channel with a key is always encrypted (D69). The saved list says so too, for while the keys are
+   * locked or if they are lost.
+   */
   isRequired(channel: number) {
-    return this.#policies.has(channel);
+    return channel !== 0 && (this.#policies.has(channel) || this.hasKey(channel));
   }
   hasKey(channel: number) {
     return !!this.#current(channel);
@@ -283,31 +289,10 @@ export class EncryptionVault {
       throw error;
     }
   }
-  unlock(passphrase: string, confirmation?: string) {
+  /** Opens keys saved with a PIN. */
+  unlock(pin: string) {
     if (!this.#writable())
       throw new Error('This tab is read-only; open the device-owning tab to manage keys.');
-    if (!passphrase || (!/^[0-9]{4,6}$/u.test(passphrase) && passphrase.length < 12))
-      throw new Error('Use a vault passphrase of at least 12 characters.');
-    if (!this.#exists && passphrase !== confirmation)
-      throw new Error('Vault passphrases do not match.');
-    if (!this.#exists) {
-      this.#unprotected = false;
-      this.#pin = /^[0-9]{4,6}$/u.test(passphrase);
-      const salt = sodium.randombytes_buf(sodium.crypto_pwhash_SALTBYTES);
-      const key = this.#derive(passphrase, salt);
-      this.#vaultKey = key;
-      this.#salt = salt;
-      this.#keys = [];
-      this.#seen.clear();
-      try {
-        this.#save();
-        this.#exists = true;
-      } catch (error) {
-        this.#lock();
-        throw error;
-      }
-      return;
-    }
     const raw = this.#storage.getItem(ENCRYPTION_VAULT_KEY);
     if (!raw) throw new Error('Key vault disappeared.');
     let stored: StoredVault;
@@ -325,7 +310,7 @@ export class EncryptionVault {
       nonce.length !== sodium.crypto_aead_xchacha20poly1305_ietf_NPUBBYTES
     )
       throw new Error('Key vault framing is invalid.');
-    const key = this.#derive(passphrase, salt);
+    const key = this.#derive(pin, salt);
     try {
       const plaintext = sodium.crypto_aead_xchacha20poly1305_ietf_decrypt(
         null,
@@ -340,24 +325,21 @@ export class EncryptionVault {
       this.#salt = salt;
     } catch {
       sodium.memzero(key);
-      throw new Error('Incorrect passphrase or damaged key vault.');
+      throw new Error('Incorrect PIN or damaged key vault.');
     }
-    this.#requireKeyed();
   }
-  /** Re-encrypt all existing keys with the app PIN without discarding history. */
+  /** Encrypts all saved keys with the app PIN. */
   setPin(pin: string, confirmation: string) {
     this.#assertUnlocked();
     if (!/^[0-9]{4,6}$/u.test(pin)) throw new Error('Use 4–6 numbers.');
     if (pin !== confirmation) throw new Error('PINs do not match.');
     const previousKey = this.#vaultKey!,
       previousSalt = this.#salt!,
-      previousPin = this.#pin,
       previousUnprotected = this.#unprotected;
     const salt = sodium.randombytes_buf(sodium.crypto_pwhash_SALTBYTES);
     const key = this.#derive(pin, salt);
     this.#vaultKey = key;
     this.#salt = salt;
-    this.#pin = true;
     this.#unprotected = false;
     try {
       this.#save();
@@ -367,7 +349,6 @@ export class EncryptionVault {
       sodium.memzero(key);
       this.#vaultKey = previousKey;
       this.#salt = previousSalt;
-      this.#pin = previousPin;
       this.#unprotected = previousUnprotected;
       throw error;
     }
@@ -380,7 +361,6 @@ export class EncryptionVault {
     if (this.#vaultKey) sodium.memzero(this.#vaultKey);
     this.#vaultKey = undefined;
     this.#salt = undefined;
-    this.#pin = false;
     this.#unprotected = true;
     this.#exists = true;
   }
@@ -395,6 +375,7 @@ export class EncryptionVault {
   /** Creates the key for a channel that has none. Only a scanned code replaces a key (D68, D70). */
   generate(channel: number) {
     validateChannel(channel);
+    refusePublic(channel);
     this.#assertUnlocked();
     if (this.#current(channel)) throw new Error('This channel already has a key.');
     const epoch = 1;
@@ -424,6 +405,7 @@ export class EncryptionVault {
     }
   }
   exportBundle(channel: number) {
+    refusePublic(channel);
     const key = this.#current(channel);
     if (!key) throw new Error('No channel key is available.');
     const bundle = JSON.stringify({
@@ -449,6 +431,7 @@ export class EncryptionVault {
    */
   importBundle(bundle: string, channel: number, replace = false) {
     validateChannel(channel);
+    refusePublic(channel);
     this.#assertUnlocked();
     if (!bundle.startsWith('RMKEY1.')) throw new Error('Key transfer must start with RMKEY1.');
     let raw: { format?: unknown; epoch?: unknown; keyId?: unknown; key?: unknown };
@@ -522,7 +505,7 @@ export class EncryptionVault {
   }
   encrypt(plaintext: string, channel: number, sender: string, destination: string) {
     validateChannel(channel);
-    if (!this.#policies.has(channel)) return textEncoder.encode(plaintext);
+    if (!this.isRequired(channel)) return textEncoder.encode(plaintext);
     this.#assertUnlocked();
     const key = this.#current(channel);
     if (!key) throw new Error('Channel encryption is required but its key is missing.');
@@ -578,7 +561,10 @@ export class EncryptionVault {
     if (!this.unlocked) return { state: 'locked', text: 'Encrypted message · unlock the app' };
     const key = this.#keys.find(
       item =>
-        item.channel === channel && item.epoch === header.epoch && item.keyId === header.keyId,
+        channel !== 0 &&
+        item.channel === channel &&
+        item.epoch === header.epoch &&
+        item.keyId === header.keyId,
     );
     if (!key)
       return {
@@ -714,26 +700,10 @@ export class EncryptionVault {
       JSON.stringify({ version: 1, required: [...policies].sort((a, b) => a - b) }),
     );
   }
-  /**
-   * A channel with a key is always encrypted (D69), but earlier versions could turn that off. It comes
-   * back on once the keys are readable. Public is left as it was, so an update can't cut anyone off it.
-   */
-  #requireKeyed() {
-    const next = new Set(this.#policies);
-    for (const { channel } of this.#keys) if (channel !== 0) next.add(channel);
-    if (next.size === this.#policies.size) return;
-    this.#policies = next;
-    if (!this.#writable()) return;
-    try {
-      this.#savePolicies(next);
-    } catch {
-      // Still enforced here, and worked out again the next time the keys load.
-    }
-  }
-  #derive(passphrase: string, salt: Uint8Array) {
+  #derive(pin: string, salt: Uint8Array) {
     return sodium.crypto_pwhash(
       32,
-      passphrase,
+      pin,
       salt,
       sodium.crypto_pwhash_OPSLIMIT_INTERACTIVE,
       sodium.crypto_pwhash_MEMLIMIT_INTERACTIVE,
@@ -767,7 +737,7 @@ export class EncryptionVault {
           salt: hex(this.#salt!),
           nonce: hex(nonce),
           ciphertext: hex(ciphertext),
-          ...(this.#pin ? { credential: 'pin' as const } : {}),
+          credential: 'pin',
         } satisfies StoredVault),
       );
     } finally {

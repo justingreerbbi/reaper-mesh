@@ -4,7 +4,7 @@
 set(app "${CMAKE_CURRENT_LIST_DIR}/../../app")
 set(heltec "${CMAKE_CURRENT_LIST_DIR}/../../heltec-v3/main")
 idf_component_register(
-  SRCS "${app}/main.cpp" "${app}/nvs_storage.cpp" "${app}/key_partition.cpp" "${app}/mesh_service.cpp"
+  SRCS "${app}/main.cpp" "${app}/nvs_storage.cpp" "${app}/key_partition.cpp" "${app}/mesh_service.cpp" "${app}/shared_radio.cpp"
        "${app}/status_display.cpp" "${app}/device_ui.cpp" "${app}/ble_link.cpp"
        "${heltec}/status_display.cpp" "radio_bus.cpp" "${heltec}/board_input.cpp"
        "${heltec}/board_power.cpp" "${heltec}/board_led.cpp"

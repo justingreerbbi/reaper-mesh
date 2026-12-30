@@ -10,13 +10,13 @@ const NAME = /^[A-Za-z0-9_-]{1,8}$/;
 
 export type ChannelInvite = Readonly<{ id: number; name: string; key?: string }>;
 
-function toBase64Url(text: string) {
+export function toBase64Url(text: string) {
   const bytes = new TextEncoder().encode(text);
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-function fromBase64Url(value: string) {
+export function fromBase64Url(value: string) {
   if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('Channel invite is invalid.');
   const binary = atob(value.replace(/-/g, '+').replace(/_/g, '/'));
   return new TextDecoder('utf-8', { fatal: true }).decode(
@@ -55,7 +55,7 @@ export function formatInvite(invite: ChannelInvite) {
  * it is, so whoever reads it can say what's wrong with it.
  */
 export function findCode(text: string): string {
-  const start = /\bRM(?:CH|KEY|TEAM)\d+\./.exec(text);
+  const start = /\bRM(?:CH|KEY|TEAM|ID|PRIV)\d+\./.exec(text);
   if (!start) return text.trim();
   const body = text.slice(start.index + start[0].length);
   let value = '';

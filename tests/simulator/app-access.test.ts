@@ -19,38 +19,20 @@ test('one PIN unlocks all channel keys and survives reload without storing the P
   assert.throws(() => access.unlock('123', '123'), /4–6/);
   assert.throws(() => access.unlock('1234', '5678'), /match/);
   access.unlock('024681', '024681');
-  keys.generate(0);
+  keys.generate(2);
   keys.generate(3);
   const bundle = keys.exportBundle(3);
   access.lock();
-  assert.equal(keys.hasKey(0), false);
+  assert.equal(keys.hasKey(2), false);
   const restored = new EncryptionVault(storage),
     reloaded = new AppAccess(restored, storage);
-  assert.equal(reloaded.migration, false);
   assert.equal(reloaded.unlocked, false);
   assert.throws(() => reloaded.unlock('9999'), /Could not unlock/);
   reloaded.unlock('024681');
-  assert.equal(restored.hasKey(0), true);
+  assert.equal(restored.hasKey(2), true);
   assert.equal(restored.exportBundle(3), bundle);
   assert.equal(JSON.parse(storage.getItem(ENCRYPTION_VAULT_KEY)!).credential, 'pin');
   assert.ok(!storage.getItem(ENCRYPTION_VAULT_KEY)!.includes('024681'));
-});
-test('legacy password migrates every key to one app PIN', () => {
-  const storage = new MemoryStorage(),
-    keys = new EncryptionVault(storage);
-  keys.unlock('old secure password', 'old secure password');
-  keys.generate(2);
-  const bundle = keys.exportBundle(2);
-  keys.lock();
-  const access = new AppAccess(keys, storage);
-  assert.equal(access.migration, true);
-  assert.throws(() => access.unlock('1234', '1234', 'wrong password'), /Could not unlock/);
-  assert.equal(access.migration, true);
-  access.unlock('1234', '1234', 'old secure password');
-  assert.equal(access.migration, false);
-  access.lock();
-  access.unlock('1234');
-  assert.equal(keys.exportBundle(2), bundle);
 });
 test('failed PIN attempts impose a persisted cooldown and successful unlock clears it', () => {
   const storage = new MemoryStorage(),
@@ -66,10 +48,10 @@ test('failed PIN attempts impose a persisted cooldown and successful unlock clea
   reloaded.unlock('1234');
   assert.equal(reloaded.unlocked, true);
 });
-test('failed PIN migration preserves the original encrypted data', () => {
+test('a PIN change that cannot be saved keeps the original encrypted data', () => {
   const storage = new MemoryStorage(),
     keys = new EncryptionVault(storage);
-  keys.unlock('old secure password', 'old secure password');
+  keys.setPin('5678', '5678');
   keys.generate(1);
   const original = storage.getItem(ENCRYPTION_VAULT_KEY),
     bundle = keys.exportBundle(1);
@@ -81,7 +63,9 @@ test('failed PIN migration preserves the original encrypted data', () => {
   assert.throws(() => keys.setPin('1234', '1234'), /disk full/);
   assert.equal(storage.getItem(ENCRYPTION_VAULT_KEY), original);
   assert.equal(keys.exportBundle(1), bundle);
-  assert.equal(keys.pinConfigured, false);
+  keys.lock();
+  keys.unlock('5678');
+  assert.equal(keys.exportBundle(1), bundle);
 });
 
 test('connection, manual lock and reconnect gate the entire session', () => {
@@ -91,31 +75,31 @@ test('connection, manual lock and reconnect gate the entire session', () => {
   assert.equal(access.requiresUnlock(false), false);
   assert.equal(access.requiresUnlock(true), false);
   access.unlock('0123', '0123');
-  keys.generate(0);
+  keys.generate(2);
   assert.equal(access.requiresUnlock(true), false);
   access.lock();
   assert.equal(access.requiresUnlock(true), true);
   access.unlock('0123');
   assert.equal(access.requiresUnlock(true), false);
   assert.equal(access.requiresUnlock(false), false);
-  assert.equal(keys.hasKey(0), false);
+  assert.equal(keys.hasKey(2), false);
   assert.equal(access.requiresUnlock(true), true);
   access.unlock('0123');
-  assert.equal(keys.hasKey(0), true);
+  assert.equal(keys.hasKey(2), true);
 });
 test('saved messages need the PIN without a device too, and Disconnect does not get past it', () => {
   const storage = new MemoryStorage(),
     keys = new EncryptionVault(storage),
     access = new AppAccess(keys, storage);
   access.unlock('0123', '0123');
-  keys.generate(0);
+  keys.generate(2);
   access.lock();
   // Connect screen, then opened without a device.
   assert.equal(access.requiresUnlock(false, false), false);
   assert.equal(access.requiresUnlock(false, true), true);
   access.unlock('0123');
   assert.equal(access.requiresUnlock(false, true), false);
-  assert.equal(keys.hasKey(0), true);
+  assert.equal(keys.hasKey(2), true);
   // Losing the device locks, and unlocking lasts through its return.
   assert.equal(access.requiresUnlock(true, true), false);
   assert.equal(access.requiresUnlock(false, true), true);
@@ -169,7 +153,7 @@ test('PIN is optional and adding/removing it keeps every key and replay record',
 test('failed protection changes retain the previous usable storage', () => {
   const storage = new MemoryStorage(),
     keys = new EncryptionVault(storage);
-  keys.generate(0);
+  keys.generate(2);
   const original = storage.getItem(ENCRYPTION_VAULT_KEY);
   const write = storage.setItem.bind(storage);
   storage.setItem = (key, value) => {
@@ -201,4 +185,20 @@ test('malformed unprotected key records fail closed without overwriting data', (
   storage.setItem(ENCRYPTION_VAULT_KEY, original);
   assert.throws(() => new EncryptionVault(storage), /damaged/);
   assert.equal(storage.getItem(ENCRYPTION_VAULT_KEY), original);
+});
+
+test('saved keys in a format this app does not know are refused and left as they are', () => {
+  const storage = new MemoryStorage();
+  const keys = new EncryptionVault(storage);
+  keys.setPin('1234', '1234');
+  const stored = JSON.parse(storage.getItem(ENCRYPTION_VAULT_KEY)!);
+  for (const other of [
+    { ...stored, credential: undefined },
+    { ...stored, version: 3 },
+  ]) {
+    const raw = JSON.stringify(other);
+    storage.setItem(ENCRYPTION_VAULT_KEY, raw);
+    assert.throws(() => new EncryptionVault(storage), /original data was preserved/);
+    assert.equal(storage.getItem(ENCRYPTION_VAULT_KEY), raw);
+  }
 });

@@ -40,6 +40,7 @@ import {
   type Fix,
 } from './position-feed.ts';
 import { onLocalAppStop } from './access-ui.ts';
+import { OTHER_NETWORKS_WARNING, otherNetworksIdle } from './other-networks.ts';
 import {
   SECTION_LABELS,
   draftProblem,
@@ -206,6 +207,9 @@ function readForm(): SettingsDraft {
         }
       : {}),
     ...(model.adapter.connection.supportsLed ? { led: input('screen-led').checked } : {}),
+    ...(model.adapter.connection.supportsOtherNetworks
+      ? { otherNetworks: input('radio-other-networks').checked }
+      : {}),
   };
 }
 
@@ -274,6 +278,15 @@ export function renderGeneral() {
     ready ? rangeWarnings(draft, model.saved).join(' ') || undefined : undefined,
     'warn',
   );
+  input('radio-other-networks').checked = draft.otherNetworks ?? false;
+  element('radio-other-networks-row').hidden = !connection.supportsOtherNetworks;
+  setNotice(
+    'radio-other-networks-warning',
+    ready && connection.supportsOtherNetworks && draft.otherNetworks
+      ? (otherNetworksIdle(connection, draft.radio) ?? OTHER_NETWORKS_WARNING)
+      : undefined,
+    'warn',
+  );
   element('radio-boost-row').hidden = !connection.supportsTxBoost;
   setNotice(
     'radio-support',
@@ -287,6 +300,7 @@ export function renderGeneral() {
     'warn',
   );
   enable(['radio-power', 'radio-boost', 'radio-relay'], radioEditable);
+  enable(['radio-other-networks'], radioEditable && connection.supportsOtherNetworks);
   enable(['radio-preset'], radioEditable && connection.supportsPresets);
   enable(['radio-mode'], radioEditable && draft.region === 'US');
 
@@ -547,6 +561,21 @@ export function initSettings() {
         block: 'start',
       }),
     );
+
+  // Turning this on costs messages, so it asks first. Turning it off never does.
+  const otherNetworks = input('radio-other-networks');
+  otherNetworks.addEventListener('change', async () => {
+    if (!otherNetworks.checked || current().saved.otherNetworks) return;
+    const yes = await confirmSheet({
+      title: 'Use Meshtastic and MeshCore on Public?',
+      body: OTHER_NETWORKS_WARNING,
+      confirm: 'Turn on',
+    });
+    if (yes) return;
+    const model = current();
+    model.edit({ ...model.draft, otherNetworks: false });
+    render();
+  });
 
   const positionChoice = select('position-mode');
   const fillFromBrowser = async () => {

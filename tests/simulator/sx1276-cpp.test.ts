@@ -26,6 +26,7 @@ execFileSync(
     '-Ifirmware/components/reaper_protocol/include',
     '-Ifirmware/components/reaper_mesh/include',
     '-Ifirmware/components/reaper_radio/include',
+    '-Ifirmware/components/reaper_crypto/include',
     'firmware/components/reaper_protocol/protocol.cpp',
     'firmware/components/reaper_mesh/radio_packet.cpp',
     'firmware/components/reaper_mesh/regional.cpp',

@@ -143,6 +143,7 @@ def validate(path, allow_dirty=False):
             (6, [1, 2, 3, 4, 5, 6]),
             (8, [1, 2, 3, 4, 5, 6, 7, 8]),
             (9, [1, 2, 3, 4, 5, 6, 7, 8, 9]),
+            (10, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
         ],
         "unsupported configuration compatibility",
     )

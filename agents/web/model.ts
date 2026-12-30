@@ -92,6 +92,7 @@ export class ConfigModel {
       configFrom(this.draft, writableConfig(connection), {
         boost: connection.supportsTxBoost,
         led: connection.supportsLed,
+        otherNetworks: connection.supportsOtherNetworks,
         presets: connection.supportsPresets,
       }),
     );

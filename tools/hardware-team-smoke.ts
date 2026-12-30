@@ -78,7 +78,7 @@ const reason = (board: Board, expected: string) =>
     8000,
   );
 async function send(from: Board, to: Board, text: string) {
-  const id = from.adapter.sendMessage(text, to.connection.device!, 0);
+  const id = from.adapter.sendOpenForTest(text, to.connection.device!, 0);
   const entry = () => from.connection.messaging.history.find(item => item.id === id);
   await waitFor(
     () => ['acknowledged', 'failed', 'rejected', 'unknown'].includes(entry()?.state ?? ''),

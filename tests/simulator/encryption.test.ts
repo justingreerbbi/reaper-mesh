@@ -7,6 +7,8 @@ import {
   MAX_KEYS,
   parseKeyBundle,
 } from '../../agents/web/encryption.ts';
+import { ENCRYPTED_OFFSETS } from '../../packages/protocol/encrypted-message.ts';
+import { savePublicKey } from './public-key.ts';
 
 class MemoryStorage {
   values = new Map<string, string>();
@@ -29,7 +31,7 @@ function numberedKey(channel: number, epoch: number) {
 test('encrypted channel vault protects keys and transfers a usable shared key', () => {
   const leftStorage = new MemoryStorage();
   const left = new EncryptionVault(leftStorage);
-  left.unlock('correct horse battery', 'correct horse battery');
+  left.setPin('1234', '1234');
   left.generate(2);
   const rawVault = leftStorage.getItem(ENCRYPTION_VAULT_KEY)!;
   assert.ok(!rawVault.includes('keyHex'));
@@ -38,7 +40,7 @@ test('encrypted channel vault protects keys and transfers a usable shared key', 
 
   const bundle = left.exportBundle(2);
   const right = new EncryptionVault(new MemoryStorage());
-  right.unlock('another secure passphrase', 'another secure passphrase');
+  right.setPin('5678', '5678');
   right.importBundle(bundle, 2);
   const message = left.encrypt('hello mesh 📻', 2, 'heltec-001122334455', 'broadcast');
   assert.equal(
@@ -60,84 +62,67 @@ test('encrypted channel vault protects keys and transfers a usable shared key', 
   assert.equal(right.decrypt(damaged, 2, 'node-0000001122334455', 'broadcast').state, 'invalid');
 });
 
-test('vault is locked after reload, wrong passphrases fail, and plaintext policy fails closed', () => {
+test('vault is locked after reload, a wrong PIN fails, and plaintext policy fails closed', () => {
   const storage = new MemoryStorage();
   const first = new EncryptionVault(storage);
-  first.unlock('correct horse battery', 'correct horse battery');
-  first.generate(0);
-  const envelope = first.encrypt('secret', 0, 'node-A', 'broadcast');
+  first.setPin('1234', '1234');
+  first.generate(2);
+  const envelope = first.encrypt('secret', 2, 'node-A', 'broadcast');
   first.lock();
   const reloaded = new EncryptionVault(storage);
-  assert.equal(reloaded.decrypt(envelope, 0, 'node-A', 'broadcast').state, 'locked');
+  assert.equal(reloaded.decrypt(envelope, 2, 'node-A', 'broadcast').state, 'locked');
   assert.throws(
-    () => reloaded.encrypt('still requires key', 0, 'node-A', 'broadcast'),
+    () => reloaded.encrypt('still requires key', 2, 'node-A', 'broadcast'),
     /Unlock the local encryption vault/,
   );
-  assert.throws(() => reloaded.unlock('wrong passphrase value'), /Incorrect passphrase/);
-  reloaded.unlock('correct horse battery');
-  assert.equal(reloaded.decrypt(envelope, 0, 'node-A', 'broadcast').text, 'secret');
-  assert.ok(reloaded.isRequired(0));
+  assert.throws(() => reloaded.unlock('9999'), /Incorrect PIN/);
+  reloaded.unlock('1234');
+  assert.equal(reloaded.decrypt(envelope, 2, 'node-A', 'broadcast').text, 'secret');
+  assert.ok(reloaded.isRequired(2));
 });
 
-const allowUnencrypted = (storage: MemoryStorage) =>
-  storage.setItem(ENCRYPTION_POLICY_KEY, JSON.stringify({ version: 1, required: [] }));
-const savedPolicy = (storage: MemoryStorage) =>
-  JSON.parse(storage.getItem(ENCRYPTION_POLICY_KEY)!).required;
 const isEnvelope = (bytes: Uint8Array) => new TextDecoder().decode(bytes.subarray(0, 3)) === 'RME';
 
-test('a channel an earlier version let send unencrypted is encrypted again once its key loads', () => {
+test('an existing store opens with every private channel, whatever else it holds', () => {
   for (const pin of [false, true]) {
     const storage = new MemoryStorage();
+    savePublicKey(storage);
     const vault = new EncryptionVault(storage);
-    if (pin) vault.setPin('1234', '1234');
+    // One key made here, and one a newer code has since replaced.
     vault.generate(5);
-    allowUnencrypted(storage);
+    const [first, second] = [1, 2].map(epoch => numberedKey(6, epoch));
+    vault.importBundle(first, 6);
+    const old = vault.encrypt('old', 6, 'node-A', 'broadcast');
+    vault.importBundle(second, 6);
+    const bundle = vault.exportBundle(5);
+    if (pin) vault.setPin('1234', '1234');
+    // A list that doesn't name them can't turn their encryption off.
+    storage.setItem(ENCRYPTION_POLICY_KEY, JSON.stringify({ version: 1, required: [0] }));
+    const before = new Map(storage.values);
     const reloaded = new EncryptionVault(storage);
-    if (pin) {
-      assert.equal(reloaded.isRequired(5), false);
-      reloaded.unlock('1234');
-    }
-    assert.ok(reloaded.isRequired(5));
-    assert.ok(isEnvelope(reloaded.encrypt('hello', 5, 'node-A', 'broadcast')));
-    // Saved, so a locked vault knows it too.
-    assert.deepEqual(savedPolicy(storage), [5]);
+    if (pin) reloaded.unlock('1234');
+    assert.deepEqual(storage.values, before, 'opening it changes nothing');
+    assert.equal(reloaded.exportBundle(5), bundle);
+    assert.equal(reloaded.exportBundle(6), second);
+    assert.equal(reloaded.decrypt(old, 6, 'node-A', 'broadcast').text, 'old');
+    assert.deepEqual(reloaded.requiredChannels, [5, 6]);
+    for (const channel of [5, 6])
+      assert.ok(isEnvelope(reloaded.encrypt('hello', channel, 'node-A', 'broadcast')));
+    assert.ok(!isEnvelope(reloaded.encrypt('hello', 0, 'node-A', 'broadcast')));
   }
 });
 
-test('the vault opens and still requires encryption when that cannot be saved', () => {
+test('an encrypted message on Public is not readable, even with a key saved for it', () => {
   const storage = new MemoryStorage();
-  new EncryptionVault(storage).generate(5);
-  allowUnencrypted(storage);
-  assert.ok(new EncryptionVault(storage, () => false).isRequired(5));
-  assert.deepEqual(savedPolicy(storage), []);
-  const full = {
-    getItem: (key: string) => storage.getItem(key),
-    setItem: () => {
-      throw new Error('quota');
-    },
-  };
-  assert.ok(new EncryptionVault(full).isRequired(5));
-  assert.deepEqual(savedPolicy(storage), []);
-});
-
-test('Public with a key keeps the choice it had, and a reset lets it send again', () => {
-  for (const encrypted of [true, false]) {
-    const storage = new MemoryStorage();
-    new EncryptionVault(storage).generate(0);
-    if (!encrypted) allowUnencrypted(storage);
-    const vault = new EncryptionVault(storage);
-    assert.ok(vault.hasKey(0));
-    assert.equal(vault.isRequired(0), encrypted);
-    assert.equal(isEnvelope(vault.encrypt('hello', 0, 'node-A', 'broadcast')), encrypted);
-    vault.reset(0);
-    const reset = new EncryptionVault(storage);
-    assert.equal(reset.hasKey(0), false);
-    assert.equal(reset.isRequired(0), false);
-    assert.equal(
-      new TextDecoder().decode(reset.encrypt('hello', 0, 'node-A', 'broadcast')),
-      'hello',
-    );
-  }
+  const vault = new EncryptionVault(storage);
+  vault.generate(1);
+  const envelope = vault.encrypt('hello', 1, 'node-A', 'broadcast');
+  new DataView(envelope.buffer).setUint32(ENCRYPTED_OFFSETS.channel, 0, true);
+  const saved = JSON.parse(storage.getItem(ENCRYPTION_VAULT_KEY)!);
+  saved.record.keys[0].channel = 0;
+  storage.setItem(ENCRYPTION_VAULT_KEY, JSON.stringify(saved));
+  const reloaded = new EncryptionVault(storage);
+  assert.equal(reloaded.decrypt(envelope, 0, 'node-A', 'broadcast').state, 'key-needed');
 });
 
 test('keys past the old limit of 64 still load, with or without a PIN', () => {

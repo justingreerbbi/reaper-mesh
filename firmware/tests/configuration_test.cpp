@@ -220,7 +220,7 @@ int main(int argc, char** argv) {
     radio.settings.radio.relay = true;
     radio.settings.radio.channels = text<71>("Public|Camp|Team|||||");
     radio.settings.radio.channel_ids = {0, 1, 2};
-    CHECK(authority.apply(radio).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(radio).outcome == d::Outcome::Committed && store.data[2] == 10);
     CHECK(authority.apply(radio).outcome == d::Outcome::Committed && store.writes == 2);
     d::Configuration restarted(store, text<64>("boot-B"));
     CHECK(restarted.snapshot(snapshot) &&
@@ -246,7 +246,7 @@ int main(int argc, char** argv) {
     std::array<std::uint8_t, d::kMaxRecord> encoded{};
     std::size_t size = 0;
     CHECK(d::encode_record(snapshot, encoded.data(), encoded.size(), size) &&
-          size == d::kMaxRecord && encoded[2] == 9);
+          size == d::kMaxRecord && encoded[2] == 10);
     for (std::size_t n = 0; n < size; ++n) {
       d::Snapshot out{};
       CHECK(!d::decode_record(encoded.data(), n, out));
@@ -268,7 +268,7 @@ int main(int argc, char** argv) {
           sample.settings.radio.level = level;
           sample.settings.radio.boost = boost;
           sample.settings.radio.profile = profile;
-          CHECK(d::encode_record(sample, encoded.data(), encoded.size(), size) && encoded[2] == 9);
+          CHECK(d::encode_record(sample, encoded.data(), encoded.size(), size) && encoded[2] == 10);
           CHECK(d::decode_record(encoded.data(), size, loaded) &&
                 loaded.settings.radio.level == level && loaded.settings.radio.boost == boost &&
                 loaded.settings.radio.profile == profile);
@@ -328,7 +328,7 @@ int main(int argc, char** argv) {
       // Loading writes nothing, so a power cut cannot interrupt the change.
       CHECK(old.writes == 0 && old.data == bytes);
       // A label change keeps it on Long range. Choosing Fast afterwards is remembered.
-      CHECK(upgraded.apply(command(1, 7)).outcome == d::Outcome::Committed && old.data[2] == 9);
+      CHECK(upgraded.apply(command(1, 7)).outcome == d::Outcome::Committed && old.data[2] == 10);
       auto fast = command(2, 8);
       fast.has_radio = true;
       fast.settings.radio = now.radio;
@@ -379,7 +379,7 @@ int main(int argc, char** argv) {
     auto change = command();
     change.has_position = true;
     change.settings.position = {true, 1, 0, 3600000000U};
-    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 10);
     CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.writes == 1);
     auto reuse = change;
     reuse.settings.position.share = false;
@@ -405,7 +405,7 @@ int main(int argc, char** argv) {
     store.definite_failure = false;
     auto disable = command(4, 2);
     disable.has_position = true;
-    CHECK(authority.apply(disable).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(disable).outcome == d::Outcome::Committed && store.data[2] == 10);
     CHECK(authority.snapshot(snapshot) && !snapshot.settings.position.share);
     change = command(5, 3);
     change.has_position = true;
@@ -422,7 +422,7 @@ int main(int argc, char** argv) {
     auto change = command();
     change.has_discovery = true;
     change.settings.discovery = {true, true, 60};
-    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 10);
     d::Configuration reloaded(store, text<64>("boot-A"));
     CHECK(reloaded.snapshot(snapshot) && snapshot.settings.discovery.beacon &&
           snapshot.settings.discovery.respond);
@@ -439,7 +439,7 @@ int main(int argc, char** argv) {
     legacy.has_radio = true;
     legacy.settings.radio.channels = text<71>("Public|Camp||Team||||");
     legacy.settings.radio.channel_ids = {0, 1, 0, 3};
-    CHECK(authority.apply(legacy).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(legacy).outcome == d::Outcome::Committed && store.data[2] == 10);
     d::Configuration upgraded(store, text<64>("boot-B"));
     CHECK(upgraded.snapshot(snapshot) && snapshot.settings.radio.channel_ids[1] == 1 &&
           !snapshot.settings.radio.channel_ids[2] && snapshot.settings.radio.channel_ids[3] == 3);
@@ -448,7 +448,7 @@ int main(int argc, char** argv) {
     joined.has_radio = true;
     joined.settings.radio.channels = text<71>("Public|Camp|Ridge|Team||||");
     joined.settings.radio.channel_ids = {0, 1, 0x9c41e2a7, 3};
-    CHECK(authority.apply(joined).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(joined).outcome == d::Outcome::Committed && store.data[2] == 10);
     d::Configuration rebooted(store, text<64>("boot-C"));
     CHECK(rebooted.snapshot(snapshot) && snapshot.settings.radio.channel_ids[2] == 0x9c41e2a7);
     const auto members = d::channel_set(snapshot.settings.radio);
@@ -513,11 +513,11 @@ int main(int argc, char** argv) {
         "00000000|9C41E2A7|00000000|00000000|00000000|00000000|00000000|00000000");
     CHECK(!d::decode_command(message, parsed));
   } else if (scenario == "screen") {
-    CHECK(authority.apply(command()).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(command()).outcome == d::Outcome::Committed && store.data[2] == 10);
     auto change = command(2, 1);
     change.has_screen = true;
     change.settings.screen = {60, true};
-    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 10);
     d::Configuration rebooted(store, text<64>("boot-B"));
     CHECK(rebooted.snapshot(snapshot) && snapshot.settings.screen.timeout == 60 &&
           snapshot.settings.screen.wake &&
@@ -528,7 +528,7 @@ int main(int argc, char** argv) {
     other.has_position = other.has_discovery = true;
     other.settings.position = {true, 1, 900000000, 1800000000};
     other.settings.discovery = {true, false, 120};
-    CHECK(authority.apply(other).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(other).outcome == d::Outcome::Committed && store.data[2] == 10);
     d::Configuration reloaded(store, text<64>("boot-C"));
     CHECK(reloaded.snapshot(snapshot) && snapshot.settings.screen.timeout == 60 &&
           snapshot.settings.screen.wake && snapshot.settings.position.share &&
@@ -549,12 +549,12 @@ int main(int argc, char** argv) {
     auto reset = command(6, 5);
     reset.has_screen = true;
     reset.settings.screen = {30, false};
-    CHECK(authority.apply(reset).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(reset).outcome == d::Outcome::Committed && store.data[2] == 10);
     // An invalid stored wake flag fails closed.
     change = command(7, 6);
     change.has_screen = true;
     change.settings.screen = {300, true};
-    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 10);
     auto corrupt = store;
     corrupt.data[corrupt.size - 38] = 2;
     const auto crc = p::crc32(corrupt.data.data(), corrupt.size - 4);
@@ -587,13 +587,13 @@ int main(int argc, char** argv) {
   } else if (scenario == "led") {
     // The LED defaults off.
     CHECK(authority.snapshot(snapshot) && !snapshot.settings.led);
-    CHECK(authority.apply(command()).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(command()).outcome == d::Outcome::Committed && store.data[2] == 10);
     d::Configuration earlier(store, text<64>("boot-E"));
     CHECK(earlier.snapshot(snapshot) && !snapshot.settings.led);
     auto turn_on = command(2, 1);
     turn_on.has_led = true;
     turn_on.settings.led = true;
-    CHECK(authority.apply(turn_on).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(turn_on).outcome == d::Outcome::Committed && store.data[2] == 10);
     d::Configuration rebooted(store, text<64>("boot-B"));
     CHECK(rebooted.snapshot(snapshot) && snapshot.settings.led &&
           snapshot.settings.screen.timeout == 30 &&
@@ -609,7 +609,7 @@ int main(int argc, char** argv) {
     other.settings.radio.level = reaper::mesh::TxLevel::High;
     other.settings.radio.channels = text<71>("Public|Camp||||||");
     other.settings.radio.channel_ids = {0, 0x9c41e2a7, 0, 0, 0, 0, 0, 0};
-    CHECK(authority.apply(other).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(other).outcome == d::Outcome::Committed && store.data[2] == 10);
     d::Configuration reloaded(store, text<64>("boot-C"));
     CHECK(reloaded.snapshot(snapshot) && snapshot.settings.led &&
           snapshot.settings.screen.timeout == 60 && snapshot.settings.screen.wake &&
@@ -618,7 +618,7 @@ int main(int argc, char** argv) {
           snapshot.settings.radio.channel_ids[1] == 0x9c41e2a7);
     // An invalid stored flag fails closed.
     auto corrupt = store;
-    corrupt.data[corrupt.size - 5] = 2;
+    corrupt.data[corrupt.size - 5] = 4;
     const auto crc = p::crc32(corrupt.data.data(), corrupt.size - 4);
     for (unsigned i = 0; i < 4; ++i)
       corrupt.data[corrupt.size - 4 + i] = static_cast<std::uint8_t>(crc >> (8 * i));
@@ -626,7 +626,7 @@ int main(int argc, char** argv) {
     // Turning it back off is stored too.
     auto off = command(4, 3, "off");
     off.has_led = off.has_screen = off.has_position = off.has_discovery = off.has_radio = true;
-    CHECK(authority.apply(off).outcome == d::Outcome::Committed && store.data[2] == 9);
+    CHECK(authority.apply(off).outcome == d::Outcome::Committed && store.data[2] == 10);
     d::Configuration restored(store, text<64>("boot-D"));
     CHECK(restored.snapshot(snapshot) && !snapshot.settings.led);
     // A framed command accepts only 0 or 1, and a repeat must match the original request.
@@ -653,6 +653,53 @@ int main(int argc, char** argv) {
     repeat.has_led = false;
     CHECK(authority.apply(repeat).outcome == d::Outcome::Rejected);
     CHECK(authority.apply(parsed).outcome == d::Outcome::Committed);
+  } else if (scenario == "networks") {
+    // Other networks are off by default, and only a write that names the switch changes it.
+    CHECK(authority.snapshot(snapshot) && !snapshot.settings.other_networks);
+    auto turn_on = command();
+    turn_on.has_other_networks = turn_on.has_led = true;
+    turn_on.settings.other_networks = turn_on.settings.led = true;
+    CHECK(authority.apply(turn_on).outcome == d::Outcome::Committed);
+    auto repeat = turn_on;
+    repeat.has_other_networks = false;
+    CHECK(authority.apply(repeat).outcome == d::Outcome::Rejected);
+    auto other = command(2, 1, "other");
+    other.has_led = true;
+    CHECK(authority.apply(other).outcome == d::Outcome::Committed);
+    d::Configuration rebooted(store, text<64>("boot-B"));
+    CHECK(rebooted.snapshot(snapshot) && snapshot.settings.other_networks &&
+          !snapshot.settings.led);
+    // Record 9 had no such switch: it loads as off, and the switch's bit is damage there.
+    const auto as_version = [&](std::uint8_t version, std::uint8_t flags) {
+      auto copy = store;
+      copy.data[2] = version;
+      copy.data[copy.size - 5] = flags;
+      const auto crc = p::crc32(copy.data.data(), copy.size - 4);
+      for (unsigned i = 0; i < 4; ++i)
+        copy.data[copy.size - 4 + i] = static_cast<std::uint8_t>(crc >> (8 * i));
+      return d::decode_record(copy.data.data(), copy.size, snapshot);
+    };
+    CHECK(as_version(9, 1) && snapshot.settings.led && !snapshot.settings.other_networks);
+    CHECK(!as_version(9, 2) && as_version(10, 3) && !as_version(10, 4) && !as_version(11, 0));
+    p::Message message{};
+    message.type = p::MessageType::Configure;
+    const auto set = [](p::FieldValue& field, const std::string& value) {
+      field.present = true;
+      field.length = value.size();
+      std::memcpy(field.text.data(), value.data(), value.size());
+    };
+    set(message.fields[p::kConfigureLink], "link");
+    set(message.fields[p::kConfigureBoot], "boot-A");
+    set(message.fields[p::kConfigureId], "agent-A:3");
+    set(message.fields[p::kConfigureRegion], "US");
+    set(message.fields[p::kConfigureLabel], "x");
+    message.fields[p::kConfigureExpectedRevision] = {true, 2};
+    message.fields[p::kConfigureOtherNetworks] = {true, 2};
+    d::Command parsed{};
+    CHECK(!d::decode_command(message, parsed));
+    message.fields[p::kConfigureOtherNetworks] = {true, 0};
+    CHECK(d::decode_command(message, parsed) && parsed.has_other_networks &&
+          !parsed.settings.other_networks);
   } else
     return 3;
   std::cout << "ok " << scenario << '\n';
