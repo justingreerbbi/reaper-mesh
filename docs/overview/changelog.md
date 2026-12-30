@@ -22,6 +22,20 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Changed:** apps ask before the first unencrypted message on a channel they have no key for, unless you created or
+  joined it without one (D71). Before, a private channel whose key had been erased looked like an open one.
+- **Fixed:** location sharing that is turned off in another app stays off. The portal used to turn it back on within
+  seconds. It now stops following that board and says so.
+- **Fixed:** creating a key no longer hides messages you had already read. Later unencrypted messages are still hidden,
+  with **Show** to open one, since it may be a call for help. **Create a key** on Public now asks first, and
+  **Reset Public** keeps the chat.
+- **Fixed:** one missed reply no longer stops the inbox or the Nodes list until the next connection. Both try again
+  every 5 seconds, and Comms says when messages were missed.
+- **Fixed:** the field test keeps your place while you stand still.
+- **Added:** each conversation, and each place you can share a map item to, says who can read it. Comms also says when
+  someone uses a different key, and has buttons to scan a code, choose a network or finish setting up.
+- **Added:** **Send again** and **Copy** on a sent message. Codes can be pasted with the message around them.
+- None of these change the firmware or the protocol. Not tested on hardware.
 - **Fixed:** scanning the right code now fixes a channel whose key in this app doesn't match everyone else's (D70).
   The app asks first, then sends with the code's key and keeps the old one for reading. **Create a key** no longer
   appears on a private channel that other people already encrypt. No firmware or protocol change. Not tested on hardware.

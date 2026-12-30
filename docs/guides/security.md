@@ -77,7 +77,7 @@ bundle. Treat every code as a secret: anyone who sees it, even in a photo, can r
   only ciphertext, and the radio acknowledgment means the board received the ciphertext, not
   that anyone decrypted it.
 - **A channel with a key is always encrypted** (D69). The app sends only encrypted messages on it and
-  rejects unencrypted ones that arrive. Earlier versions could turn this off for a channel. It comes
+  hides unencrypted ones that arrive after the key, until you select **Show**. Earlier versions could turn this off for a channel. It comes
   back on when the app opens, or when you enter your PIN if you use one.
 - **Public can go back to unencrypted.** **Reset Public** on its page removes its key from that app. If
   an earlier version left Public unencrypted while keeping its key, it stays that way.
@@ -88,10 +88,9 @@ bundle. Treat every code as a secret: anyone who sees it, even in a photo, can r
 - **A code can replace a wrong key** (D70). If a code's key differs from the one your app has for that
   channel, the app asks before replacing it and says when the code is older than your key. Your
   messages then use the code's key. The old key is kept only for reading messages.
-- **Without the key, sending stops.** Once an app has held a channel's key or heard encrypted
-  traffic on it, it will not send there unencrypted if the key is missing. In the web portal, only
-  **Send unencrypted anyway** on the channel's page changes that. The phone app goes by the encrypted
-  messages it still has saved for the channel.
+- **Without the key, sending stops** (D71). An app sends nothing on a channel others are known to encrypt,
+  or that you have not said is open, until you choose **Send unencrypted**. Both apps remember this apart
+  from the messages, so deleting them changes nothing. Public is open unless someone encrypts it.
 - Earlier versions could replace a channel's key (D68). Channels where that happened still work, and
   their replaced keys are kept so old messages stay readable. The web portal keeps up to 512 keys.
   Past that, the oldest replaced key goes first, and a channel's current key is never dropped.

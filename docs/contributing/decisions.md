@@ -545,6 +545,15 @@ key in one app alone. The old key is marked `replaced` in the app's saved keys. 
 messages made with it, so saved history stays readable, including any new ones from someone who
 still has that key, but it is never used to send or share. Codes and envelopes do not change.
 
+### D71. Ask before sending unencrypted without a key
+Dec 30 · **Adopted**. From the owner-requested review of both apps. An app with no key for a channel cannot
+tell an open channel from a private one whose key was erased, or that another phone added to the board. So
+it asks once before the first unencrypted message, unless the person created or joined the channel without
+a key. Public is exempt, because it is open unless someone encrypts it. The answer is remembered apart from
+the messages, so deleting them does not change it. An app that had already sent there unencrypted is not asked.
+Two rules follow the same idea. An unencrypted message hidden by a key can still be opened, because
+it may be a call for help. Location sharing turned off on a board from another app stays off.
+
 ### D34. Optional browser PIN and local wipe
 Nov 2 · **Confirmed**; [D50](#d50-trusted-device-security-model) will require the PIN in team mode
 and stay optional in Open mode. Supersedes the per-key vault screen. An optional, off-by-default 4–6

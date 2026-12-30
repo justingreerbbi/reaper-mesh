@@ -60,14 +60,16 @@ screen.
 
 ## Comms
 
-- **Channels** come first, then **direct** conversations. A lock marks a channel that requires
-  encryption. Search and the All, Channels and Direct filters narrow the list.
+- **Channels** come first, then **direct** conversations. A lock marks an encrypted one, and the open
+  conversation says who can read it. Search and the All, Channels and Direct filters narrow the list.
 - **Sent messages** show a delivery icon; select one to see its state in words. *Transmitted*
   is not delivery, and *delivered* means the destination board received it, not that a person
   read it.
+- **Copy** and, when it was not confirmed, **Send again** are with the delivery state. Sending again
+  makes a new message.
 - A message with an **unknown** outcome has a **Check** button, and is checked once on each
   connection. Checking never sends it again.
-- **Brevity phrases** (Copy, Moving, Holding, At rally, Need assist, All clear) sit above the
+- **Brevity phrases** (Need help, Received, Moving, Holding, At rally, All clear) sit above the
   message box. Press once to arm and again to send. An armed phrase disarms after 3 seconds.
 - **Enter** sends; **Shift+Enter** adds a line. The byte counter appears within 200 bytes of the
   limit (1,024 bytes, less on an encrypted channel). Drafts are kept per conversation until you
@@ -80,10 +82,13 @@ screen.
 - A direct message uses Public (channel 0) and its key. You can only message a node that has
   been heard.
 - An encrypted message that cannot be read says why, and is never shown unless it
-  authenticated. If a channel carries encrypted traffic and you have no key, sending is turned
-  off so nothing goes out in the clear. That covers typed messages, brevity phrases and shared map
-  items, and it lasts until you add the key or choose **Send unencrypted anyway** on the channel's
-  page.
+  authenticated. An unencrypted message on an encrypted channel is hidden until you select **Show**.
+  Messages from before the key stay as they were.
+- **Without a key,** sending is off on a channel that others encrypt, or that you have not said is
+  open (D71). That covers typed messages, brevity phrases and shared map items, and it lasts until you
+  scan the code or choose **Send unencrypted**.
+- **Notices** above the list say when a board still needs setting up and when messages were missed.
+  Above the message box, one says when someone on the channel uses a different key.
 
 ## Channels
 
@@ -96,14 +101,15 @@ Open **Device → Channels**.
   page warns you: anyone with the code can read the channel. An encrypted channel cannot be shared
   while this browser lacks its key.
 - **Scan a channel QR code** reads a code with the camera, from an image file, or pasted as
-  text, and tells you whether it is encrypted before anything changes. If its key differs from yours,
+  text, with or without the message around it, and tells you whether it is encrypted before anything changes. If its key differs from yours,
   it asks before replacing yours, and says whether the code's key is newer or older.
 - A channel's page shows whether it is encrypted, and has **Remove channel from device**. Removing
   keeps its history and key in this browser, so rejoining restores them. A channel with a key is
   always encrypted. One without a key has **Create a key**, unless other people already encrypt it.
   Then it asks you to scan their code.
-- **Public** is permanent. You can only share its key, or **Reset Public** to delete its chat
-  and key from this browser, which makes it unencrypted again.
+- **Public** is permanent. You can only share its key, or **Reset Public** to remove the key from
+  this browser, which makes it unencrypted again. The chat stays, but encrypted messages in it can no
+  longer be read here. **Create a key** on Public asks first, because it cuts off everyone without it.
 
 Codes are `RMCH1` invites and `RMKEY1` key bundles. See [Security and privacy](security.md).
 
@@ -121,7 +127,7 @@ Satellite services; if they fail offline, nodes and messages keep working.
   Select one for its last report, range and bearing.
 - **Your position** is marked with its age once it is more than 2 minutes old.
 - **Items** have Share, Edit and Details. Saving is local and works without a connection.
-- **Share** always asks which conversation to send to. Received items appear as cards in the
+- **Share** always asks which conversation to send to, and says who can read each one. Received items appear as cards in the
   conversation with **Add to map** and **Dismiss**; nothing changes your map until you accept.
 
 Your location is asked for only when you follow your position, record a track or choose **This
@@ -245,7 +251,8 @@ worse than 100 m. Positions are sent unencrypted, even on encrypted channels.
 The choice is for that board only. This browser remembers it for each board, and following starts
 when the board confirms the save. Connecting another board, such as a new repeater, writes nothing
 to it and leaves its sharing as it was, until you choose **This browser** on that board too. Saving
-**Off** or **Fixed point** stops it for that board, and erasing local data forgets it for every
+**Off** or **Fixed point** stops it for that board. So does turning sharing off in another app: off
+wins, and the portal says that it stopped. Erasing local data forgets it for every
 board.
 
 ### Field test
