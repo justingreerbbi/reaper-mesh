@@ -113,10 +113,12 @@ your team, or holding either radio sees only scrambled bytes. There is nothing t
   holds a request until an app connects, unless it restarts first. If nothing happens once Sam is connected,
   choose **Ask again**.
   **Scan Sam's code** gets the key without the radio.
-- **If a key changes,** sending stops and the app warns you. A new phone or a wiped browser causes this, and so
-  does someone pretending to be them. Ask the person before you choose **Use new key…**, or scan their code.
+- **If someone uses a new key as them,** the app tells you. A new phone or a wiped browser causes this, and so
+  does someone pretending to be them. Nothing is blocked, and your messages still go only to the key you know. Ask
+  the person before you choose **Use new key…**, or scan their code. A verified key only changes by scanning.
+  After **Keep old key**, a stranger can't bring the notice back just by sending more keys.
 - **To be sure who it is,** open **Device → Private messages** and scan each other's code in person. The chat then
-  shows **Verified**. Accepting a changed key removes it.
+  shows **Verified**.
 - **Reached their radio** means the board has it. **Delivered** means their app opened it, not that they
   read it. *Sam's app couldn't read this* is a hint that anyone could fake, so it never changes a key.
 - **An open direct message is never shown.** Reaper Mesh doesn't send them, so one that arrives could be from

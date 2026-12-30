@@ -167,7 +167,7 @@ test('a sent private message says how far it got, and never more than is known',
   assert.equal(deliveryOf({ ...waiting, waiting: 'key' }, 'Sam').label, "Waiting for Sam's key");
   assert.equal(
     deliveryOf({ ...waiting, waiting: 'held' }, 'Sam').label,
-    "Not sent. Sam's key changed after you wrote this.",
+    "Not sent. You changed Sam's key after you wrote this.",
   );
 });
 

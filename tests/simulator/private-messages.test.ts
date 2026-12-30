@@ -222,16 +222,18 @@ test('a message for someone else, from someone else or changed on the way is not
   );
 });
 
-test('a forged key request can not replace a known key', () => {
+test('a forged key request can not replace a known key or stop messages to it', () => {
   const { air, alice, bob } = meet();
   alice.say(BOB, 'Hello');
   air.run();
   const forged = newKey();
   air.deliver(BOB, ALICE, bytesToHex(keyFrame('keyRequest', forged.publicKey)));
   air.run();
-  assert.equal(alice.engine.contact(ALICE, BOB).state, 'changed');
-  assert.match(alice.engine.sendBlock(ALICE, BOB)!, /key changed/);
-  assert.throws(() => alice.say(BOB, 'Secret'), /key changed/);
+  assert.equal(alice.engine.contact(ALICE, BOB).state, 'ready');
+  assert.ok(alice.engine.contact(ALICE, BOB).newKey);
+  alice.say(BOB, 'Secret');
+  air.run();
+  assert.deepEqual(bob.texts(), ['Hello', 'Secret'], 'it goes to the key that is known');
   // What the forger seals with it stays hidden.
   const me = alice.engine.contactCode(ALICE).publicKey;
   const header = sealedHeader('message', keyIdOf(forged.publicKey), keyIdOf(me));
@@ -245,14 +247,39 @@ test('a forged key request can not replace a known key', () => {
   air.run();
   assert.deepEqual(alice.texts(), []);
   assert.equal(alice.read().at(-1)!.state, 'changed-key');
-  // Staying with the old key works, and the forged one isn't asked about again.
+  // Staying with the old key works. Neither the forged one nor any other brings the notice back.
   alice.engine.refuseChange(ALICE, BOB);
-  air.deliver(BOB, ALICE, bytesToHex(keyFrame('keyRequest', forged.publicKey)));
-  air.run();
-  assert.equal(alice.engine.contact(ALICE, BOB).state, 'ready');
+  for (const { publicKey } of [forged, newKey(), newKey()]) {
+    air.deliver(BOB, ALICE, bytesToHex(keyFrame('keyRequest', publicKey)));
+    air.run();
+    assert.equal(alice.engine.contact(ALICE, BOB).newKey, false);
+  }
   alice.say(BOB, 'Still us');
   air.run();
-  assert.deepEqual(bob.texts(), ['Hello', 'Still us']);
+  assert.deepEqual(bob.texts(), ['Hello', 'Secret', 'Still us']);
+});
+
+test('a verified key is only replaced by scanning, and a real new phone is still noticed', () => {
+  const { air, alice, bob } = meet();
+  alice.say(BOB, 'Hello');
+  air.run();
+  alice.engine.verify(ALICE, bob.engine.contactCode(BOB));
+  air.deliver(BOB, ALICE, bytesToHex(keyFrame('keyRequest', newKey().publicKey)));
+  air.run();
+  const contact = alice.engine.contact(ALICE, BOB);
+  assert.ok(contact.newKey && contact.verified);
+  assert.throws(() => alice.engine.acceptChange(ALICE, BOB), /Scan/);
+  alice.engine.refuseChange(ALICE, BOB);
+  // Bob really gets a new phone later. Alice kept a key once, and still hears about this one.
+  bob.lose();
+  bob.received = [];
+  bob.say(ALICE, 'New phone');
+  air.run(120_000);
+  assert.ok(alice.engine.contact(ALICE, BOB).newKey);
+  assert.equal(alice.engine.verify(ALICE, bob.engine.contactCode(BOB)), 'mismatch');
+  assert.equal(alice.engine.verify(ALICE, bob.engine.contactCode(BOB), true), 'verified');
+  assert.deepEqual(alice.texts(), ['New phone']);
+  assert.ok(!alice.engine.contact(ALICE, BOB).newKey);
 });
 
 test('an answer nobody asked for is ignored', () => {
@@ -270,30 +297,24 @@ test('a key that gives no secret is never remembered', () => {
   assert.equal(alice.engine.contact(ALICE, BOB).state, 'waiting');
 });
 
-test('a lost key shows as a change, is found by asking, and nothing goes to it unasked', () => {
+test('a lost key shows as a new one, is found by asking, and nothing goes to it unasked', () => {
   const { air, alice, bob } = meet();
   alice.say(BOB, 'First');
   air.run();
-  alice.engine.verify(ALICE, bob.engine.contactCode(BOB));
-  assert.ok(alice.engine.contact(ALICE, BOB).verified);
   bob.lose();
   bob.received = [];
   alice.say(BOB, 'Second');
-  air.run(1000);
-  // Written before the change is known, so it waits and is then held.
-  alice.busy = true;
-  alice.say(BOB, 'Third');
-  bob.engine.askAgain(BOB, ALICE);
-  air.run(5000);
-  alice.busy = false;
   air.run(20_000);
   assert.equal(bob.read()[0].state, 'other-key');
-  assert.deepEqual(alice.results(), ['delivered', 'unreadable', ...alice.results().slice(2)]);
-  assert.equal(alice.engine.contact(ALICE, BOB).state, 'changed');
+  assert.deepEqual(alice.results().slice(0, 2), ['delivered', 'unreadable']);
+  assert.ok(alice.engine.contact(ALICE, BOB).newKey);
   assert.deepEqual(bob.texts(), []);
+  // Written for the key that is known, so it is held when the person changes that.
+  alice.busy = true;
+  alice.say(BOB, 'Third');
   const held = alice.engine.waiting(ALICE);
   alice.engine.acceptChange(ALICE, BOB);
-  assert.equal(alice.engine.contact(ALICE, BOB).verified, false, 'accepting removes Verified');
+  alice.busy = false;
   air.run();
   assert.deepEqual(bob.texts(), [], 'held messages stay until the person sends them');
   for (const row of held) alice.engine.release(row.id);
@@ -318,13 +339,12 @@ test('a new message that can not be read is reported, even when older ones could
   }
   bob.engine.askAgain(BOB, ALICE);
   air.run(20_000);
-  alice.engine.refuseChange(ALICE, BOB);
   alice.say(BOB, 'Four');
   air.run(90_000);
   assert.deepEqual(alice.results(), ['delivered', 'delivered', 'delivered', 'unreadable']);
 });
 
-test('messages waiting when a key changes are held until released', () => {
+test('messages waiting when the person accepts a new key are held until released', () => {
   const { air, alice, bob } = meet();
   alice.say(BOB, 'First');
   air.run();
@@ -332,9 +352,10 @@ test('messages waiting when a key changes are held until released', () => {
   alice.say(BOB, 'Waiting');
   air.deliver(BOB, ALICE, bytesToHex(keyFrame('keyRequest', newKey().publicKey)));
   air.run(2000);
+  assert.ok(!alice.engine.waiting(ALICE)[0].held);
+  alice.engine.acceptChange(ALICE, BOB);
   assert.equal(alice.engine.waiting(ALICE)[0].held, true);
   alice.busy = false;
-  alice.engine.acceptChange(ALICE, BOB);
   air.run();
   assert.equal(alice.engine.waiting(ALICE).length, 1);
   assert.deepEqual(bob.texts(), ['First']);

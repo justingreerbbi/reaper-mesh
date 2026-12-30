@@ -580,8 +580,10 @@ radio or USB change. It has had no independent security review.
   test vectors and read each other's messages.
 - **Never open.** A message without a key waits in the app. There is no way to send it open instead, and the
   shared sending code refuses plain text to one node. Hardware test tools have a separate, named route.
-- **First key trusted, changes never.** The first key seen for a radio is remembered. A different one stops sending
-  until the person scans the code or accepts it. The weak point is first contact: someone who answers first with
+- **First key trusted, changes never.** The first key seen for a radio is remembered. A different one is only a
+  notice: messages keep going to the known key, and the person can accept the new one, or only scan it if the
+  known key is verified. At first it stopped sending, but anyone can send a key as someone else, so one forged
+  request could block a conversation again and again. The weak point is first contact: someone who answers first with
   a false key is believed until the two people compare codes.
 - **Key traffic is limited**, so a stranger can't use up a radio's airtime. The limits are in
   [Private direct messages](../reference/messaging.md#private-direct-messages).

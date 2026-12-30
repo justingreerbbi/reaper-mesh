@@ -36,7 +36,7 @@ type Contact = {
   at: number;
   verified?: true;
   used?: true;
-  /** A different key that was heard for them, waiting for the person to decide. */
+  /** A different key that was heard for them, waiting for the person to decide. Nothing uses it. */
   changed?: string;
   refused?: string[];
   old?: string[];
@@ -51,7 +51,7 @@ export type WaitingMessage = {
   channel: number;
   text: string;
   at: number;
-  /** Their key changed after this was written, so it only goes when the person says so. */
+  /** The person changed their key after this was written, so it only goes when they say so. */
   held?: true;
   /** Set just before the upload, so a crash in between can't send it twice. */
   reference?: string;
@@ -125,8 +125,13 @@ export interface PrivateLink {
   forgetSent(id: string): void;
 }
 export type ContactState = Readonly<{
-  /** `ready` can send now, `waiting` has no key yet, `changed` needs a decision. */
-  state: 'locked' | 'unsettled' | 'self' | 'waiting' | 'ready' | 'changed';
+  /** `ready` can send now, `waiting` has no key yet. */
+  state: 'locked' | 'unsettled' | 'self' | 'waiting' | 'ready';
+  /**
+   * Someone uses a different key as this person. Anyone can claim that, so it is only a notice:
+   * messages keep going to the key that is known, and a verified one only changes by scanning.
+   */
+  newKey: boolean;
   verified: boolean;
   /** Key requests sent since the last answer, and whether another goes out by itself. */
   asked: number;
@@ -436,7 +441,7 @@ export class PrivateMessages {
     return this.#keys.contacts[pair(me, them)];
   }
   contact(device: string | undefined, node: string): ContactState {
-    const none = { verified: false, asked: 0, asking: false, canAsk: false };
+    const none = { verified: false, newKey: false, asked: 0, asking: false, canAsk: false };
     const identity = this.identity(device);
     if (identity === 'locked') return { ...none, state: 'locked' };
     if (identity !== 'ready') return { ...none, state: 'unsettled' };
@@ -447,7 +452,8 @@ export class PrivateMessages {
     const row = this.#traffic.asked[pair(me, them ?? '')];
     const asked = row?.count ?? 0;
     return {
-      state: !contact ? 'waiting' : contact.changed ? 'changed' : 'ready',
+      state: contact ? 'ready' : 'waiting',
+      newKey: !!contact?.changed,
       verified: !!contact?.verified,
       asked,
       asking: asked > 0 && asked <= ASK_WAITS.length,
@@ -468,8 +474,12 @@ export class PrivateMessages {
     next.contacts[id] = contact;
     return !!me;
   }
-  /** Remembers the first key heard for someone, and only reports a different one after that. */
-  #learn(me: string, them: string, publicKey: string) {
+  /**
+   * Remembers the first key heard for someone, and only reports a different one after that. Once the
+   * person has kept the key they had, one that wasn't asked for says nothing more, or a stranger
+   * could keep warning them until they gave in.
+   */
+  #learn(me: string, them: string, publicKey: string, asked: boolean) {
     if (me === them) return;
     const id = pair(me, them),
       contact = this.#contact(me, them);
@@ -480,7 +490,7 @@ export class PrivateMessages {
       });
     } else if (contact.publicKey !== publicKey) {
       if (contact.changed === publicKey || contact.refused?.includes(publicKey)) return;
-      this.#holdWaiting(me, them);
+      if (!asked && contact.refused?.length) return;
       this.#editKeys(next => {
         next.contacts[id].changed = publicKey;
       });
@@ -534,12 +544,17 @@ export class PrivateMessages {
     });
     this.#stopAsking(id);
   }
-  /** The person chose to use someone's new key. It isn't verified, and nothing written before is sent. */
+  /**
+   * The person chose to use someone's new key. It isn't verified, and nothing written before is sent.
+   * A verified key is only replaced by scanning the new one.
+   */
   acceptChange(device: string, node: string) {
     this.#require();
     const me = privateNode(device)!,
       them = privateNode(node)!;
-    const changed = this.#contact(me, them)?.changed;
+    const contact = this.#contact(me, them),
+      changed = contact?.changed;
+    if (changed && contact.verified) throw new Error('Scan their code to use a new key.');
     if (changed) this.#adopt(me, them, changed, false);
   }
   /** The person chose to stay with the key they had. The other one isn't asked about again. */
@@ -553,10 +568,6 @@ export class PrivateMessages {
       const contact = next.contacts[pair(me, them)];
       delete contact.changed;
       contact.refused = [changed, ...(contact.refused ?? [])].slice(0, MAX_OLD);
-    });
-    // They were written for the key that stays.
-    this.#editMessages(next => {
-      for (const row of next.waiting) if (row.me === me && row.to === them) delete row.held;
     });
   }
   /**
@@ -588,7 +599,6 @@ export class PrivateMessages {
     const { state } = this.contact(device, node);
     if (state === 'locked') return 'Unlock the app to send private messages.';
     if (state === 'unsettled') return 'Set up private messages for this radio first.';
-    if (state === 'changed') return 'Their key changed. Check it before you send anything.';
     if (!privateNode(node)) return "This node's ID can't be used for private messages.";
     return undefined;
   }
@@ -633,7 +643,7 @@ export class PrivateMessages {
       if (!this.#messages.waiting.some(row => row.me === me && row.to === to))
         this.#stopAsking(pair(me, to));
   }
-  /** Sends a message that was held when their key changed. Only for someone who was asked. */
+  /** Sends a message that was held when the person changed their key. Only for someone who was asked. */
   release(id: string) {
     this.#require();
     this.#editMessages(next => {
@@ -967,7 +977,7 @@ export class PrivateMessages {
     const id = pair(me, them);
     if (frame.kind === 'keyRequest') {
       const known = !!this.#contact(me, them);
-      this.#learn(me, them, frame.publicKey);
+      this.#learn(me, them, frame.publicKey, !!this.#traffic.asked[id]);
       this.#editTraffic(next =>
         this.#queueReply(next, {
           me,
@@ -981,7 +991,7 @@ export class PrivateMessages {
       );
     } else if (frame.kind === 'keyAnswer') {
       // Nobody asked, so it could only be someone trying to plant a key.
-      if (this.#traffic.asked[id]) this.#learn(me, them, frame.publicKey);
+      if (this.#traffic.asked[id]) this.#learn(me, them, frame.publicKey, true);
     } else if (frame.kind === 'unreadable') {
       const entry = Object.entries(this.#messages.sent).find(
         ([, row]) =>
@@ -1046,8 +1056,7 @@ export class PrivateMessages {
   #sendWaiting(me: string, link: PrivateLink) {
     const row = this.#messages.waiting.find(item => {
       if (item.me !== me || item.held) return false;
-      const contact = this.#contact(me, item.to);
-      return item.to === me || (!!contact && !contact.changed);
+      return item.to === me || !!this.#contact(me, item.to);
     });
     if (!row) return false;
     const recipient =
@@ -1172,7 +1181,6 @@ export class PrivateMessages {
       const times = recent(this.#traffic.receiptTimes[id] ?? [], now);
       return (
         !!contact &&
-        !contact.changed &&
         times.length < MAX_RECEIPTS_PER_CONTACT_HOUR &&
         !times.some(at => now - at < RECEIPT_GAP_MS)
       );

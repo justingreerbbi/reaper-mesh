@@ -81,7 +81,8 @@ screen.
   too. Public cannot be deleted.
 - **Direct messages are always private** (D73), including phrases and shared map items. If the other person's key
   hasn't arrived, the message waits with **Cancel**, and **Scan their code** and **Ask again** are above the
-  message box. If their key changed, choose **Use new key…** or **Keep old key** there. See
+  message box. If someone uses a new key as them, a notice there offers
+  **Use new key…** and **Keep old key**. Until you choose, messages go to the key you know. See
   [Direct messages](security.md#direct-messages). You can only message a node that has been heard.
 - An encrypted message that cannot be read says why, and is never shown unless it
   authenticated. An unencrypted message on an encrypted channel is hidden until you select **Show**.
