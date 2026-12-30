@@ -111,6 +111,7 @@ picture, in plain language, is in **[How Reaper Mesh works](docs/overview/how-it
 | ✅ | **Map** | Points, areas, measuring and shared map items, with MGRS |
 | ✅ | **Bluetooth and USB** | Pair a phone or browser with a passkey shown on the radio |
 | ✅ | **On-device screen** | Status pages, button controls, battery and a status light |
+| 🧪 | **Public with Meshtastic and MeshCore** | Optional, on the Heltec V4, and off by default. [What it does and what it costs](docs/guides/meshtastic-and-meshcore.md) |
 | 🧪 | **Relaying through a third radio** | Passes with three radios on a desk; separated radios next |
 | 🧪 | **Range and long-run testing** | Planned field tests; see the [roadmap](docs/overview/roadmap.md) |
 | 🔜 | **GPS, sleep modes, code plugins, EU band** | On the [roadmap](docs/overview/roadmap.md) |
@@ -182,6 +183,7 @@ next is in the [Roadmap](docs/overview/roadmap.md).
 | Try it without hardware | [Getting started](docs/guides/getting-started.md) |
 | Choose and flash a board | [Hardware](docs/guides/hardware.md) · [Firmware installer](https://reapermesh.com/flash/) · [Flashing firmware](docs/guides/flashing-firmware.md) |
 | Use the app day to day | [Web portal](docs/guides/web-portal.md) · [Security and privacy](docs/guides/security.md) |
+| Talk to people on Meshtastic or MeshCore | [Public with Meshtastic and MeshCore](docs/guides/meshtastic-and-meshcore.md) |
 | Extend the map | [Plugins](docs/guides/plugins.md) |
 | Build my own app | [Build a mobile app](docs/guides/mobile-apps.md) · [Protocol](docs/reference/protocol.md) |
 | Understand the internals | [Radio protocol](docs/reference/radio-protocol.md) · [Architecture](docs/contributing/plan.md) · [Decisions](docs/contributing/decisions.md) |
@@ -226,8 +228,8 @@ Reaper Mesh is licensed under the [Apache License 2.0](LICENSE). See [`NOTICE`](
 attribution and [Third-party notices](docs/contributing/third-party-notices.md) for bundled
 dependencies.
 
-Reaper Mesh uses its own protocol and is not affiliated with Meshtastic or MeshCore. A Heltec V4 can also send and
-receive on their default public channels, from Public, when its owner turns that on.
+Reaper Mesh uses its own protocol and is not affiliated with Meshtastic or MeshCore. A Heltec V4 can also
+[use their default public channels](docs/guides/meshtastic-and-meshcore.md) from Public, when its owner turns that on.
 
 <br>
 

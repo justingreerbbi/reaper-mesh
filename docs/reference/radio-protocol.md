@@ -169,6 +169,8 @@ RSSI is dBm + 200 and SNR is quarter-decibels + 128, as over [USB](protocol.md#l
 
 ## Public with other networks
 
+This is the technical detail. To use it, see the [guide](../guides/meshtastic-and-meshcore.md).
+
 A Heltec V4 with `otherNetworks` on shares its radio between three networks (D75). It works only on Long range in
 Open mode. The frames above do not change, and the other networks' frames use those projects' own formats.
 

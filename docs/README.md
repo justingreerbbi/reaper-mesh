@@ -30,6 +30,7 @@
 | [Desktop app](guides/desktop-app.md) | Install the app for macOS, Windows or Linux, use it, and build it yourself |
 | [Flashing firmware](guides/flashing-firmware.md) | Install firmware from your browser or build it from source, and recover if it fails |
 | [Web portal](guides/web-portal.md) | Messaging, channels, the map, nodes and every device setting |
+| [Public with Meshtastic and MeshCore](guides/meshtastic-and-meshcore.md) | Reach people on other networks from Public: turning it on, what it costs and its limits |
 | [Security and privacy](guides/security.md) | Team networks, channel encryption, the app PIN, and their limits |
 | [Plugins](guides/plugins.md) | Install and write JSON plugins that add map item types |
 | [Build a mobile app](guides/mobile-apps.md) | How a phone app pairs with and talks to a board |

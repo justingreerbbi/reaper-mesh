@@ -88,6 +88,7 @@ It is the one command to run before any change. See [Development and CI](../cont
   the [browser installer](https://reapermesh.com/flash/) ([Flashing firmware](flashing-firmware.md) has
   both ways).
 - **Learn the portal:** [Web portal guide](web-portal.md).
+- **Reach people on Meshtastic or MeshCore:** [Public with Meshtastic and MeshCore](meshtastic-and-meshcore.md).
 - **Understand the system:** [How Reaper Mesh works](../overview/how-it-works.md).
 - **Contribute:** [CONTRIBUTING.md](../../CONTRIBUTING.md).
 

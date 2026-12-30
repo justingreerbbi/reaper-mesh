@@ -128,7 +128,8 @@ apply.
 - **Not anonymous.** Even with encryption, radios can see that traffic exists.
 - **Not a Meshtastic or MeshCore device.** It uses its own protocol, and Meshtastic was only a reference for
   terminology. The one exception is Public on a Heltec V4, which can also reach both networks' default public
-  channels when its switch is on (D75).
+  channels when its switch is on. See
+  [Public with Meshtastic and MeshCore](../guides/meshtastic-and-meshcore.md).
 - **Not a cloud product.** There is no MQTT, telemetry, Wi-Fi networking or remote
   administration. Map tiles are the only thing the portal fetches from the internet, and
   messaging works without them.

@@ -116,9 +116,9 @@ For everything else, open **Device → Channels**.
   always encrypted. One without a key has **Create a key**, unless other people already encrypt it.
   Then it asks you to scan their code.
 - **Public** is permanent and always open: anyone nearby can read it. It has no key or code.
-- **Meshtastic and MeshCore.** On a Heltec V4, **Device → Radio** has a switch to send and receive Public on both
-  networks. It is off by default. While it is on, the radio takes turns listening, so you may miss messages,
-  including your own group's. It needs Long range and does nothing on a team's network.
+- **Meshtastic and MeshCore.** On a Heltec V4, **Device → General → Radio** has a switch to send and receive Public
+  on both networks. It is off by default, and you may miss messages while it is on. See
+  [Public with Meshtastic and MeshCore](meshtastic-and-meshcore.md).
 
 Codes are `RMCH1` invites and `RMKEY1` key bundles. The scanner also reads a person's `RMID1` code and
 your own `RMPRIV1` private key. See [Security and privacy](security.md).

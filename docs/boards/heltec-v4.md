@@ -5,8 +5,8 @@ and 0.96-inch screen, and a front-end amplifier (FEM) between the radio and the 
 port is the ESP32-S3's own USB, with no serial bridge. Heltec sells one high-power version for 863–928 MHz;
 use it with a 915 MHz antenna.
 
-**Status:** supported, by owner decision (D64). It installs over USB, passes its radio start-up check
-and keeps its settings; messages with other boards and Bluetooth have not been tested yet. What has been tested on it is in [Status](../overview/status.md).
+**Status:** supported, by owner decision (D64). It installs over USB, passes its radio start-up check,
+keeps its settings, and exchanges messages with a T-Beam. What has been tested on it is in [Status](../overview/status.md).
 
 | | |
 | --- | --- |
@@ -28,6 +28,8 @@ and keeps its settings; messages with other boards and Bluetooth have not been t
   transmitting, by Heltec's figures. Never transmit without an antenna. See D67.
 - **Battery:** a measured battery-rail voltage and icon; no percentage, as on the V3. See
   [Device screen and buttons](../reference/device-display.md#battery-and-usb-power).
+- **Meshtastic and MeshCore:** this is the only board that can use their public channels, from Public. See the
+  [guide](../guides/meshtastic-and-meshcore.md).
 - **Not used:** the PSRAM and the GNSS and solar connectors.
 
 ## Developer details
