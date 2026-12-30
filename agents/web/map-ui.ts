@@ -40,6 +40,8 @@ import { isAppStopped, onLocalAppStop } from './access-ui.ts';
 import { channelSendBlock, encrypts, looksEncrypted, sendOver } from './outgoing.ts';
 import { hexBytes } from './message-state.ts';
 import { chooseConversation, lastDeviceId, privacyOf, shareTargets } from './messages-ui.ts';
+import { knownNodes } from './location-share.ts';
+import { precisionText, type PlacedNode } from './location-words.ts';
 import { STALE_NODE_MS } from './node-cache.ts';
 import {
   bearingDegrees,
@@ -185,10 +187,13 @@ export function selectNode(id: string, options: { message?: boolean; focusMap?: 
   render();
 }
 
+/** When a node was at the place shown, which is not when it was last heard. */
+const placedAt = (node: PlacedNode) => node.shared?.at ?? node.heardAt;
+
 export function renderMap() {
   const connection = current().adapter.connection;
   const device = lastDeviceId();
-  const nodes = nodeCache.nodes;
+  const nodes = knownNodes();
   const now = Date.now();
   const selected = nodes.find(n => n.node === selectedNode);
   element('selected-asset').hidden = !selected;
@@ -200,7 +205,14 @@ export function renderMap() {
     text('asset-name', distinctLabel(selected.name, selected.node, nodes));
     text(
       'asset-detail',
-      `Reported ${formatAgo(selected.heardAt, now)}${range ? ` · ${range}` : ''}`,
+      [
+        `Reported ${formatAgo(placedAt(selected), now)}`,
+        range,
+        selected.shared && 'shared privately',
+        selected.shared && precisionText(selected.shared.precision),
+      ]
+        .filter(Boolean)
+        .join(' · '),
     );
   }
 
@@ -225,8 +237,8 @@ export function renderMap() {
       latitude: node.position.latitude,
       longitude: node.position.longitude,
       kind: 'peer',
-      stale: now - node.heardAt > STALE_NODE_MS,
-      detail: String(node.heardAt),
+      stale: now - placedAt(node) > STALE_NODE_MS,
+      detail: String(placedAt(node)),
     });
   }
   element('map-empty').hidden =
@@ -251,7 +263,7 @@ export function renderMap() {
   const steps: TrailStep[] = showDevices
     ? nodes
         .filter(node => canonicalNode(node.node) !== canonicalNode(device ?? ''))
-        .flatMap(node => trailSteps(node.trail, now))
+        .flatMap(node => trailSteps('trail' in node ? node.trail : undefined, now))
     : [];
   fieldMap.setTrails(
     steps,

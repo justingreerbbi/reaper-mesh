@@ -1,0 +1,48 @@
+[
+  {
+    "text": "RLOC1:AN6iVE1clLUsANJJazwA",
+    "location": {
+      "kind": "position",
+      "at": {
+        "latitude": 39.73923500000001,
+        "longitude": -104.99025
+      },
+      "precision": 0,
+      "sentAt": 1800000000000,
+      "minutes": 60
+    }
+  },
+  {
+    "text": "RLOC1:AUabVE3SobUsLNNJa-AB",
+    "location": {
+      "kind": "position",
+      "at": {
+        "latitude": 39.73904060000001,
+        "longitude": -104.9899054
+      },
+      "precision": 1,
+      "sentAt": 1800000300000,
+      "minutes": 480
+    }
+  },
+  {
+    "text": "RLOC1:AspfdyEzWmvFWNRJawAA",
+    "location": {
+      "kind": "position",
+      "at": {
+        "latitude": -33.8528566,
+        "longitude": 151.2146995
+      },
+      "precision": 2,
+      "sentAt": 1800000600000,
+      "minutes": 0
+    }
+  },
+  {
+    "text": "RLOC1:EAAAAAAAAAAAhNVJawAA",
+    "location": {
+      "kind": "stopped",
+      "sentAt": 1800000900000
+    }
+  }
+]

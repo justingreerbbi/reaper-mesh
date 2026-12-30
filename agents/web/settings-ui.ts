@@ -24,6 +24,7 @@ import {
 } from './app-state.ts';
 import { LINK_LOST_MESSAGE, saveDraft, settledMessage, type SaveOutcome } from './config-save.ts';
 import { element, text } from './dom.ts';
+import { teamOnAir } from './network-ui.ts';
 import { invalidateThread } from './messages-ui.ts';
 import { formatAgo } from './geo.ts';
 import { currentFix, wantLocation } from './location.ts';
@@ -324,6 +325,13 @@ export function renderGeneral() {
   element('position-browser').hidden = choice !== 'browser';
   element('fixed-position-fields').hidden = choice !== 'fixed';
   element('position-warning').hidden = choice === 'off';
+  const team = teamOnAir();
+  text(
+    'position-warning-text',
+    team
+      ? `Everyone on ${team} can see this position, and may keep it after you stop.`
+      : 'In Open mode, anyone in range can see this position, and may keep it after you stop.',
+  );
   text(
     'position-last-sent',
     model.followsBrowser && lastSentAt ? `Last sent to the device ${formatAgo(lastSentAt)}.` : '',

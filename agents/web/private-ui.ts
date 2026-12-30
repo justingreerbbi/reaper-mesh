@@ -4,6 +4,7 @@ import type { SerialAdapter } from '../../packages/agent-core/serial.ts';
 import {
   app,
   current,
+  currentLocations,
   currentPrivate,
   demoPeople,
   knownConfig,
@@ -62,7 +63,8 @@ export const personName = (node: string) =>
     nodeCache.nodes,
   );
 
-const linkOf = (adapter: SerialAdapter) => {
+/** What this app may do with its connected radio, for private messages and positions. */
+export const linkOf = (adapter: SerialAdapter) => {
   const { connection } = adapter;
   const offline =
     !!connection.capabilities?.radioVersion && connection.radioInfo?.reason !== 'ready';
@@ -358,6 +360,7 @@ export function initPrivate() {
     try {
       privateVault.startOver();
       currentPrivate().reload();
+      currentLocations().reload();
     } catch (error) {
       setNotice('private-error', error instanceof Error ? error.message : String(error), 'bad');
     }

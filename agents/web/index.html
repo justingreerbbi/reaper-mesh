@@ -488,6 +488,7 @@
             </p>
           </div>
           <div class="map-bottom">
+            <button id="map-sharing" class="map-panel map-note" type="button" hidden></button>
             <div id="map-empty" class="map-panel map-note">
               <div class="panel-text">
                 <strong>No positions yet</strong>
@@ -756,6 +757,13 @@
                 >
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
+              <button class="setting-row" data-page-target="location" type="button">
+                <span class="setting-icon"><i data-icon="map-pinned"></i></span>
+                <span class="setting-text"
+                  ><span>Share my location</span><small id="row-location" class="muted"></small
+                ></span>
+                <i data-icon="chevron-right" class="faint"></i>
+              </button>
               <button class="setting-row" data-page-target="bluetooth" type="button">
                 <span class="setting-icon"><i data-icon="bluetooth"></i></span>
                 <span class="setting-text"
@@ -1021,8 +1029,8 @@
                     </div>
                   </div>
                   <p id="position-warning" class="notice" data-tone="warn" hidden>
-                    Locations go over the radio unencrypted, even on encrypted channels. Anyone in
-                    range can see them, and may keep them after you stop.
+                    <span id="position-warning-text"></span> To share only with people you choose,
+                    use Share my location instead.
                   </p>
                 </div>
                 <div
@@ -1463,6 +1471,58 @@
                     can still see which radios write to each other, and when.
                   </small>
                 </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="device-page" data-page="location" hidden>
+            <header class="page-head">
+              <button class="round" data-page-back type="button" aria-label="Back">
+                <i data-icon="chevron-left"></i>
+              </button>
+              <h1 class="grow">Share my location</h1>
+            </header>
+            <div class="page-body">
+              <p id="location-error" class="notice" data-tone="bad" role="alert" hidden></p>
+              <p id="location-unavailable" class="empty" hidden></p>
+              <div id="location-open" class="notice" data-tone="warn" hidden>
+                <span id="location-open-text"></span>
+                <button id="location-open-stop" class="compact" type="button">
+                  Stop announcing it
+                </button>
+              </div>
+              <div id="location-active" class="card field-card" hidden>
+                <h2 id="location-active-title"></h2>
+                <small id="location-active-detail" class="muted"></small>
+                <small id="location-active-status" class="muted" role="status"></small>
+                <button id="location-stop" class="danger" type="button">Stop sharing</button>
+                <small class="muted">
+                  Updates go out while this app is open and connected to your radio. When you stop,
+                  your place is taken off their maps.
+                </small>
+              </div>
+              <div id="location-form" class="field-stack" hidden>
+                <p id="location-intro" class="muted"></p>
+                <div class="card field-card" role="group" aria-labelledby="location-who-title">
+                  <h2 id="location-who-title">Who can see it</h2>
+                  <small id="location-nobody" class="muted" hidden></small>
+                  <div id="location-targets"></div>
+                </div>
+                <div class="card field-card">
+                  <div class="field">
+                    <label for="location-precision">How exact</label>
+                    <select id="location-precision" data-segmented></select>
+                  </div>
+                  <div class="field">
+                    <label for="location-time">For how long</label>
+                    <select id="location-time" data-segmented></select>
+                  </div>
+                </div>
+                <button id="location-start" class="primary" type="button">
+                  <i data-icon="map-pinned"></i>Start sharing
+                </button>
+                <small id="location-stopping" class="muted" role="status" hidden></small>
+                <small id="location-limits" class="muted"></small>
               </div>
             </div>
           </section>

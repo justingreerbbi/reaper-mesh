@@ -8,6 +8,7 @@
  */
 import type { PrivateStore } from './private-store.ts';
 import { newSecret, noiseOpen, noiseSeal, type NoisePrimitives } from './noise.ts';
+import { isLocationText } from '../protocol/private-location.ts';
 import {
   bytesToHex,
   hexToBytes,
@@ -674,6 +675,33 @@ export class PrivateMessages {
     });
   }
 
+  /** People here with a known key who the person has written with or checked, not just heard of. */
+  people(device: string | undefined): readonly string[] {
+    const me = privateNode(device);
+    if (!me || this.identity(device) !== 'ready') return [];
+    return Object.entries(this.#keys.contacts)
+      .filter(([id, row]) => id.startsWith(`${me}|`) && (row.used || row.verified))
+      .map(([id]) => id.split('|')[1]);
+  }
+  /**
+   * A private message to send now, for what isn't kept, such as a position. Undefined while it can't
+   * be private, because their key isn't known or this radio isn't set up.
+   */
+  sealNow(device: string, node: string, channel: number, text: string): Uint8Array | undefined {
+    const me = privateNode(device),
+      them = privateNode(node);
+    if (!me || !them || this.contact(device, node).state !== 'ready') return undefined;
+    this.#markUsed(me, them);
+    return this.#seal(
+      'message',
+      me,
+      them,
+      channel,
+      encoder.encode(text),
+      this.#contact(me, them)!.publicKey,
+    );
+  }
+
   #seal(
     kind: 'message' | 'receipt',
     me: string,
@@ -734,7 +762,10 @@ export class PrivateMessages {
       if (opened.retired) return fail('changed-key');
       if (!this.#keys.radios[me].settled) return fail('unsettled');
       try {
-        this.#record(me, them, frame, carrier, item);
+        // A position gets no receipt, since it is sent again anyway. Its own time shows a recording
+        // of one, so it doesn't push messages out of the record either.
+        if (isLocationText(text)) this.#markUsed(me, them);
+        else this.#record(me, them, frame, carrier, item);
       } catch {
         return fail('unsaved');
       }

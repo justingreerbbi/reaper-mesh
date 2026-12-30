@@ -13,6 +13,7 @@ export const PAGES = [
   'channel-scan',
   'private',
   'private-key',
+  'location',
   'bluetooth',
   'field-test',
   'diagnostics',

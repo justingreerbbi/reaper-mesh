@@ -30,6 +30,7 @@ import {
 } from './messages-ui.ts';
 import { initChannels, openChannel, openChannelId, renderChannels } from './channels-ui.ts';
 import { initPrivate, renderPrivate, tickPrivate } from './private-ui.ts';
+import { initLocation, renderLocation, tickLocation } from './location-ui.ts';
 import { initNetwork, renderNetwork } from './network-ui.ts';
 import { initSettings, renderBluetooth, renderGeneral, settleLateSave } from './settings-ui.ts';
 import { settleCommands } from './config-save.ts';
@@ -57,6 +58,7 @@ initAccess();
 initMessages();
 initChannels();
 initPrivate();
+initLocation();
 initNetwork();
 initSettings();
 initMap();
@@ -111,8 +113,10 @@ function renderApp() {
   renderBluetooth();
   renderNetwork();
   tickPrivate();
+  tickLocation();
   renderMessages();
   renderPrivate();
+  renderLocation();
   renderInbox();
   renderNodes();
   renderChannels();
