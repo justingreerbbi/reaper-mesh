@@ -112,7 +112,8 @@ class Mesh {
   std::array<Inbound, kIncoming> in_{};
   std::array<Finished, 64> finished_{};
   std::array<Forward, 16> forward_{};
-  // Part of the nonce of each of the last frames taken in or passed on, or 0. The oldest makes room.
+  // Part of the nonce of each of the last frames taken in or passed on, or 0. The oldest makes
+  // room.
   std::array<std::uint32_t, 1024> seen_{};
   std::size_t next_seen_ = 0;
   std::array<Sender, 64> senders_{};
