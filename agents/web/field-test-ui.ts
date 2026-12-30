@@ -15,7 +15,7 @@ import { element, text } from './dom.ts';
 import { FieldTestStore, withTarget } from './field-test-store.ts';
 import { formatDistance, formatDuration, formatTime } from './geo.ts';
 import { keepAwake } from './keep-awake.ts';
-import { currentFix, locationProblem, wantLocation } from './location.ts';
+import { currentPlace, locationProblem, wantLocation } from './location.ts';
 import { fieldMap } from './map-ui.ts';
 import { lastDeviceId } from './messages-ui.ts';
 import { isShowing, setView } from './nav.ts';
@@ -66,7 +66,7 @@ export function tickFieldTest() {
   if (test.running) {
     if (connection.device && device && connection.device !== device) finish();
     else {
-      const fix = currentFix();
+      const fix = currentPlace();
       try {
         test.tick(
           connection,
@@ -197,7 +197,7 @@ export function renderFieldTest() {
   setNotice(
     'field-test-location',
     test.running
-      ? !currentFix()
+      ? !currentPlace()
         ? locationProblem() || 'No location yet, so tests have no place on the map.'
         : !run!.target
           ? `${run!.name} has not reported a position, so distances are not known. Give it a fixed position in its settings.`
