@@ -150,8 +150,7 @@ unless an exception is documented, and **MAY** is optional.
 - An app that requires encryption MUST fail closed when the key is missing, never fall back to
   plaintext.
 - A direct message MUST be encrypted to its recipient's own key and MUST NOT fall back to plaintext or
-  to a channel key (D73). One that arrived any other way MUST NOT be described as private or as
-  authenticating the sender.
+  to a channel key (D73). One that arrived any other way MUST NOT be shown as a message.
 
 ### Discovery and position
 

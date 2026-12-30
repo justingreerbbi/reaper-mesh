@@ -114,10 +114,7 @@ For everything else, open **Device → Channels**.
   keeps its history and key in this browser, so rejoining restores them. A channel with a key is
   always encrypted. One without a key has **Create a key**, unless other people already encrypt it.
   Then it asks you to scan their code.
-- **Public** is permanent and always open: anyone nearby can read it. It has no key or code. If this browser
-  has a Public key from an earlier version, Comms asks you to select **Continue…** once before your first
-  message there. Public's page then shows **Old Public key** with **Remove old key…**. The key only
-  opens older messages, and ones you have not opened yet can no longer be read here once it is removed.
+- **Public** is permanent and always open: anyone nearby can read it. It has no key or code.
 
 Codes are `RMCH1` invites and `RMKEY1` key bundles. The scanner also reads a person's `RMID1` code and
 your own `RMPRIV1` private key. See [Security and privacy](security.md).

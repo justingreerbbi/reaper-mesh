@@ -522,16 +522,15 @@ Dec 29 · **Confirmed**. Owner direction. **Rotate key** is removed from the app
 key only in the app where it was pressed. Everyone else still had to scan a new code, two people
 rotating at once could not read each other, and a removed member could still send with the old key.
 Shutting someone out means a new channel, which has its own random ID and key. The key number (epoch)
-stays in the `RME2` envelope, `RMKEY1` codes and saved keys, so formats do not change and channels
-whose key was already replaced keep working; new keys are always number 1. Team network rotation
+stays in the `RME2` envelope, `RMKEY1` codes and saved keys, so formats do not change; new keys are
+always number 1. Team network rotation
 (D52) is separate and stays.
 
 ### D69. A channel with a key is always encrypted
 Dec 29 · **Confirmed**. Owner direction. **Require encryption** and **Remove key** are removed from the
 apps. Turning encryption off sent plain text that other members' apps rejected and strangers could
-read, and showed plain text from anyone as if it came from a member. Every channel with a key is now
-required to be encrypted when its keys load, including where an earlier version had turned that off.
-Public was the exception, and is now never encrypted (D72). The saved list of encrypted channels stays, because a PIN-locked app
+read, and showed plain text from anyone as if it came from a member. Having a key is what makes a
+channel encrypted, so nothing saved can turn that off. Public never has one (D72). The saved list of encrypted channels stays, because a PIN-locked app
 needs it to know which channels are encrypted before it can read the keys.
 
 ### D70. A scanned code can replace a wrong key
@@ -539,8 +538,7 @@ Dec 29 · **Confirmed**. Owner direction. Narrows D68. An app that made its own 
 members already encrypt could not read them, and scanning the right code did not help, because both
 keys were number 1. **Create a key** is no longer offered on a private channel known to be encrypted
 by others. When a code's key differs from the one held, the app asks, then sends with the code's key.
-That includes a code with a lower number, with a warning, because an earlier version could replace a
-key in one app alone. The old key is marked `replaced` in the app's saved keys. It still opens
+That includes a code with a lower number, with a warning. The old key is marked `replaced` in the app's saved keys. It still opens
 messages made with it, so saved history stays readable, including any new ones from someone who
 still has that key, but it is never used to send or share. Codes and envelopes do not change.
 
@@ -549,7 +547,7 @@ Dec 30 · **Adopted**. From the owner-requested review of both apps. An app with
 tell an open channel from a private one whose key was erased, or that another phone added to the board. So
 it asks once before the first unencrypted message, unless the person created or joined the channel without
 a key. Public is exempt, because it is always open (D72). The answer is remembered apart from
-the messages, so deleting them does not change it. An app that had already sent there unencrypted is not asked.
+the messages, so deleting them does not change it.
 Two rules follow the same idea. An unencrypted message hidden by a key can still be opened, because
 it may be a call for help. Location sharing turned off on a board from another app stays off.
 
@@ -558,15 +556,9 @@ Dec 30 · **Confirmed**. Owner direction. Three changes to channels in both apps
 protocol change. The firmware never knew whether Public was encrypted.
 
 - **Public is never encrypted.** The apps cannot create, scan, import or share a key for it, and always
-  send on it in the clear. A key from an earlier version is kept for reading only. Someone who has one
-  is told once, and nothing goes out on Public until they accept. Unencrypted messages the key had hidden
-  on Public are shown again. A message that was encrypted is never offered again unencrypted.
-- **Direct messages keep the old key** (replaced by D73, which never sends with it). They travel on channel ID 0, so a Public key also encrypted them,
-  and the app cannot take that away without weakening them. So the rule is about a conversation, not a
-  channel: Public itself is open, and direct messages behave as before. Two people who both hold the old
-  key still write to each other encrypted. Everyone else's direct messages are unencrypted, as they were.
-  Nobody new can get the key, so **Remove old key** replaces Reset Public as the way out for a holder
-  whose contacts lack it. Encrypting direct messages properly needs a design of its own.
+  send on it in the clear. A message that was encrypted is never offered again unencrypted. The rule is
+  about a conversation, not a channel: direct messages also travel on channel ID 0, and have keys of
+  their own (D73).
 - **Channels start from Comms.** A **+** there offers **Create a channel** and **Join with a code**, using
   the existing form and scanner. A new channel opens its QR code first, because the others need it, then
   its conversation. A joined one opens its conversation.
@@ -592,13 +584,29 @@ radio or USB change. It has had no independent security review.
   a false key is believed until the two people compare codes.
 - **Key traffic is limited**, so a stranger can't use up a radio's airtime. The limits are in
   [Private direct messages](../reference/messaging.md#private-direct-messages).
-- **The old Public key only reads** direct messages now. An open direct message is labelled **Not private**, or
-  hidden when the sender's key is known.
+- **An open direct message is never shown**, whether or not the sender's key is known. It isn't announced either,
+  and a map item in one isn't taken in. Anyone could have written it.
 - **Delivered has a new meaning.** The radio's acknowledgment shows as **Reached their radio**, and **Delivered**
   means the other person's app opened the message.
 
 Not chosen: keys on the radio, which would let one radio serve several apps without copying, but would give up
 every message to whoever finds it.
+
+### D74. Encryption assumes a new system
+Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not
+support older apps, older keys or older encrypted data. It applies D42 to the apps' encryption, and ends at
+core v1 with it.
+
+- **Nothing is carried over.** Removed with this decision: reading with an old Public key and the notice about it,
+  showing open direct messages from apps without private ones, and the key password that came before the app PIN.
+- **Unknown formats are refused, not repaired.** Something an app can't read says so.
+- **Saved data is never erased for it.** An app still opens with what is saved. A key or message it no longer uses
+  stays in storage, unread. Losing a private channel or its key needs the owner's approval first.
+
+Kept, because they are not about old apps: replacing a wrong channel key (D70), the warning when a person's key
+changes, copying a private key to a second device, and replay protection. Also kept, because removing them would
+change a format, the firmware or team code: key numbers in codes and envelopes, channel IDs 1 to 7, the `heltec-`
+form of node IDs, and dropping a team saved before rotation (D52).
 
 ### D34. Optional browser PIN and local wipe
 Nov 2 · **Confirmed**; [D50](#d50-trusted-device-security-model) will require the PIN in team mode

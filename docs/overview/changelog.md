@@ -27,14 +27,14 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   arrived, your message waits and is never sent open. If someone's key changes, sending stops until you decide.
   **Device → Private messages** has a code to check each other in person, and copies your key to your second device.
 - **Changed:** a direct message shows **Reached their radio** first, then **Delivered** once their app has opened it.
-- **Changed:** an old Public key no longer encrypts direct messages. It only opens old ones. Open direct
-  messages are labelled **Not private**, and hidden if you already have the sender's key. Someone with an older
-  app can't read your direct messages until they update. No firmware or protocol change. Not tested on hardware.
+- **Changed:** a direct message that isn't private is never shown. That includes direct messages from before this
+  change. They stay saved. No firmware or protocol change.
+- **Removed:** support for older encrypted data (D74). A key for Public is no longer used, so encrypted messages
+  saved on Public can't be read. The key password from before the app PIN no longer works. Private channels and
+  their keys are not affected.
 - **Added:** a **+** at the top of Comms, with **Create a channel** and **Join with a code** (D72). A new channel shows
   its QR code first, then opens its conversation. A joined one opens its conversation.
-- **Changed:** Public is always open and can't be encrypted (D72). Nobody can create, scan or share a key for it. If you
-  have one from an earlier version, the app says so once and sends nothing on Public until you accept. The key is
-  kept, so old messages stay readable. **Remove old key** replaces **Reset Public**.
+- **Changed:** Public is always open and can't be encrypted (D72). Nobody can create, scan or share a key for it.
 - **Removed:** renaming a channel. A channel keeps the name it was created with. None of these three change the firmware or
   the protocol. Not tested on hardware.
 - **Changed:** apps ask before the first unencrypted message on a channel they have no key for, unless you created or
@@ -54,8 +54,7 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   The app asks first, then sends with the code's key and keeps the old one for reading. **Create a key** no longer
   appears on a private channel that other people already encrypt. No firmware or protocol change. Not tested on hardware.
 - **Removed:** **Require encryption** and **Remove key** on a channel (D69). A channel with a key is now always
-  encrypted, and unencrypted messages on it are always rejected. Channels where encryption had been turned off
-  are encrypted again after the update. No firmware or protocol change. Not tested on hardware.
+  encrypted, and unencrypted messages on it are always rejected. No firmware or protocol change. Not tested on hardware.
 - **Removed:** **Rotate key** on a channel (D68). It changed the key only in the app where it was
   pressed, so everyone else lost the channel until they scanned a new code. To shut someone out, create a
   new channel. Channels whose key was already replaced keep working and their history stays readable.

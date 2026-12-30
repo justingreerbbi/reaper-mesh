@@ -105,6 +105,7 @@ Every frame starts with `RME`, version byte `0x03` and a kind byte.
 - **Kinds 3 to 5 are not authenticated.** A first key is remembered. A different one is only shown as a warning, and
   kind 5 only adds a hint to a sent message.
 - **Kinds 2 to 5 are not messages.** An app never lists, counts or notifies about them, and never answers a receipt.
+- **A direct message in any other form is not shown,** whether or not the sender's key is known.
 - **Repeats** are refused by the full ephemeral key. An app remembers 2,048 in total, and the contact with the most
   loses its own oldest first.
 

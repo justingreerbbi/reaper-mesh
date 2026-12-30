@@ -77,11 +77,9 @@ Public has no code, because every board already has it and it has no key. Treat 
   only ciphertext, and the radio acknowledgment means the board received the ciphertext, not
   that anyone decrypted it.
 - **A channel with a key is always encrypted** (D69). The app sends only encrypted messages on it and
-  hides unencrypted ones that arrive after the key, until you select **Show**. Earlier versions could turn this off for a channel. It comes
-  back on when the app opens, or when you enter your PIN if you use one.
+  hides unencrypted ones that arrive after the key, until you select **Show**.
 - **Public is always open** (D72). Anyone nearby can read it, or everyone on your team if your board uses
-  a team network. It can't be given a key. If your app has a Public key from an earlier version, it tells
-  you once and sends nothing on Public until you select **Got it**. The key is kept for reading.
+  a team network. It can't be given a key.
 - **A channel keeps one key for life.** If a code leaks or a phone is lost, create a new channel,
   share its code only with the people you keep, and have everyone remove the old channel. The person
   you shut out keeps the messages they already have, and can still use the old channel with anyone
@@ -92,9 +90,7 @@ Public has no code, because every board already has it and it has no key. Treat 
 - **Without the key, sending stops** (D71). An app sends nothing on a channel others are known to encrypt,
   or that you have not said is open, until you choose **Send unencrypted**. Both apps remember this apart
   from the messages, so deleting them changes nothing. Public is always open, so it is never held up.
-- Earlier versions could replace a channel's key (D68). Channels where that happened still work, and
-  their replaced keys are kept so old messages stay readable. The web portal keeps up to 512 keys.
-  Past that, the oldest replaced key goes first, and a channel's current key is never dropped.
+- The web portal keeps up to 512 keys, including replaced ones. Past that, the oldest replaced key goes first, and a channel's current key is never dropped.
 - Removing a channel from a board keeps its key in the browser, so rejoining restores its
   history. Keys belong to the channel ID, not the slot.
 
@@ -108,7 +104,7 @@ your team, or holding either radio sees only scrambled bytes. There is nothing t
 - Your app makes a pair of keys for each radio you connect. The **private key** stays in the app. The **public
   key** is sent to the other person's app when you first write to each other.
 - **If their key hasn't arrived,** your message waits in your app, even across a restart, and says
-  *Waiting for Sam's key. Sam needs to open an up-to-date Reaper Mesh app.* It goes out by itself when the key comes, or you
+  *Waiting for Sam's key. Sam needs to open Reaper Mesh.* It goes out by itself when the key comes, or you
   can cancel it. **Scan Sam's code** gets the key without the radio.
 - **If a key changes,** sending stops and the app warns you. A new phone or a wiped browser causes this, and so
   does someone pretending to be them. Ask the person before you choose **Use new key…**, or scan their code.
@@ -116,9 +112,8 @@ your team, or holding either radio sees only scrambled bytes. There is nothing t
   shows **Verified**. Accepting a changed key removes it.
 - **Reached their radio** means the board has it. **Delivered** means their app opened it, not that they
   read it. *Sam's app couldn't read this* is a hint that anyone could fake, so it never changes a key.
-- **An open direct message** can still arrive from an older app or a stranger. It is labelled **Not private**. If
-  you already have the sender's key it is hidden until you select **Show**, because it may not be from them.
-- An old Public key opens direct messages it already locked. Nothing is sent with it.
+- **An open direct message is never shown.** Reaper Mesh doesn't send them, so one that arrives could be from
+  anyone. The chat says that something was hidden, and you get no notification for it.
 
 **Using one radio with a phone and a browser:** both need the same private key, or the other person sees your key
 keep changing. The first time you connect, the app asks. On the device that has the key, open **Device →
