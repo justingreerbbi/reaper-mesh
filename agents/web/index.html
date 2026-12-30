@@ -1396,31 +1396,10 @@
               </p>
               <div id="private-locked" class="card field-card" hidden>
                 <h2>Private messages are locked</h2>
-                <small id="private-locked-text" class="muted"></small>
-                <form id="private-unlock-form" class="field-stack">
-                  <div class="field">
-                    <label for="private-pin-before">PIN you used before</label>
-                    <input
-                      id="private-pin-before"
-                      class="pin-input"
-                      type="password"
-                      inputmode="numeric"
-                      autocomplete="off"
-                      required
-                    />
-                  </div>
-                  <div id="private-pin-now-field" class="field">
-                    <label for="private-pin-now">PIN you use now</label>
-                    <input
-                      id="private-pin-now"
-                      class="pin-input"
-                      type="password"
-                      inputmode="numeric"
-                      autocomplete="off"
-                    />
-                  </div>
-                  <button class="primary" type="submit">Unlock</button>
-                </form>
+                <small class="muted"
+                  >Your private message keys could not be opened. They were kept, and nothing
+                  private is sent.</small
+                >
                 <button id="private-start-over" class="compact" type="button">
                   <i data-icon="trash-2"></i>Start over with a new key…
                 </button>
@@ -2021,10 +2000,6 @@
       <h2 id="access-title">Unlock Reaper Mesh</h2>
       <p id="access-description" class="muted">Enter your app PIN.</p>
       <form id="app-unlock-form" class="field-stack">
-        <div id="legacy-access" class="field" hidden>
-          <label for="legacy-password">Existing key password</label>
-          <input id="legacy-password" type="password" autocomplete="current-password" />
-        </div>
         <div class="field">
           <label for="app-pin">PIN</label>
           <input

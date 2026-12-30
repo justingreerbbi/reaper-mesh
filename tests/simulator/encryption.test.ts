@@ -31,7 +31,7 @@ function numberedKey(channel: number, epoch: number) {
 test('encrypted channel vault protects keys and transfers a usable shared key', () => {
   const leftStorage = new MemoryStorage();
   const left = new EncryptionVault(leftStorage);
-  left.unlock('correct horse battery', 'correct horse battery');
+  left.setPin('1234', '1234');
   left.generate(2);
   const rawVault = leftStorage.getItem(ENCRYPTION_VAULT_KEY)!;
   assert.ok(!rawVault.includes('keyHex'));
@@ -40,7 +40,7 @@ test('encrypted channel vault protects keys and transfers a usable shared key', 
 
   const bundle = left.exportBundle(2);
   const right = new EncryptionVault(new MemoryStorage());
-  right.unlock('another secure passphrase', 'another secure passphrase');
+  right.setPin('5678', '5678');
   right.importBundle(bundle, 2);
   const message = left.encrypt('hello mesh 📻', 2, 'heltec-001122334455', 'broadcast');
   assert.equal(
@@ -62,10 +62,10 @@ test('encrypted channel vault protects keys and transfers a usable shared key', 
   assert.equal(right.decrypt(damaged, 2, 'node-0000001122334455', 'broadcast').state, 'invalid');
 });
 
-test('vault is locked after reload, wrong passphrases fail, and plaintext policy fails closed', () => {
+test('vault is locked after reload, a wrong PIN fails, and plaintext policy fails closed', () => {
   const storage = new MemoryStorage();
   const first = new EncryptionVault(storage);
-  first.unlock('correct horse battery', 'correct horse battery');
+  first.setPin('1234', '1234');
   first.generate(2);
   const envelope = first.encrypt('secret', 2, 'node-A', 'broadcast');
   first.lock();
@@ -75,8 +75,8 @@ test('vault is locked after reload, wrong passphrases fail, and plaintext policy
     () => reloaded.encrypt('still requires key', 2, 'node-A', 'broadcast'),
     /Unlock the local encryption vault/,
   );
-  assert.throws(() => reloaded.unlock('wrong passphrase value'), /Incorrect passphrase/);
-  reloaded.unlock('correct horse battery');
+  assert.throws(() => reloaded.unlock('9999'), /Incorrect PIN/);
+  reloaded.unlock('1234');
   assert.equal(reloaded.decrypt(envelope, 2, 'node-A', 'broadcast').text, 'secret');
   assert.ok(reloaded.isRequired(2));
 });

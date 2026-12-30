@@ -119,7 +119,7 @@ test('a radio with no app never gets the message, and it can be cancelled', asyn
   await adapter.disconnect();
 });
 
-test('private keys follow the PIN with the app, both ways, and survive an older version', () => {
+test('private keys follow the PIN with the app, both ways', () => {
   const store = vaultStore();
   const open = () => {
     const keys = new EncryptionVault(store);
@@ -136,17 +136,12 @@ test('private keys follow the PIN with the app, both ways, and survive an older 
   assert.ok(!app.vault.unlocked);
   assert.throws(() => app.access.unlock('9999'));
   assert.ok(!app.vault.unlocked);
-  // An earlier version, which doesn't know these keys, takes the PIN off and sets another.
-  const older = new AppAccess(new EncryptionVault(store), store);
-  older.removeProtection('1234');
-  older.unlock('5678', '5678');
+  app.access.unlock('1234');
+  app.access.removeProtection('1234');
+  assert.deepEqual(open().vault.read('keys'), { a: 1 });
+  open().access.unlock('5678', '5678');
   app = open();
-  app.access.unlock('5678');
-  assert.equal(app.vault.needs, 'pin');
-  assert.equal(app.access.recoverPrivate('0000', '5678'), false);
-  assert.equal(app.access.recoverPrivate('1234', '5678'), true);
-  assert.deepEqual(app.vault.read('keys'), { a: 1 });
-  app = open();
+  assert.ok(!app.vault.unlocked);
   app.access.unlock('5678');
   assert.deepEqual(app.vault.read('keys'), { a: 1 });
   app.access.removeProtection('5678');

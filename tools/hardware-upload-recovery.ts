@@ -598,8 +598,8 @@ try {
     assert.equal(config.region, 'US');
     assert.equal(config.radio?.mode, 'mesh');
   }
-  vaults[0].unlock('upload recovery test one', 'upload recovery test one');
-  vaults[1].unlock('upload recovery test two', 'upload recovery test two');
+  vaults[0].setPin('1234', '1234');
+  vaults[1].setPin('5678', '5678');
   vaults[0].generate(0);
   vaults[1].importBundle(vaults[0].exportBundle(0), 0);
 

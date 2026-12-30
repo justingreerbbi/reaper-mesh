@@ -71,9 +71,9 @@ try {
 
   const heltec = agent(),
     tbeam = agent();
-  heltec.unlock('heltec vault smoke passphrase', 'heltec vault smoke passphrase');
+  heltec.setPin('1234', '1234');
   const created = heltec.generate(0);
-  tbeam.unlock('tbeam vault smoke passphrase', 'tbeam vault smoke passphrase');
+  tbeam.setPin('5678', '5678');
   const bundle = heltec.exportBundle(0);
   tbeam.importBundle(bundle, 0);
   assert.equal(created.epoch, 1);
@@ -122,7 +122,7 @@ try {
     );
     assert.deepEqual(openedMessage, { state: 'decrypted', text: plaintext });
     const unrelatedAgent = agent();
-    unrelatedAgent.unlock('unrelated vault passphrase', 'unrelated vault passphrase');
+    unrelatedAgent.setPin('5678', '5678');
     unrelatedAgent.generate(0);
     assert.equal(
       unrelatedAgent.decrypt(envelope, 0, received.origin, received.destination ?? 'broadcast')

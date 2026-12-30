@@ -39,21 +39,14 @@ export class AppAccess {
   get protected() {
     return this.keys.protected;
   }
-  get migration() {
-    return this.keys.protected && !this.keys.pinConfigured;
-  }
   get unlocked() {
     return this.keys.unlocked;
   }
-  unlock(pin: string, confirmation = '', legacyPassword = '') {
+  unlock(pin: string, confirmation = '') {
     if (!/^[0-9]{4,6}$/u.test(pin)) throw new Error('Use 4–6 numbers.');
-    if ((this.setup || this.migration) && pin !== confirmation)
-      throw new Error('PINs do not match.');
+    if (this.setup && pin !== confirmation) throw new Error('PINs do not match.');
     this.attempt(() => {
-      if (this.migration) {
-        this.keys.unlock(legacyPassword);
-        this.keys.setPin(pin, confirmation);
-      } else if (this.setup) this.keys.setPin(pin, confirmation);
+      if (this.setup) this.keys.setPin(pin, confirmation);
       else this.keys.unlock(pin);
     });
     this.openPrivate(pin);
@@ -69,30 +62,14 @@ export class AppAccess {
       return false;
     }
   }
-  /**
-   * Opens private message keys that an earlier PIN protects, which happens when a version from before
-   * they existed changed the PIN. They follow the current PIN from then on.
-   */
-  recoverPrivate(before: string, pin: string) {
-    if (!this.privateKeys || !this.unlocked) return false;
-    if (this.protected)
-      this.attempt(() => {
-        this.keys.lock();
-        this.keys.unlock(pin);
-      });
-    if (!this.privateKeys.unlock(before)) return false;
-    if (this.protected) this.privateKeys.protect(pin);
-    else this.privateKeys.unprotect();
-    return true;
-  }
-  removeProtection(credential: string) {
+  removeProtection(pin: string) {
     if (!this.protected) return;
     this.attempt(() => {
       this.keys.lock();
-      this.keys.unlock(credential);
+      this.keys.unlock(pin);
     });
     // First, so that being cut short never leaves these behind a PIN that nothing else knows.
-    if (this.openPrivate(credential)) this.privateKeys!.unprotect();
+    if (this.openPrivate(pin)) this.privateKeys!.unprotect();
     this.keys.removeProtection();
   }
   private attempt(action: () => void) {
@@ -127,7 +104,7 @@ export class AppAccess {
             this.now() + (failures >= 5 ? Math.min(300_000, 30_000 * 2 ** (failures - 5)) : 0),
         }),
       );
-      throw new Error('Could not unlock. Check your PIN or existing password.');
+      throw new Error('Could not unlock. Check your PIN.');
     }
   }
   lock() {

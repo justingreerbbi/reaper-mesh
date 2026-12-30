@@ -122,11 +122,10 @@ function settle() {
 }
 
 /** What stands in the way of private messages in this app, whoever they are for. */
-function setupState(): 'damaged' | 'pin' | 'no-radio' | 'unsettled' | 'ready' {
+function setupState(): 'damaged' | 'no-radio' | 'unsettled' | 'ready' {
   const engine = currentPrivate();
   const identity = engine.identity(lastDeviceId());
-  if (engine.error) return 'damaged';
-  if (identity === 'locked') return privateVault.needs === 'pin' ? 'pin' : 'damaged';
+  if (engine.error || identity === 'locked') return 'damaged';
   return identity === 'missing' ? 'no-radio' : identity;
 }
 
@@ -173,18 +172,9 @@ export function renderPrivate() {
   const state = setupState();
   const device = lastDeviceId();
   element('private-no-radio').hidden = state !== 'no-radio';
-  element('private-locked').hidden = state !== 'pin' && state !== 'damaged';
+  element('private-locked').hidden = state !== 'damaged';
   element('private-unsettled').hidden = state !== 'unsettled';
   element('private-ready').hidden = state !== 'ready';
-  element('private-unlock-form').hidden = state !== 'pin';
-  element('private-pin-now-field').hidden = !access?.protected;
-  element<HTMLInputElement>('private-pin-now').required = !!access?.protected;
-  text(
-    'private-locked-text',
-    state === 'pin'
-      ? 'Your private message keys are locked with a PIN you used before. An older version of this app changed the PIN without them. Enter the PIN you used before.'
-      : 'Your private message keys could not be opened. They were kept, and nothing private is sent.',
-  );
   element<HTMLButtonElement>('private-start-over').disabled = !recovery.writable;
   if (state !== 'ready') {
     contactQr = '';
@@ -212,8 +202,6 @@ export function closePrivateSecrets() {
   element('private-key-code').replaceChildren();
   element('private-code').replaceChildren();
   if (setupSheet.open) setupSheet.close();
-  for (const id of ['private-pin-before', 'private-pin-now'])
-    element<HTMLInputElement>(id).value = '';
   if (isShowing('private-key')) openPage('private');
 }
 
@@ -353,21 +341,6 @@ export function initPrivate() {
       danger: true,
     });
     if (yes) openPage('private-key');
-    render();
-  });
-  element('private-unlock-form').addEventListener('submit', event => {
-    event.preventDefault();
-    const before = element<HTMLInputElement>('private-pin-before'),
-      now = element<HTMLInputElement>('private-pin-now');
-    setNotice('private-error', undefined);
-    try {
-      if (!access?.recoverPrivate(before.value, now.value))
-        throw new Error('That PIN does not open them.');
-      currentPrivate().reload();
-    } catch (error) {
-      setNotice('private-error', error instanceof Error ? error.message : String(error), 'bad');
-    }
-    before.value = now.value = '';
     render();
   });
   element('private-start-over').addEventListener('click', async () => {

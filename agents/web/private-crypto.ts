@@ -67,8 +67,7 @@ function unseal(value: Record<string, unknown>, label: string, key: Uint8Array) 
 }
 
 /**
- * Its own storage keys, not fields of the channel key vault: versions before D73 rewrite that vault
- * with only the fields they know, which would erase these. A random key seals every section, and only
+ * Its own storage keys, apart from the channel key vault. A random key seals every section, and only
  * that key is wrapped again when the PIN changes, in one write.
  */
 export class PrivateVault implements PrivateStore {
@@ -86,15 +85,6 @@ export class PrivateVault implements PrivateStore {
       if (!this.protected) this.#openPlain();
     } catch {
       this.#key = undefined;
-    }
-  }
-  /** What opens it, while the app itself is unlocked: the PIN from before, or only starting over. */
-  get needs(): 'pin' | 'reset' | undefined {
-    if (this.#key) return undefined;
-    try {
-      return this.#wrap()?.protection === 'pin' ? 'pin' : 'reset';
-    } catch {
-      return 'reset';
     }
   }
   #wrap() {
@@ -152,7 +142,7 @@ export class PrivateVault implements PrivateStore {
   }
   /**
    * Opens with the app's PIN. Keys stored open are wrapped with it now, which finishes a PIN change
-   * that was cut short. Returns false for keys that an earlier PIN protects.
+   * that was cut short. Returns false if the PIN is wrong.
    */
   unlock(pin: string) {
     if (this.#key) {

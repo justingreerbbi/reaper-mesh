@@ -35,7 +35,7 @@ type StoredVault = {
   salt: string;
   nonce: string;
   ciphertext: string;
-  credential?: 'pin';
+  credential: 'pin';
 };
 export type Decryption =
   | { state: 'decrypted'; text: string }
@@ -167,7 +167,6 @@ export class EncryptionVault {
   #seen = new Map<string, string>();
   #policies = new Set<number>();
   #exists = false;
-  #pin = false;
   #unprotected = false;
   constructor(storage: Pick<Storage, 'getItem' | 'setItem'>, writable: () => boolean = () => true) {
     this.#storage = storage;
@@ -179,8 +178,7 @@ export class EncryptionVault {
         if (stored.version === 2 && stored.protection === 'none') {
           this.#loadRecord(stored.record);
           this.#unprotected = true;
-        } else if (stored.version === 1) this.#pin = stored.credential === 'pin';
-        else throw new Error();
+        } else if (stored.version !== 1 || stored.credential !== 'pin') throw new Error();
       } catch {
         throw new Error('Saved keys are damaged; the original data was preserved.');
       }
@@ -205,9 +203,6 @@ export class EncryptionVault {
   }
   get protected() {
     return this.#exists && !this.#unprotected;
-  }
-  get pinConfigured() {
-    return this.#pin;
   }
   get exists() {
     return this.#exists;
@@ -294,31 +289,10 @@ export class EncryptionVault {
       throw error;
     }
   }
-  unlock(passphrase: string, confirmation?: string) {
+  /** Opens keys saved with a PIN. */
+  unlock(pin: string) {
     if (!this.#writable())
       throw new Error('This tab is read-only; open the device-owning tab to manage keys.');
-    if (!passphrase || (!/^[0-9]{4,6}$/u.test(passphrase) && passphrase.length < 12))
-      throw new Error('Use a vault passphrase of at least 12 characters.');
-    if (!this.#exists && passphrase !== confirmation)
-      throw new Error('Vault passphrases do not match.');
-    if (!this.#exists) {
-      this.#unprotected = false;
-      this.#pin = /^[0-9]{4,6}$/u.test(passphrase);
-      const salt = sodium.randombytes_buf(sodium.crypto_pwhash_SALTBYTES);
-      const key = this.#derive(passphrase, salt);
-      this.#vaultKey = key;
-      this.#salt = salt;
-      this.#keys = [];
-      this.#seen.clear();
-      try {
-        this.#save();
-        this.#exists = true;
-      } catch (error) {
-        this.#lock();
-        throw error;
-      }
-      return;
-    }
     const raw = this.#storage.getItem(ENCRYPTION_VAULT_KEY);
     if (!raw) throw new Error('Key vault disappeared.');
     let stored: StoredVault;
@@ -336,7 +310,7 @@ export class EncryptionVault {
       nonce.length !== sodium.crypto_aead_xchacha20poly1305_ietf_NPUBBYTES
     )
       throw new Error('Key vault framing is invalid.');
-    const key = this.#derive(passphrase, salt);
+    const key = this.#derive(pin, salt);
     try {
       const plaintext = sodium.crypto_aead_xchacha20poly1305_ietf_decrypt(
         null,
@@ -351,23 +325,21 @@ export class EncryptionVault {
       this.#salt = salt;
     } catch {
       sodium.memzero(key);
-      throw new Error('Incorrect passphrase or damaged key vault.');
+      throw new Error('Incorrect PIN or damaged key vault.');
     }
   }
-  /** Re-encrypt all existing keys with the app PIN without discarding history. */
+  /** Encrypts all saved keys with the app PIN. */
   setPin(pin: string, confirmation: string) {
     this.#assertUnlocked();
     if (!/^[0-9]{4,6}$/u.test(pin)) throw new Error('Use 4–6 numbers.');
     if (pin !== confirmation) throw new Error('PINs do not match.');
     const previousKey = this.#vaultKey!,
       previousSalt = this.#salt!,
-      previousPin = this.#pin,
       previousUnprotected = this.#unprotected;
     const salt = sodium.randombytes_buf(sodium.crypto_pwhash_SALTBYTES);
     const key = this.#derive(pin, salt);
     this.#vaultKey = key;
     this.#salt = salt;
-    this.#pin = true;
     this.#unprotected = false;
     try {
       this.#save();
@@ -377,7 +349,6 @@ export class EncryptionVault {
       sodium.memzero(key);
       this.#vaultKey = previousKey;
       this.#salt = previousSalt;
-      this.#pin = previousPin;
       this.#unprotected = previousUnprotected;
       throw error;
     }
@@ -390,7 +361,6 @@ export class EncryptionVault {
     if (this.#vaultKey) sodium.memzero(this.#vaultKey);
     this.#vaultKey = undefined;
     this.#salt = undefined;
-    this.#pin = false;
     this.#unprotected = true;
     this.#exists = true;
   }
@@ -730,10 +700,10 @@ export class EncryptionVault {
       JSON.stringify({ version: 1, required: [...policies].sort((a, b) => a - b) }),
     );
   }
-  #derive(passphrase: string, salt: Uint8Array) {
+  #derive(pin: string, salt: Uint8Array) {
     return sodium.crypto_pwhash(
       32,
-      passphrase,
+      pin,
       salt,
       sodium.crypto_pwhash_OPSLIMIT_INTERACTIVE,
       sodium.crypto_pwhash_MEMLIMIT_INTERACTIVE,
@@ -767,7 +737,7 @@ export class EncryptionVault {
           salt: hex(this.#salt!),
           nonce: hex(nonce),
           ciphertext: hex(ciphertext),
-          ...(this.#pin ? { credential: 'pin' as const } : {}),
+          credential: 'pin',
         } satisfies StoredVault),
       );
     } finally {

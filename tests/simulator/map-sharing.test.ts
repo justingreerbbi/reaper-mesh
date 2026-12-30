@@ -157,10 +157,10 @@ test('plugins install, persist settings, disable, update atomically and uninstal
 });
 test('encrypted map sharing uses existing text encryption and persists only ciphertext until acceptance', () => {
   const left = new EncryptionVault(new Memory());
-  left.unlock('long test password', 'long test password');
+  left.setPin('1234', '1234');
   left.generate(2);
   const right = new EncryptionVault(new Memory());
-  right.unlock('another test password', 'another test password');
+  right.setPin('5678', '5678');
   right.importBundle(left.exportBundle(2), 2);
   const wire = encodeMap(operation(), 950),
     bytes = left.encrypt(wire, 2, 'node-0000000000000001', 'broadcast');

@@ -262,14 +262,11 @@ test('a section can not stand in for another, and damage or a lost key is not re
   assert.ok(!readOnly.unlocked);
 });
 
-test('an earlier version rewriting its vault leaves private keys alone, and a wipe takes them', () => {
+test('changing channel keys leaves private keys alone, and a wipe takes both', () => {
   const storage = new MemoryStorage();
   new PrivateVault(storage).write('keys', { a: 1 });
-  // What earlier versions do on any key change: write back only the fields they know.
-  const vault = new EncryptionVault(storage);
-  vault.generate(5);
-  const saved = JSON.parse(storage.getItem(ENCRYPTION_VAULT_KEY)!);
-  assert.deepEqual(Object.keys(saved.record).sort(), ['keys', 'seen', 'v']);
+  new EncryptionVault(storage).generate(5);
+  assert.ok(storage.getItem(ENCRYPTION_VAULT_KEY));
   assert.deepEqual(new PrivateVault(storage).read('keys'), { a: 1 });
   clearLocalAppData(storage);
   assert.equal(storage.length, 0);
