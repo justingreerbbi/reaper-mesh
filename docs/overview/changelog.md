@@ -28,8 +28,11 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   of 903.
 - **Verified:** on the Heltec V4 (December 30), side by side at low power. With Meshtastic 2.8.4 on the T-Beam, 19
   of 20 messages arrived at the V4 and 20 of 20 at the T-Beam. With MeshCore it was 20 of 20 both ways.
-  RESULT
-- **Not verified:** range with the switch on, busy networks, and the phone app.
+  With the switch on, the V4's radio missed about 5 of 100 Reaper messages from the T-Beam. With it off it missed
+  none.
+- **Found, not fixed:** a board takes in at most 8 Reaper messages every 2 minutes and drops the rest, with the switch
+  on or off. See [Status](status.md#known-hardware-quirks).
+- **Not verified:** range with the switch on, and busy networks. The phone app has no switch yet.
 - **Added:** direct messages are private (D73). Only you and the other person's app can read them, and their app
   shows that they came from you. Your app makes a key for each radio and swaps it on the first message. If theirs hasn't
   arrived, your message waits and is never sent open. If someone's key changes, sending stops until you decide.

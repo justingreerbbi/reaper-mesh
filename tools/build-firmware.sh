@@ -48,4 +48,7 @@ rm -f "$build_dir/sdkconfig"
 idf.py -C "$repo_root/firmware/$board" -B "$build_dir" \
   -D "SDKCONFIG=$build_dir/sdkconfig" \
   -D "SDKCONFIG_DEFAULTS=$defaults" ${extra[@]+"${extra[@]}"} build
-python "$repo_root/tools/firmware-manifest.py" "$board"
+# The bench build has no manifest, because it is never installed for use.
+if [ "${REAPER_SHARE_COUNTS:-}" != 1 ]; then
+  python "$repo_root/tools/firmware-manifest.py" "$board"
+fi
