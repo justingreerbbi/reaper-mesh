@@ -266,7 +266,10 @@ export class EncryptionVault {
       throw error;
     }
   }
-  /** The channel's current key generation, which goes up each time its key is rotated. */
+  /**
+   * The number of the channel's current key. New keys are always 1. Higher ones come from channels
+   * whose key was replaced by an earlier version, and are still needed to read and send on those.
+   */
   epoch(channel: number) {
     return this.#current(channel)?.epoch;
   }
@@ -378,14 +381,12 @@ export class EncryptionVault {
     this.#unprotected = false;
   }
 
+  /** Creates the key for a channel that has none. A channel's key is never replaced (D68). */
   generate(channel: number) {
     validateChannel(channel);
     this.#assertUnlocked();
-    const epoch =
-      this.#keys
-        .filter(key => key.channel === channel)
-        .reduce((max, key) => Math.max(max, key.epoch), 0) + 1;
-    if (epoch > 0xffffffff) throw new Error('Channel key epoch is exhausted.');
+    if (this.#current(channel)) throw new Error('This channel already has a key.');
+    const epoch = 1;
     const raw = sodium.randombytes_buf(32),
       record = {
         channel,

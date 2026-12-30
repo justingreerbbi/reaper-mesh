@@ -22,6 +22,10 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Removed:** **Rotate key** on a channel (D68). It changed the key only in the app where it was
+  pressed, so everyone else lost the channel until they scanned a new code. To shut someone out, create a
+  new channel. Channels whose key was already replaced keep working and their history stays readable.
+  Team networks still rotate their own keys. No firmware or protocol change.
 - **Changed:** High power on the Heltec V4 is about +28.7 dBm at the antenna by Heltec's measurements, up from about +22
   (D67). The old cap assumed the amplifier would be overdriven, which its schematic shows is wrong. Medium rises too.
 - **Fixed:** SX1262 boards (both V3s, the V4 and the RAK4631) set the chip's receive-sensitivity patch, check that

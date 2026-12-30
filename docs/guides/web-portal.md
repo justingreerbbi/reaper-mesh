@@ -98,8 +98,8 @@ Open **Device → Channels**.
 - **Scan a channel QR code** reads a code with the camera, from an image file, or pasted as
   text, and tells you whether it is encrypted, and whether its key is newer than yours, before
   anything changes.
-- A channel's page has **Require encryption**, **Rotate key**, **Create a key** or **Remove key
-  from this browser**, and **Remove channel from device**. Removing keeps its history and key
+- A channel's page has **Require encryption**, **Create a key** or **Remove key from this
+  browser**, and **Remove channel from device**. Removing keeps its history and key
   in this browser, so rejoining restores them.
 - **Public** is permanent. You can only share its key, or **Reset Public** to delete its chat,
   keys and encryption requirement from this browser.

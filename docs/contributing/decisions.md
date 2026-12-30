@@ -517,6 +517,15 @@ ciphertext only and never see keys. Direct messages use the channel group key: n
 private, members can forge, no forward secrecy. Plaintext stays the default unless an agent
 requires encryption on a channel. See [security and privacy](../guides/security.md#channel-encryption).
 
+### D68. A channel's key is never replaced
+Dec 29 · **Confirmed**. Owner direction. **Rotate key** is removed from the apps. It replaced the
+key only in the app where it was pressed. Everyone else still had to scan a new code, two people
+rotating at once could not read each other, and a removed member could still send with the old key.
+Shutting someone out means a new channel, which has its own random ID and key. The key number (epoch)
+stays in the `RME2` envelope, `RMKEY1` codes and saved keys, so formats do not change and channels
+whose key was already replaced keep working; new keys are always number 1. Team network rotation
+(D52) is separate and stays.
+
 ### D34. Optional browser PIN and local wipe
 Nov 2 · **Confirmed**; [D50](#d50-trusted-device-security-model) will require the PIN in team mode
 and stay optional in Open mode. Supersedes the per-key vault screen. An optional, off-by-default 4–6

@@ -217,7 +217,7 @@ function renderDetail() {
     'channel-status',
     encryptionError ||
       (required && hasKey
-        ? `Encrypted, key ${encryption!.epoch(channel.id)}`
+        ? 'Encrypted'
         : required
           ? 'Encrypted, but this browser has no key'
           : hasKey
@@ -232,7 +232,7 @@ function renderDetail() {
   const requiredToggle = element<HTMLInputElement>('channel-required');
   requiredToggle.checked = required;
   requiredToggle.disabled = !unlocked;
-  for (const id of ['channel-rotate', 'channel-forget', 'channel-create-key'])
+  for (const id of ['channel-forget', 'channel-create-key'])
     element<HTMLButtonElement>(id).disabled = !unlocked;
 
   // Public can't be invited to, since every device already has it. Only its key can be shared.
@@ -267,7 +267,7 @@ function renderDetail() {
 
 function renderShare() {
   const channel = selectedChannel();
-  // Depends on the key, so a rotated key can't leave an old code on screen.
+  // Depends on the key, so a key that was replaced or removed can't leave an old code on screen.
   const missing =
     !!channel &&
     !encryption?.hasKey(channel.id) &&
@@ -368,7 +368,8 @@ function askJoin(code: ChannelCode) {
   found = code;
   stopCamera();
   text('join-title', code.keyOnly ? 'Add this channel key?' : `Join ${code.name}?`);
-  // The highest generation is the one used to send, so say when a code would take over.
+  // The highest key number is the one used to send, so say when a code would take over. Only channels
+  // whose key was replaced by an earlier version have more than one.
   const held = encryption?.epoch(code.id);
   const newer = !!code.key && held !== undefined && parseKeyBundle(code.key).epoch > held;
   setNotice(
@@ -557,20 +558,6 @@ export function initChannels() {
       danger: true,
     });
     if (yes) clearText.allow(id);
-    render();
-  });
-  element('channel-rotate').addEventListener('click', async () => {
-    const yes = await confirmSheet({
-      title: 'Rotate the key?',
-      body: "New messages use a new key, so everyone needs the channel's new QR code to read them. Old messages stay readable here.",
-      confirm: 'Rotate',
-    });
-    if (!yes) return;
-    try {
-      vault().generate(selected!);
-    } catch (error) {
-      showError('channel-error', error);
-    }
     render();
   });
   element('channel-forget').addEventListener('click', async () => {

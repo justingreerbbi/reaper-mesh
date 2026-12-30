@@ -18,6 +18,14 @@ class MemoryStorage {
   }
 }
 
+/** A new key for a channel as an earlier version made it when replacing one: with a higher number. */
+function numberedKey(channel: number, epoch: number) {
+  const maker = new EncryptionVault(new MemoryStorage());
+  maker.generate(channel);
+  const json = Buffer.from(maker.exportBundle(channel).slice(7), 'base64url').toString();
+  return `RMKEY1.${Buffer.from(JSON.stringify({ ...JSON.parse(json), epoch })).toString('base64url')}`;
+}
+
 test('encrypted channel vault protects keys and transfers a usable shared key', () => {
   const leftStorage = new MemoryStorage();
   const left = new EncryptionVault(leftStorage);
@@ -79,7 +87,7 @@ test('keys past the old limit of 64 still load, with or without a PIN', () => {
     const storage = new MemoryStorage();
     const vault = new EncryptionVault(storage);
     if (pin) vault.setPin('1234', '1234');
-    for (let i = 0; i < 70; i++) vault.generate(1);
+    for (let i = 1; i <= 70; i++) vault.importBundle(numberedKey(1, i), 1);
     const bundle = vault.exportBundle(1);
     const reloaded = new EncryptionVault(storage);
     if (pin) reloaded.unlock('1234');
@@ -94,12 +102,45 @@ test('a full key store gives up the oldest replaced keys and never a current one
   const quiet = vault.exportBundle(7);
   vault.generate(1);
   const oldest = vault.encrypt('first', 1, 'node-A', 'broadcast');
-  for (let i = 0; i < MAX_KEYS; i++) vault.generate(1);
+  for (let i = 0; i < MAX_KEYS; i++) vault.importBundle(numberedKey(1, i + 2), 1);
   const reloaded = new EncryptionVault(storage);
   assert.equal(reloaded.exportBundle(7), quiet);
   assert.equal(reloaded.exportBundle(1), vault.exportBundle(1));
   assert.equal(JSON.parse(storage.getItem(ENCRYPTION_VAULT_KEY)!).record.keys.length, MAX_KEYS);
   assert.equal(reloaded.decrypt(oldest, 1, 'node-A', 'broadcast').state, 'key-needed');
+});
+
+test("a channel's key is never replaced, and one made after removing it starts over", () => {
+  const vault = new EncryptionVault(new MemoryStorage());
+  vault.generate(3);
+  const key = vault.exportBundle(3);
+  assert.equal(parseKeyBundle(key).epoch, 1);
+  assert.throws(() => vault.generate(3), /already has a key/);
+  assert.equal(vault.exportBundle(3), key);
+  vault.reset(3);
+  vault.generate(3);
+  assert.notEqual(vault.exportBundle(3), key);
+  assert.equal(vault.epoch(3), 1);
+});
+
+test('a channel whose key an earlier version replaced still reads, sends and shares', () => {
+  const storage = new MemoryStorage();
+  const first = numberedKey(3, 1);
+  const second = numberedKey(3, 2);
+  const vault = new EncryptionVault(storage);
+  vault.importBundle(first, 3);
+  const old = vault.encrypt('old', 3, 'node-A', 'broadcast');
+  vault.importBundle(second, 3);
+  const reloaded = new EncryptionVault(storage);
+  assert.equal(reloaded.exportBundle(3), second);
+  assert.throws(() => reloaded.generate(3), /already has a key/);
+  assert.equal(reloaded.decrypt(old, 3, 'node-A', 'broadcast').text, 'old');
+  const peer = new EncryptionVault(new MemoryStorage());
+  peer.importBundle(reloaded.exportBundle(3), 3);
+  const sent = reloaded.encrypt('new', 3, 'node-A', 'broadcast');
+  assert.equal(peer.decrypt(sent, 3, 'node-A', 'broadcast').text, 'new');
+  const reply = peer.encrypt('reply', 3, 'node-B', 'broadcast');
+  assert.equal(reloaded.decrypt(reply, 3, 'node-B', 'broadcast').text, 'reply');
 });
 
 test('a key code holding no key is refused in plain words', () => {

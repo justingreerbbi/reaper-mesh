@@ -35,7 +35,7 @@ These points come from the current code, not from a test against a live attacker
 | ACKs are accepted without authentication | [`mesh.cpp:134`](../../firmware/components/reaper_mesh/mesh.cpp) | An outsider can mark an undelivered message as delivered |
 | The channel ID is the only admission check | [`mesh.cpp:130`](../../firmware/components/reaper_mesh/mesh.cpp) | The ID is visible on air, so an outsider can inject on a channel and use its relays |
 | Direct messages use the channel key | [`security.md`](../guides/security.md#limits-to-know) | Every channel member can read and forge them |
-| Rotation means a new random key, shared by hand | [`encryption.ts:305`](../../agents/web/encryption.ts) | Rotation is rare in practice, and old keys are kept forever, so there is no forward secrecy |
+| A channel has one key for life (D68) | [`encryption.ts`](../../agents/web/encryption.ts) | There is no forward secrecy, and shutting someone out takes a new channel |
 | Keys and settings are unencrypted in flash, and a USB host has full access | D12, D47 | A stolen radio gives up everything it stores |
 
 ## The core decision
@@ -304,8 +304,8 @@ format change.
 
 Channels keep group keys and invites. They add:
 
-- The ratchet and rekey above, using the epoch concept already in the envelope. Open-mode teams may
-  keep rotating by hand as they do today.
+- The ratchet and rekey above, using the epoch concept already in the envelope. Neither is built for
+  channels, and replacing a key by hand was removed (D68), so both need a new owner decision first.
 - An optional per-channel **signed sender** setting, adding a 64-byte Ed25519 signature so a message
   proves which member sent it. This closes the caveat in D43.
 - A required-encryption policy that comes with the invite and the signed roster, instead of each

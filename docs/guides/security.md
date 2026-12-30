@@ -76,13 +76,16 @@ bundle. Treat every code as a secret: anyone who sees it, even in a photo, can r
   that anyone decrypted it.
 - **Require encryption** is set per app. It blocks your outgoing plaintext and rejects incoming
   plaintext on that channel. It is not shared over the radio, so each person turns it on.
-- **Rotate key** creates a new key generation (epoch). Older epochs are kept so earlier messages
-  stay readable. Everyone must import the new code before they can read new messages.
+- **A channel keeps one key for life.** If a code leaks or a phone is lost, create a new channel,
+  share its code only with the people you keep, and have everyone remove the old channel. The person
+  you shut out keeps the messages they already have, and can still use the old channel with anyone
+  who has not removed it.
 - **Without the key, sending stops.** Once an app has held a channel's key or heard encrypted
   traffic on it, it will not send there unencrypted if the key is missing. In the web portal, only
   **Send unencrypted anyway** on the channel's page changes that.
-- The web portal keeps up to 512 keys. Past that, the oldest replaced generation goes first, and
-  messages that used it can no longer be read there. A channel's current key is never dropped.
+- Earlier versions could replace a channel's key (D68). Channels where that happened still work, and
+  their replaced keys are kept so old messages stay readable. The web portal keeps up to 512 keys.
+  Past that, the oldest replaced key goes first, and a channel's current key is never dropped.
 - Removing a channel from a board keeps its key in the browser, so rejoining restores its
   history. Keys belong to the channel ID, not the slot.
 
@@ -104,7 +107,7 @@ bundle. Treat every code as a secret: anyone who sees it, even in a photo, can r
   messages that look like they came from another member. Direct messages use the channel's key,
   so they are not private from other key holders.
 - **Not forward-secret.** Someone who keeps an old key can read recordings made with it.
-  Rotation protects new traffic only.
+  Moving to a new channel protects new messages only.
 - **Metadata shows.** Even encrypted, radios can see that traffic exists, its size and timing.
   In Open mode, discovery and positions are readable by anyone in range.
 - **The PIN is a convenience lock.** A 4–6 digit PIN cannot resist offline guessing of copied
