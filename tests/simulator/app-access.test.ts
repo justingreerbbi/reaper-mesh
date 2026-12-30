@@ -19,18 +19,18 @@ test('one PIN unlocks all channel keys and survives reload without storing the P
   assert.throws(() => access.unlock('123', '123'), /4–6/);
   assert.throws(() => access.unlock('1234', '5678'), /match/);
   access.unlock('024681', '024681');
-  keys.generate(0);
+  keys.generate(2);
   keys.generate(3);
   const bundle = keys.exportBundle(3);
   access.lock();
-  assert.equal(keys.hasKey(0), false);
+  assert.equal(keys.hasKey(2), false);
   const restored = new EncryptionVault(storage),
     reloaded = new AppAccess(restored, storage);
   assert.equal(reloaded.migration, false);
   assert.equal(reloaded.unlocked, false);
   assert.throws(() => reloaded.unlock('9999'), /Could not unlock/);
   reloaded.unlock('024681');
-  assert.equal(restored.hasKey(0), true);
+  assert.equal(restored.hasKey(2), true);
   assert.equal(restored.exportBundle(3), bundle);
   assert.equal(JSON.parse(storage.getItem(ENCRYPTION_VAULT_KEY)!).credential, 'pin');
   assert.ok(!storage.getItem(ENCRYPTION_VAULT_KEY)!.includes('024681'));
@@ -91,31 +91,31 @@ test('connection, manual lock and reconnect gate the entire session', () => {
   assert.equal(access.requiresUnlock(false), false);
   assert.equal(access.requiresUnlock(true), false);
   access.unlock('0123', '0123');
-  keys.generate(0);
+  keys.generate(2);
   assert.equal(access.requiresUnlock(true), false);
   access.lock();
   assert.equal(access.requiresUnlock(true), true);
   access.unlock('0123');
   assert.equal(access.requiresUnlock(true), false);
   assert.equal(access.requiresUnlock(false), false);
-  assert.equal(keys.hasKey(0), false);
+  assert.equal(keys.hasKey(2), false);
   assert.equal(access.requiresUnlock(true), true);
   access.unlock('0123');
-  assert.equal(keys.hasKey(0), true);
+  assert.equal(keys.hasKey(2), true);
 });
 test('saved messages need the PIN without a device too, and Disconnect does not get past it', () => {
   const storage = new MemoryStorage(),
     keys = new EncryptionVault(storage),
     access = new AppAccess(keys, storage);
   access.unlock('0123', '0123');
-  keys.generate(0);
+  keys.generate(2);
   access.lock();
   // Connect screen, then opened without a device.
   assert.equal(access.requiresUnlock(false, false), false);
   assert.equal(access.requiresUnlock(false, true), true);
   access.unlock('0123');
   assert.equal(access.requiresUnlock(false, true), false);
-  assert.equal(keys.hasKey(0), true);
+  assert.equal(keys.hasKey(2), true);
   // Losing the device locks, and unlocking lasts through its return.
   assert.equal(access.requiresUnlock(true, true), false);
   assert.equal(access.requiresUnlock(false, true), true);
@@ -169,7 +169,7 @@ test('PIN is optional and adding/removing it keeps every key and replay record',
 test('failed protection changes retain the previous usable storage', () => {
   const storage = new MemoryStorage(),
     keys = new EncryptionVault(storage);
-  keys.generate(0);
+  keys.generate(2);
   const original = storage.getItem(ENCRYPTION_VAULT_KEY);
   const write = storage.setItem.bind(storage);
   storage.setItem = (key, value) => {

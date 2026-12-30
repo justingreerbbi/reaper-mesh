@@ -27,7 +27,7 @@ import {
   renderMessages,
   returnToConversation,
 } from './messages-ui.ts';
-import { initChannels, openChannelId, renderChannels, returnToChannel } from './channels-ui.ts';
+import { initChannels, openChannel, openChannelId, renderChannels } from './channels-ui.ts';
 import { initNetwork, renderNetwork } from './network-ui.ts';
 import { initSettings, renderBluetooth, renderGeneral, settleLateSave } from './settings-ui.ts';
 import { settleCommands } from './config-save.ts';
@@ -68,7 +68,7 @@ let placed = false;
 function returnToPlace() {
   const place = places.read();
   if (place) {
-    if (place.page === 'channel') returnToChannel(place.channel!);
+    if (place.page === 'channel') openChannel(place.channel!);
     else if (place.page !== 'home') openPage(place.page);
     setView(place.view);
     returnToConversation(place.conversation);

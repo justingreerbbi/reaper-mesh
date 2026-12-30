@@ -236,11 +236,14 @@ export function privacyText(input: {
   /** The person chose to send there unencrypted anyway. */
   allowed: boolean;
   hasKey: boolean;
+  /** Public itself, which is always open. */
+  open?: boolean;
   /** The radio's team, which can read everything its radios send. */
   team?: string;
 }) {
-  const { self, encrypted, others, allowed, hasKey, team } = input;
+  const { self, encrypted, others, allowed, hasKey, open, team } = input;
   if (self) return 'This device';
+  if (open) return `Open: ${team ? `everyone on ${team}` : 'anyone nearby'} can read this`;
   if ((encrypted || others) && !hasKey)
     return allowed
       ? "Others encrypt this. Your messages aren't private"

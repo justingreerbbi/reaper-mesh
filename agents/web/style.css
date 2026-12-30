@@ -419,8 +419,19 @@ div.toggle-row {
   min-height: 0;
   min-width: 0;
 }
+.inbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
 .inbox-title {
   padding: 4px 4px 0;
+}
+.menu-note {
+  display: block;
+  max-width: 220px;
+  padding: 6px 12px 8px;
+  color: var(--warn);
 }
 .conversation-filters .filter-unread {
   margin-left: 4px;

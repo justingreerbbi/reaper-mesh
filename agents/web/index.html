@@ -101,7 +101,39 @@
       <main class="stage">
         <section class="comms" aria-label="Comms">
           <aside class="inbox-pane" aria-label="Conversations">
-            <h1 class="inbox-title">Comms</h1>
+            <header class="inbox-head">
+              <h1 class="inbox-title">Comms</h1>
+              <div class="thread-menu">
+                <button
+                  id="new-channel"
+                  class="round"
+                  type="button"
+                  aria-label="New channel"
+                  title="New channel"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  aria-controls="new-channel-menu"
+                >
+                  <i data-icon="plus"></i>
+                </button>
+                <div
+                  id="new-channel-menu"
+                  class="options-menu"
+                  role="menu"
+                  aria-label="New channel"
+                  aria-describedby="new-channel-note"
+                  hidden
+                >
+                  <button id="new-channel-create" role="menuitem" type="button">
+                    <i data-icon="plus"></i>Create a channel
+                  </button>
+                  <button id="new-channel-join" role="menuitem" type="button">
+                    <i data-icon="scan-line"></i>Join with a code
+                  </button>
+                  <small id="new-channel-note" class="menu-note" role="status" hidden></small>
+                </div>
+              </div>
+            </header>
             <label class="sr-only" for="conversation-search">Search conversations</label>
             <input
               id="conversation-search"
@@ -1161,7 +1193,7 @@
               <button class="round" data-page-back type="button" aria-label="Back">
                 <i data-icon="chevron-left"></i>
               </button>
-              <h1 class="grow">Channels</h1>
+              <h1 id="channels-title" class="grow">Channels</h1>
               <small id="channels-status" class="muted"></small>
             </header>
             <div class="page-body">
@@ -1174,7 +1206,7 @@
                     <i data-icon="scan-line"></i>Scan a channel QR code
                   </button>
                   <form id="channel-new-form" class="field">
-                    <label for="channel-new-name">New channel</label>
+                    <label id="channel-new-label" for="channel-new-name">New channel</label>
                     <small id="channel-new-help" class="muted"></small>
                     <div class="inline">
                       <input
@@ -1247,7 +1279,11 @@
                       <i data-icon="lock"></i>Create a key
                     </button>
                   </div>
-                  <small class="faint">
+                  <small id="channel-about-public" class="muted" hidden>
+                    Public is on every device and is never encrypted. For a private group, make a
+                    new channel.
+                  </small>
+                  <small id="channel-about-key" class="faint">
                     Everyone with the key shares it, and it can't prove which person sent a message.
                     To shut someone out, create a new channel and share it only with the people you
                     keep.
@@ -1259,36 +1295,21 @@
                     <button id="channel-share-open" class="primary" type="button">
                       <i data-icon="qr-code"></i><span id="channel-share-label">Share channel</span>
                     </button>
-                    <small id="channel-share-none" class="muted">
-                      Every device already has Public. Create a key to share one.
-                    </small>
+                    <small id="channel-share-none" class="muted"></small>
                   </div>
-                  <form id="channel-name-form" class="card field-card">
-                    <div class="field">
-                      <label for="channel-name">Channel name</label>
-                      <small class="muted"
-                        >Renaming keeps the channel. Only this device sees the new name.</small
-                      >
-                      <div class="inline">
-                        <input
-                          id="channel-name"
-                          class="grow"
-                          maxlength="8"
-                          pattern="[A-Za-z0-9_-]{1,8}"
-                          required
-                          autocomplete="off"
-                        />
-                        <button id="channel-name-save" class="compact" type="submit">Rename</button>
-                      </div>
-                    </div>
-                    <small id="channel-id" class="faint mono"></small>
-                  </form>
-                  <div class="card field-card">
-                    <button id="channel-remove" class="compact" type="button">
-                      <i data-icon="trash-2"></i
-                      ><span id="channel-remove-label">Remove channel from device</span>
+                  <div id="public-key-card" class="card field-card" hidden>
+                    <h2>Old Public key</h2>
+                    <small id="public-key-help" class="muted"></small>
+                    <button id="public-key-remove" class="compact" type="button">
+                      <i data-icon="trash-2"></i>Remove old key…
                     </button>
-                    <small id="channel-remove-status" class="muted" role="status"></small>
+                  </div>
+                  <small id="channel-remove-status" class="muted" role="status"></small>
+                  <div id="channel-remove-card" class="card field-card">
+                    <small id="channel-id" class="faint mono"></small>
+                    <button id="channel-remove" class="compact" type="button">
+                      <i data-icon="trash-2"></i>Remove channel from device
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1315,6 +1336,9 @@
                     QR code.
                   </p>
                   <p id="share-warning" class="notice"></p>
+                  <button id="share-open" class="primary" type="button" hidden>
+                    Open conversation
+                  </button>
                   <div class="field-stack">
                     <button id="share-native" class="compact" type="button" hidden>
                       <i data-icon="share-2"></i>Share QR code

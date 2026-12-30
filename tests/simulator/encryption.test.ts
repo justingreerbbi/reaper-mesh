@@ -7,6 +7,7 @@ import {
   MAX_KEYS,
   parseKeyBundle,
 } from '../../agents/web/encryption.ts';
+import { savePublicKey } from './public-key.ts';
 
 class MemoryStorage {
   values = new Map<string, string>();
@@ -64,19 +65,19 @@ test('vault is locked after reload, wrong passphrases fail, and plaintext policy
   const storage = new MemoryStorage();
   const first = new EncryptionVault(storage);
   first.unlock('correct horse battery', 'correct horse battery');
-  first.generate(0);
-  const envelope = first.encrypt('secret', 0, 'node-A', 'broadcast');
+  first.generate(2);
+  const envelope = first.encrypt('secret', 2, 'node-A', 'broadcast');
   first.lock();
   const reloaded = new EncryptionVault(storage);
-  assert.equal(reloaded.decrypt(envelope, 0, 'node-A', 'broadcast').state, 'locked');
+  assert.equal(reloaded.decrypt(envelope, 2, 'node-A', 'broadcast').state, 'locked');
   assert.throws(
-    () => reloaded.encrypt('still requires key', 0, 'node-A', 'broadcast'),
+    () => reloaded.encrypt('still requires key', 2, 'node-A', 'broadcast'),
     /Unlock the local encryption vault/,
   );
   assert.throws(() => reloaded.unlock('wrong passphrase value'), /Incorrect passphrase/);
   reloaded.unlock('correct horse battery');
-  assert.equal(reloaded.decrypt(envelope, 0, 'node-A', 'broadcast').text, 'secret');
-  assert.ok(reloaded.isRequired(0));
+  assert.equal(reloaded.decrypt(envelope, 2, 'node-A', 'broadcast').text, 'secret');
+  assert.ok(reloaded.isRequired(2));
 });
 
 const allowUnencrypted = (storage: MemoryStorage) =>
@@ -120,23 +121,19 @@ test('the vault opens and still requires encryption when that cannot be saved', 
   assert.deepEqual(savedPolicy(storage), []);
 });
 
-test('Public with a key keeps the choice it had, and a reset lets it send again', () => {
+test('an old Public key keeps the choice it had, and removing it leaves direct messages open', () => {
   for (const encrypted of [true, false]) {
     const storage = new MemoryStorage();
-    new EncryptionVault(storage).generate(0);
-    if (!encrypted) allowUnencrypted(storage);
+    savePublicKey(storage, { required: encrypted });
     const vault = new EncryptionVault(storage);
     assert.ok(vault.hasKey(0));
     assert.equal(vault.isRequired(0), encrypted);
-    assert.equal(isEnvelope(vault.encrypt('hello', 0, 'node-A', 'broadcast')), encrypted);
+    assert.equal(isEnvelope(vault.encrypt('hello', 0, 'node-A', 'node-B')), encrypted);
     vault.reset(0);
     const reset = new EncryptionVault(storage);
     assert.equal(reset.hasKey(0), false);
     assert.equal(reset.isRequired(0), false);
-    assert.equal(
-      new TextDecoder().decode(reset.encrypt('hello', 0, 'node-A', 'broadcast')),
-      'hello',
-    );
+    assert.equal(new TextDecoder().decode(reset.encrypt('hello', 0, 'node-A', 'node-B')), 'hello');
   }
 });
 

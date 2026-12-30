@@ -35,7 +35,7 @@ import {
 } from './app-state.ts';
 import { element, text } from './dom.ts';
 import { isAppStopped, onLocalAppStop } from './access-ui.ts';
-import { channelSendBlock, looksEncrypted, sendOver } from './outgoing.ts';
+import { channelSendBlock, encrypts, looksEncrypted, sendOver } from './outgoing.ts';
 import { hexBytes } from './message-state.ts';
 import { chooseConversation, lastDeviceId, privacyOf, shareTargets } from './messages-ui.ts';
 import { STALE_NODE_MS } from './node-cache.ts';
@@ -120,14 +120,14 @@ export const mapWorkspace = new MapWorkspace(fieldMap, {
       );
       return result?.state === 'decrypted' ? result.text : undefined;
     }
-    return encryption?.isRequired(payload.channel) ? undefined : payload.text;
+    return encrypts(payload.destination, payload.channel) ? undefined : payload.text;
   },
-  budget: channel => (encryption?.isRequired(channel) ? 950 : 1024),
+  budget: (destination, channel) => (encrypts(destination, channel) ? 950 : 1024),
   send: sendOver,
   sendBlock: channelSendBlock,
   privacy: row => ({
     privacy: privacyOf(row.destination, row.channel),
-    locked: looksEncrypted(row.channel),
+    locked: looksEncrypted(row.destination, row.channel),
   }),
   shareTargets: () => {
     const device = lastDeviceId();

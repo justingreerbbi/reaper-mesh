@@ -229,6 +229,32 @@ export function syncSegmented() {
 }
 
 /**
+ * Opens a menu from its button, and closes it on Escape or a click elsewhere. `prepare` sets up the
+ * items each time. Returns a function that closes it, for an item to call.
+ */
+export function bindMenu(button: HTMLButtonElement, menu: HTMLElement, prepare?: () => void) {
+  const show = (open: boolean) => {
+    menu.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  };
+  button.addEventListener('click', () => {
+    const open = !!menu.hidden;
+    if (open) prepare?.();
+    show(open);
+    if (open) menu.querySelector<HTMLButtonElement>('button:enabled:not([hidden])')?.focus();
+  });
+  document.addEventListener('click', event => {
+    if (!menu.hidden && !button.parentElement!.contains(event.target as Node)) show(false);
+  });
+  button.parentElement!.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || menu.hidden) return;
+    show(false);
+    button.focus();
+  });
+  return () => show(false);
+}
+
+/**
  * The app's own confirmation, in place of the browser's. Resolves true on confirm. With `run`, the
  * sheet stays up while it works, so a failure shows here and can be tried again. `blocked` says why
  * it can't go ahead right now.

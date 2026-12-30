@@ -13,6 +13,8 @@ const PARENT: Partial<Record<Page, Page>> = {
 };
 
 let page: Page = 'home';
+/** The page was opened from Comms, so Back returns there, not up through the Device tab. */
+let fromComms = false;
 /** The page a link inside another page was followed from, so Back returns there. */
 const cameFrom = new Map<Page, Page>();
 const viewHooks: (() => void)[] = [];
@@ -38,16 +40,34 @@ export function setView(view: View) {
     else button.removeAttribute('aria-current');
   }
   // Leaving the Device tab counts as leaving its page, even though the page stays selected.
-  if (previous === 'device' && view !== 'device') for (const hook of pageHooks) hook(page, page);
+  if (previous === 'device' && view !== 'device') {
+    // A page opened from Comms was part of what was being done there, so it isn't left on Device.
+    const left = page;
+    if (fromComms) showPage('home');
+    fromComms = false;
+    for (const hook of pageHooks) hook(left, page);
+  }
   for (const hook of viewHooks) hook();
 }
 
-export function openPage(target: Page) {
-  const left = page;
+function showPage(target: Page) {
   page = target;
-  if (left === 'home') cameFrom.delete(target);
   for (const section of document.querySelectorAll<HTMLElement>('[data-page]'))
     section.hidden = section.dataset.page !== target;
+}
+
+/** Opens a Device page as a step of something started in Comms. */
+export function openPageFromComms(target: Page) {
+  openPage(target);
+  fromComms = true;
+}
+export const openedFromComms = () => fromComms;
+
+export function openPage(target: Page) {
+  const left = page;
+  fromComms = false;
+  if (left === 'home') cameFrom.delete(target);
+  showPage(target);
   document.querySelector<HTMLElement>(`[data-page="${target}"] .page-body`)?.scrollTo({ top: 0 });
   if (currentView() !== 'device') setView('device');
   if (left === target) return;
@@ -62,6 +82,12 @@ export function openPage(target: Page) {
 }
 
 export function backPage() {
+  if (fromComms) {
+    setView('comms');
+    // Hidden behind an open conversation on a narrow screen, where this does nothing.
+    document.getElementById('new-channel')?.focus();
+    return;
+  }
   openPage(PARENT[page] ?? cameFrom.get(page) ?? 'home');
 }
 

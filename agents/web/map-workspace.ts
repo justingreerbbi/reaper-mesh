@@ -35,10 +35,10 @@ type Host = {
   stopped(): boolean;
   context(): Context;
   decode(payload: SharedPayload, identity?: string): string | undefined;
-  budget(channel: number): number;
+  budget(destination: string, channel: number): number;
   send(text: string, destination: string, channel: number): string;
-  /** Why nothing may be sent on this channel, such as a missing key. */
-  sendBlock(channel: number): string | undefined;
+  /** Why nothing may be sent there, such as a missing key. */
+  sendBlock(destination: string, channel: number): string | undefined;
   /** Who could read something shared there, and whether that destination is encrypted. */
   privacy(row: { destination: string; channel: number }): { privacy: string; locked: boolean };
   /** Where something can be shared: the conversations on show. */
@@ -620,7 +620,7 @@ export class MapWorkspace {
     const context = this.host.context();
     const blocked = !context.ready || !!context.block;
     const rows = this.host.shareTargets().map(row => {
-      const reason = this.host.sendBlock(row.channel);
+      const reason = this.host.sendBlock(row.destination, row.channel);
       const privacy = this.host.privacy(row);
       return { ...row, ...privacy, reason, disabled: blocked || !!reason };
     });
@@ -684,7 +684,7 @@ export class MapWorkspace {
   #send(row: { destination: string; channel: number; name: string }) {
     try {
       const op = this.#outgoing();
-      const wire = encodeMap(op, this.host.budget(row.channel));
+      const wire = encodeMap(op, this.host.budget(row.destination, row.channel));
       const local = { ...this.#sharing!, revision: op.item.revision };
       this.#store!.save(local);
       this.#sharing = local; // A second try must build on what was just saved.

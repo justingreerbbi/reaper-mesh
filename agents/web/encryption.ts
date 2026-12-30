@@ -102,6 +102,11 @@ function validateChannel(channel: number) {
     throw new Error('invalid channel');
 }
 
+/** Public is always open (D72), so no key for it is ever made, taken in or given out. */
+function refusePublic(channel: number) {
+  if (channel === 0) throw new Error("Public is open to everyone and can't have a key.");
+}
+
 /** The key a channel sends with: the highest number among those no scanned code has replaced. */
 function currentKey(keys: readonly KeyRecord[], channel: number) {
   return keys
@@ -213,6 +218,7 @@ export class EncryptionVault {
   get requiredChannels() {
     return [...this.#policies].sort((a, b) => a - b);
   }
+  /** On channel 0 this is about direct messages only, since Public itself is never encrypted. */
   isRequired(channel: number) {
     return this.#policies.has(channel);
   }
@@ -395,6 +401,7 @@ export class EncryptionVault {
   /** Creates the key for a channel that has none. Only a scanned code replaces a key (D68, D70). */
   generate(channel: number) {
     validateChannel(channel);
+    refusePublic(channel);
     this.#assertUnlocked();
     if (this.#current(channel)) throw new Error('This channel already has a key.');
     const epoch = 1;
@@ -424,6 +431,7 @@ export class EncryptionVault {
     }
   }
   exportBundle(channel: number) {
+    refusePublic(channel);
     const key = this.#current(channel);
     if (!key) throw new Error('No channel key is available.');
     const bundle = JSON.stringify({
@@ -449,6 +457,7 @@ export class EncryptionVault {
    */
   importBundle(bundle: string, channel: number, replace = false) {
     validateChannel(channel);
+    refusePublic(channel);
     this.#assertUnlocked();
     if (!bundle.startsWith('RMKEY1.')) throw new Error('Key transfer must start with RMKEY1.');
     let raw: { format?: unknown; epoch?: unknown; keyId?: unknown; key?: unknown };
