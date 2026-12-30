@@ -22,6 +22,10 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Removed:** **Require encryption** and **Remove key** on a channel (D69). A channel with a key is now always
+  encrypted, and unencrypted messages on it are always rejected. Channels where encryption had been turned off
+  are encrypted again after the update. Public keeps the choice it had, and **Reset Public** still makes it
+  unencrypted, including when encrypted direct messages remain. No firmware or protocol change. Not tested on hardware.
 - **Removed:** **Rotate key** on a channel (D68). It changed the key only in the app where it was
   pressed, so everyone else lost the channel until they scanned a new code. To shut someone out, create a
   new channel. Channels whose key was already replaced keep working and their history stays readable.

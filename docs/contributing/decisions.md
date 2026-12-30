@@ -514,8 +514,8 @@ actions beside their section.
 Nov 2 · **Adopted**; **superseded in part by [D50](#d50-trusted-device-security-model)** once built:
 radios will hold a relay key and, in memory, a team key, while channel and direct keys stay off radios. XChaCha20-Poly1305 envelopes created in the agent; devices carry
 ciphertext only and never see keys. Direct messages use the channel group key: not pairwise
-private, members can forge, no forward secrecy. Plaintext stays the default unless an agent
-requires encryption on a channel. See [security and privacy](../guides/security.md#channel-encryption).
+private, members can forge, no forward secrecy. A channel without
+a key is plaintext, and one with a key is always encrypted (D69). See [security and privacy](../guides/security.md#channel-encryption).
 
 ### D68. A channel's key is never replaced
 Dec 29 · **Confirmed**. Owner direction. **Rotate key** is removed from the apps. It replaced the
@@ -525,6 +525,15 @@ Shutting someone out means a new channel, which has its own random ID and key. T
 stays in the `RME2` envelope, `RMKEY1` codes and saved keys, so formats do not change and channels
 whose key was already replaced keep working; new keys are always number 1. Team network rotation
 (D52) is separate and stays.
+
+### D69. A channel with a key is always encrypted
+Dec 29 · **Confirmed**. Owner direction. **Require encryption** and **Remove key** are removed from the
+apps. Turning encryption off sent plain text that other members' apps rejected and strangers could
+read, and showed plain text from anyone as if it came from a member. Every channel with a key is now
+required to be encrypted when its keys load, including where an earlier version had turned that off.
+Public is the exception: an update leaves it as it was, so nobody is cut off, and **Reset Public** is
+the way back to unencrypted. The saved list of encrypted channels stays, because a PIN-locked app
+needs it to know which channels are encrypted before it can read the keys.
 
 ### D34. Optional browser PIN and local wipe
 Nov 2 · **Confirmed**; [D50](#d50-trusted-device-security-model) will require the PIN in team mode

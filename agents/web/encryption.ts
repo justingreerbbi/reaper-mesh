@@ -180,6 +180,7 @@ export class EncryptionVault {
         throw new Error('Encryption policy is malformed; it was preserved and sending is blocked.');
       }
     }
+    this.#requireKeyed();
   }
   get protected() {
     return this.#exists && !this.#unprotected;
@@ -332,6 +333,7 @@ export class EncryptionVault {
       sodium.memzero(key);
       throw new Error('Incorrect passphrase or damaged key vault.');
     }
+    this.#requireKeyed();
   }
   /** Re-encrypt all existing keys with the app PIN without discarding history. */
   setPin(pin: string, confirmation: string) {
@@ -411,12 +413,6 @@ export class EncryptionVault {
       this.#keys = prior;
       throw error;
     }
-  }
-  setRequired(channel: number, required: boolean) {
-    validateChannel(channel);
-    if (required && !this.#current(channel))
-      throw new Error('Generate or import a channel key before requiring encryption.');
-    this.#setPolicy(channel, required);
   }
   exportBundle(channel: number) {
     const key = this.#current(channel);
@@ -683,11 +679,30 @@ export class EncryptionVault {
     const next = new Set(this.#policies);
     if (required) next.add(channel);
     else next.delete(channel);
+    this.#savePolicies(next);
+    this.#policies = next;
+  }
+  #savePolicies(policies: Set<number>) {
     this.#storage.setItem(
       ENCRYPTION_POLICY_KEY,
-      JSON.stringify({ version: 1, required: [...next].sort((a, b) => a - b) }),
+      JSON.stringify({ version: 1, required: [...policies].sort((a, b) => a - b) }),
     );
+  }
+  /**
+   * A channel with a key is always encrypted (D69), but earlier versions could turn that off. It comes
+   * back on once the keys are readable. Public is left as it was, so an update can't cut anyone off it.
+   */
+  #requireKeyed() {
+    const next = new Set(this.#policies);
+    for (const { channel } of this.#keys) if (channel !== 0) next.add(channel);
+    if (next.size === this.#policies.size) return;
     this.#policies = next;
+    if (!this.#writable()) return;
+    try {
+      this.#savePolicies(next);
+    } catch {
+      // Still enforced here, and worked out again the next time the keys load.
+    }
   }
   #derive(passphrase: string, salt: Uint8Array) {
     return sodium.crypto_pwhash(

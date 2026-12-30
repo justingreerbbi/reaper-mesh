@@ -24,7 +24,7 @@ import {
   writableConfig,
 } from './app-state.ts';
 import { element, text } from './dom.ts';
-import { preparePublicClear, publicHistoryCount } from './messages-ui.ts';
+import { preparePublicClear, publicHistoryCount, publicStillEncrypted } from './messages-ui.ts';
 import { currentPage, isShowing, onPageChange, openPage, backPage } from './nav.ts';
 import { saveConfig, UncertainSave, type SaveOutcome } from './config-save.ts';
 import { confirmSheet, downloadBlob, icon, setNotice } from './ui.ts';
@@ -221,19 +221,14 @@ function renderDetail() {
         : required
           ? 'Encrypted, but this browser has no key'
           : hasKey
-            ? 'Has a key, but allows unencrypted'
+            ? "Not encrypted. The saved key isn't used"
             : guarded
               ? 'Encrypted by others, but this browser has no key'
               : 'Not encrypted'),
   );
-  element('channel-keyed').hidden = !hasKey;
   element('channel-unkeyed').hidden = hasKey;
   element('channel-allow-clear').hidden = !guarded || required;
-  const requiredToggle = element<HTMLInputElement>('channel-required');
-  requiredToggle.checked = required;
-  requiredToggle.disabled = !unlocked;
-  for (const id of ['channel-forget', 'channel-create-key'])
-    element<HTMLButtonElement>(id).disabled = !unlocked;
+  element<HTMLButtonElement>('channel-create-key').disabled = !unlocked;
 
   // Public can't be invited to, since every device already has it. Only its key can be shared.
   const locked = !hasKey && (required || guarded);
@@ -530,15 +525,6 @@ export function initChannels() {
   });
   element('channel-scan-open').addEventListener('click', () => openPage('channel-scan'));
 
-  element('channel-required').addEventListener('change', () => {
-    setNotice('channel-error', undefined);
-    try {
-      vault().setRequired(selected!, element<HTMLInputElement>('channel-required').checked);
-    } catch (error) {
-      showError('channel-error', error);
-    }
-    render();
-  });
   element('channel-create-key').addEventListener('click', () => {
     setNotice('channel-error', undefined);
     try {
@@ -558,22 +544,6 @@ export function initChannels() {
       danger: true,
     });
     if (yes) clearText.allow(id);
-    render();
-  });
-  element('channel-forget').addEventListener('click', async () => {
-    const yes = await confirmSheet({
-      title: 'Remove the key from this browser?',
-      body: "You won't be able to read this channel's encrypted messages here, and sending on it is turned off until you add a key again or choose to send unencrypted. Other people keep their copy.",
-      confirm: 'Remove',
-      danger: true,
-    });
-    if (!yes) return;
-    try {
-      vault().reset(selected!);
-      clearText.keyRemoved(selected!);
-    } catch (error) {
-      showError('channel-error', error);
-    }
     render();
   });
   element('channel-share-open').addEventListener('click', () => {
@@ -618,6 +588,8 @@ export function initChannels() {
           encryption.reset(channel.id);
         clearText.clear(channel.id);
         clearChat();
+        // Direct messages stay, and encrypted ones among them would turn sending off again.
+        if (publicStillEncrypted()) clearText.allow(channel.id);
         text('channel-remove-status', 'Public was reset.');
         render();
         return;

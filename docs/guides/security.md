@@ -74,15 +74,19 @@ bundle. Treat every code as a secret: anyone who sees it, even in a photo, can r
 - The app encrypts before the message leaves your phone or computer. Boards carry and store
   only ciphertext, and the radio acknowledgment means the board received the ciphertext, not
   that anyone decrypted it.
-- **Require encryption** is set per app. It blocks your outgoing plaintext and rejects incoming
-  plaintext on that channel. It is not shared over the radio, so each person turns it on.
+- **A channel with a key is always encrypted** (D69). The app sends only encrypted messages on it and
+  rejects unencrypted ones that arrive. Earlier versions could turn this off for a channel. It comes
+  back on when the app opens, or when you enter your PIN if you use one.
+- **Public can go back to unencrypted.** **Reset Public** on its page removes its key from that app. If
+  an earlier version left Public unencrypted while keeping its key, it stays that way.
 - **A channel keeps one key for life.** If a code leaks or a phone is lost, create a new channel,
   share its code only with the people you keep, and have everyone remove the old channel. The person
   you shut out keeps the messages they already have, and can still use the old channel with anyone
   who has not removed it.
 - **Without the key, sending stops.** Once an app has held a channel's key or heard encrypted
   traffic on it, it will not send there unencrypted if the key is missing. In the web portal, only
-  **Send unencrypted anyway** on the channel's page changes that.
+  **Send unencrypted anyway** on the channel's page changes that. The phone app goes by the encrypted
+  messages it still has saved for the channel.
 - Earlier versions could replace a channel's key (D68). Channels where that happened still work, and
   their replaced keys are kept so old messages stay readable. The web portal keeps up to 512 keys.
   Past that, the oldest replaced key goes first, and a channel's current key is never dropped.

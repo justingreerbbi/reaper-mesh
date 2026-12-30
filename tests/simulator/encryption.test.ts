@@ -75,11 +75,69 @@ test('vault is locked after reload, wrong passphrases fail, and plaintext policy
   );
   assert.throws(() => reloaded.unlock('wrong passphrase value'), /Incorrect passphrase/);
   reloaded.unlock('correct horse battery');
-  reloaded.setRequired(0, false);
-  assert.equal(
-    new TextDecoder().decode(reloaded.encrypt('public', 0, 'node-A', 'broadcast')),
-    'public',
-  );
+  assert.equal(reloaded.decrypt(envelope, 0, 'node-A', 'broadcast').text, 'secret');
+  assert.ok(reloaded.isRequired(0));
+});
+
+const allowUnencrypted = (storage: MemoryStorage) =>
+  storage.setItem(ENCRYPTION_POLICY_KEY, JSON.stringify({ version: 1, required: [] }));
+const savedPolicy = (storage: MemoryStorage) =>
+  JSON.parse(storage.getItem(ENCRYPTION_POLICY_KEY)!).required;
+const isEnvelope = (bytes: Uint8Array) => new TextDecoder().decode(bytes.subarray(0, 3)) === 'RME';
+
+test('a channel an earlier version let send unencrypted is encrypted again once its key loads', () => {
+  for (const pin of [false, true]) {
+    const storage = new MemoryStorage();
+    const vault = new EncryptionVault(storage);
+    if (pin) vault.setPin('1234', '1234');
+    vault.generate(5);
+    allowUnencrypted(storage);
+    const reloaded = new EncryptionVault(storage);
+    if (pin) {
+      assert.equal(reloaded.isRequired(5), false);
+      reloaded.unlock('1234');
+    }
+    assert.ok(reloaded.isRequired(5));
+    assert.ok(isEnvelope(reloaded.encrypt('hello', 5, 'node-A', 'broadcast')));
+    // Saved, so a locked vault knows it too.
+    assert.deepEqual(savedPolicy(storage), [5]);
+  }
+});
+
+test('the vault opens and still requires encryption when that cannot be saved', () => {
+  const storage = new MemoryStorage();
+  new EncryptionVault(storage).generate(5);
+  allowUnencrypted(storage);
+  assert.ok(new EncryptionVault(storage, () => false).isRequired(5));
+  assert.deepEqual(savedPolicy(storage), []);
+  const full = {
+    getItem: (key: string) => storage.getItem(key),
+    setItem: () => {
+      throw new Error('quota');
+    },
+  };
+  assert.ok(new EncryptionVault(full).isRequired(5));
+  assert.deepEqual(savedPolicy(storage), []);
+});
+
+test('Public with a key keeps the choice it had, and a reset lets it send again', () => {
+  for (const encrypted of [true, false]) {
+    const storage = new MemoryStorage();
+    new EncryptionVault(storage).generate(0);
+    if (!encrypted) allowUnencrypted(storage);
+    const vault = new EncryptionVault(storage);
+    assert.ok(vault.hasKey(0));
+    assert.equal(vault.isRequired(0), encrypted);
+    assert.equal(isEnvelope(vault.encrypt('hello', 0, 'node-A', 'broadcast')), encrypted);
+    vault.reset(0);
+    const reset = new EncryptionVault(storage);
+    assert.equal(reset.hasKey(0), false);
+    assert.equal(reset.isRequired(0), false);
+    assert.equal(
+      new TextDecoder().decode(reset.encrypt('hello', 0, 'node-A', 'broadcast')),
+      'hello',
+    );
+  }
 });
 
 test('keys past the old limit of 64 still load, with or without a PIN', () => {
