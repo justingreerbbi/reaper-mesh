@@ -25,6 +25,8 @@ if (
   !(count >= 1 && count <= 100)
 )
   throw new Error(USAGE);
+// Boost allows sending for only 1% of the time, too little for a count.
+const TEST_RADIO = { mode: 'mesh', level: 'low', boost: false, preset: 'US915_LONG1' } as const;
 const run = crypto.randomUUID().slice(0, 4);
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 /** Uneven gaps, so the messages can't fall in step with the radio's turns. */
@@ -56,9 +58,17 @@ function watchCounts(board: Board) {
 }
 const ready = (board: Board) =>
   waitFor(() => board.connection.radioInfo?.reason === 'ready', 'Radio ready', 30000);
+/** Sends one message and waits until the board has put it on the air, which its airtime limit delays. */
 async function broadcast(board: Board, text: string) {
   await ready(board);
-  board.adapter.sendMessage(text);
+  const id = board.adapter.sendMessage(text);
+  const state = () => board.connection.messaging.history.find(item => item.id === id)?.state;
+  await waitFor(
+    () => ['transmitted', 'failed', 'rejected', 'unknown'].includes(state() ?? ''),
+    `Sending "${text}"`,
+    60000,
+  );
+  assert.equal(state(), 'transmitted', `"${text}" was not sent`);
 }
 function report(label: string, wanted: readonly string[], texts: readonly string[]) {
   const missed = wanted.filter(text => !texts.some(heard => heard.includes(text)));
@@ -89,7 +99,7 @@ try {
   const base: Config = {
     ...original,
     label: 'RM test V4',
-    radio: { ...original.radio, mode: 'mesh', level: 'low', preset: 'US915_LONG1' },
+    radio: { ...original.radio, ...TEST_RADIO },
   };
   if (network === 'reaper') {
     const peer = (reaper = await openBoard(python, peerPort));
@@ -97,7 +107,7 @@ try {
     assert.ok(peerOriginal.radio);
     await save(peer, {
       ...peerOriginal,
-      radio: { ...peerOriginal.radio, mode: 'mesh', level: 'low', preset: 'US915_LONG1' },
+      radio: { ...peerOriginal.radio, ...TEST_RADIO },
     });
     for (const otherNetworks of [false, true]) {
       await save(v4, { ...base, otherNetworks });
@@ -158,7 +168,6 @@ try {
     await sleep(8000);
     report(`V4 to ${network}`, fromV4, peerTexts);
   }
-  await sleep(60000 / 4); // A little longer for the last counts.
 } finally {
   stopCounts();
   console.log('Radio turns:', [...counts.values()].join(' ') || 'not a bench build');

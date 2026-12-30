@@ -143,7 +143,9 @@ These all recovered, and they are inputs to future soak and interruption testing
 - One Heltec install stopped at 70%. Running the same install again succeeded.
 - The Heltec V4's USB link stopped answering twice while a test tool repeatedly reconnected to it
   (December 29), and once more right after a `v0.13.0` install. Several hundred other reconnects
-  worked. The cause is not known. A USB port reset brought it back the last two times, with no board
-  restart; replugging the cable should too.
+  worked. It happened a fourth time on December 30, during the tests with Meshtastic and MeshCore.
+  The board itself kept working: it answered 5 of 5 link tests over the radio while USB was silent.
+  The cause is not known. A USB port reset from the computer brought it back the last three times;
+  replugging the cable should too.
 - If the startup logo ever appears when a message arrives, the board restarted. Check the reset
   reason on the screen's Debug page.
