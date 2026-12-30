@@ -348,9 +348,10 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
     hear_others(now, attached);
 #endif
 #ifdef REAPER_SHARE_COUNTS
-  if (sharing_) {
+  // Shown for 12 seconds of every minute, because apps only send while the reason is ready.
+  if (sharing_ && now / 4000 % 15 < 3) {
     char text[64]{};
-    const auto net = now / 1000 % 3;
+    const auto net = now / 4000 % 15;
     const auto c = radio_.counts(static_cast<m::Net>(net));
     std::snprintf(text, sizeof(text), "net%u-looks%lu-hits%lu-empty%lu-frames%lu",
                   static_cast<unsigned>(net), static_cast<unsigned long>(c.looks),

@@ -30,6 +30,12 @@ if [ "${REAPER_RELAY_TEST:-}" = 1 ]; then
   build_dir="$repo_root/build/$board-relay-test"
   extra=(-D REAPER_TEST_RELAYED_ONLY=1)
 fi
+# REAPER_SHARE_COUNTS=1 builds the V4 bench firmware that reports how the radio shares its time
+# (tools/hardware-other-networks.ts), also in its own folder.
+if [ "${REAPER_SHARE_COUNTS:-}" = 1 ]; then
+  build_dir="$repo_root/build/$board-share-counts"
+  extra=(-D REAPER_SHARE_COUNTS=1)
+fi
 mkdir -p "$build_dir"
 # This prototype's config is generated from the tracked defaults, not menuconfig. The Wireless
 # Stick V3 and the WiFi LoRa 32 V4 share the WiFi LoRa 32 V3's defaults and add their own small
