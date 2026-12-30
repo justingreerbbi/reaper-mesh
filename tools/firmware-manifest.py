@@ -117,7 +117,7 @@ manifest = {
     "usb_protocol": 1,
     "config_schema": 1,
     "record_schema": 10,
-    "radio_protocol": 2,
+    "radio_protocol": 3,
     "uart": {"baud": 115200, "tx_gpio": spec["uart"][0], "rx_gpio": spec["uart"][1]}
     if spec["uart"]
     else None,

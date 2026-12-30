@@ -30,6 +30,7 @@
 #include "esp_system.h"
 #include <cstdio>
 #include <cstring>
+#include <new>
 
 namespace p = reaper::protocol;
 namespace d = reaper::device;
@@ -146,7 +147,12 @@ static void run(void*) {
   while (device_string[device_length])
     ++device_length;
   device.assign(reinterpret_cast<const std::uint8_t*>(device_string), device_length);
-  static d::Configuration authority(storage, boot);
+  // Taken once from the heap, not static: the classic ESP32 has far more memory for the heap than
+  // it allows for static data, and that part is full.
+  auto* const configuration = new (std::nothrow) d::Configuration(storage, boot);
+  if (!configuration)
+    halt();
+  auto& authority = *configuration;
   // Starts well below the maximum, and differs after storage is erased.
   std::uint32_t first_boot = 1;
   for (unsigned i = 0; i < 4; ++i)
