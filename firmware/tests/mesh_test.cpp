@@ -319,6 +319,86 @@ int main(int argc, char** argv) {
     bytes = wire(p);
     CHECK(!b.receive(bytes.data(), bytes.size(), 2));
     CHECK(completed(b) == 0);
+  } else if (scenario == "places") {
+    // Every completed message is released, as the board does, and none is ever refused.
+    const auto data = [](std::uint32_t seq, std::uint64_t origin, std::uint8_t index = 0,
+                         std::uint8_t count = 1, std::uint64_t destination = m::kBroadcast) {
+      m::Packet p{};
+      p.key = key(seq, origin);
+      p.destination = destination;
+      p.count = count;
+      p.index = index;
+      p.total = count == 1 ? 2 : std::uint16_t((count - 1) * m::kFragmentBytes + 40);
+      p.size = count == 1 ? 2 : index + 1 == count ? 40 : m::kFragmentBytes;
+      p.hops = 3;
+      p.bytes.fill('x');
+      return p;
+    };
+    const auto give = [](Node& node, const m::Packet& p, std::uint64_t now) {
+      const auto bytes = wire(p);
+      return node.receive(bytes.data(), bytes.size(), now);
+    };
+    const auto take = [](Node& node) {
+      unsigned n = 0;
+      for (std::size_t i = 0; i < node.incoming().size(); ++i)
+        if (node.incoming()[i].used && node.incoming()[i].complete) {
+          node.release(i);
+          ++n;
+        }
+      return n;
+    };
+    m::Packet heard{};
+    std::vector<std::uint8_t> bytes;
+    // 100 messages close together, more than are remembered, from one sender and then from many.
+    // Each one is delivered and passed on.
+    Node busy(2, true);
+    busy.policy(true, m::ChannelSet{}, m::kLongProfile);
+    std::uint64_t now = 0;
+    for (std::uint32_t i = 1; i <= 100; ++i) {
+      now += 400;
+      CHECK(give(busy, data(i, i <= 50 ? 7 : 1000 + i), now));
+      CHECK(take(busy) == 1);
+      CHECK(pull(busy, now + 300, heard, bytes) && heard.key == key(i, i <= 50 ? 7 : 1000 + i));
+      busy.complete_tx(true, now + 300);
+    }
+    // Repeats are recognized without a place: not delivered again, and acknowledged again.
+    Node target(2);
+    CHECK(give(target, data(1, 7, 0, 1, 2), 0) && take(target) == 1);
+    CHECK(pull(target, 200, heard, bytes) && heard.kind == m::PacketKind::Ack);
+    target.complete_tx(true, 200);
+    CHECK(give(target, data(1, 7, 0, 1, 2), 4000) && take(target) == 0);
+    CHECK(pull(target, 4200, heard, bytes) && heard.kind == m::PacketKind::Ack);
+    target.complete_tx(true, 4200);
+    auto conflict = data(1, 7, 0, 1, 2);
+    conflict.total = conflict.size = 3;
+    CHECK(!give(target, conflict, 8000) && !pull(target, 8200, heard, bytes));
+    CHECK(give(target, data(1, 7, 0, 1, 2), 120000) && take(target) == 1);  // Forgotten by now.
+    // One sender starts eight long messages and finishes none. Another's long message still gets
+    // through, and so do short ones.
+    Node crowded(2);
+    for (std::uint32_t i = 1; i <= 8; ++i)
+      CHECK(give(crowded, data(i, 7, 0, 2, 2), i));
+    CHECK(!give(crowded, data(9, 7, 0, 2, 2), 9));  // Its own ninth waits.
+    CHECK(give(crowded, data(1, 8, 0, 1, 2), 10) && take(crowded) == 1);
+    CHECK(give(crowded, data(2, 8, 0, 2, 2), 11));
+    CHECK(give(crowded, data(2, 8, 1, 2, 2), 12) && take(crowded) == 1);
+    CHECK(give(crowded, data(8, 7, 1, 2, 2), 13) && take(crowded) == 1);  // Only the oldest lost.
+    // Eight senders each start one. A ninth does not push out messages that are still arriving,
+    // but it is passed on, and it gets the place of one that has stalled.
+    Node full(2, true);
+    for (std::uint32_t i = 1; i <= 8; ++i)
+      CHECK(give(full, data(1, 10 + i, 0, 2, 2), i));
+    CHECK(give(full, data(1, 30, 0, 2), 9));
+    CHECK(pull(full, 200, heard, bytes) && heard.key == key(1, 30));
+    full.complete_tx(true, 200);
+    CHECK(give(full, data(1, 30, 1, 2), 201) && take(full) == 0);
+    for (std::uint32_t i = 2; i <= 8; ++i)
+      CHECK(give(full, data(1, 10 + i, 1, 2, 2), 300) && take(full) == 1);
+    for (std::uint32_t i = 2; i <= 8; ++i)
+      CHECK(give(full, data(2, 10 + i, 0, 2, 2), 400));
+    CHECK(!give(full, data(1, 31, 0, 2, 2), 5000));
+    CHECK(give(full, data(1, 31, 0, 2, 2), 5001));
+    CHECK(give(full, data(1, 31, 1, 2, 2), 5002) && take(full) == 1);
   } else if (scenario == "soak") {
     Node a(1, true), b(2, true), c(3, true);
     Node* nodes[] = {&a, &b, &c};
@@ -385,11 +465,15 @@ int main(int argc, char** argv) {
         CHECK(transmissions < 250);
       }
       unsigned deliveries = 0;
-      for (const auto& item : c.incoming())
-        if (item.used && item.complete && item.key == key(sequence)) {
+      for (std::size_t i = 0; i < c.incoming().size(); ++i) {
+        const auto& item = c.incoming()[i];
+        if (item.used && item.complete) {
+          CHECK(item.key == key(sequence));
           ++deliveries;
           CHECK(item.size == size && std::memcmp(item.bytes.data(), body.data(), size) == 0);
+          c.release(i);
         }
+      }
       CHECK(deliveries <= 1);
       const auto outcome = std::find_if(
           a.outgoing().begin(), a.outgoing().end(),

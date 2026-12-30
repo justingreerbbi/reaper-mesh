@@ -33,11 +33,21 @@ constexpr std::uint64_t fragment_gap_ms(std::uint32_t airtime_us, std::uint8_t h
 struct Inbound {
   bool used = false, complete = false, poisoned = false;
   MessageKey key{};
-  std::uint64_t destination = 0, deadline = 0, next_ack = 0;
+  std::uint64_t destination = 0, deadline = 0;
+  std::uint64_t progress = 0;  // When its last new fragment arrived.
   std::uint32_t channel = 0;
   std::uint16_t size = 0;
   std::uint8_t received = 0, count = 0;
   std::array<std::uint8_t, 1024> bytes{};
+};
+// A message this node has received in full, without its text: enough to recognize a repeat, and to
+// acknowledge it again if the sender missed the first ACK.
+struct Finished {
+  bool used = false;
+  MessageKey key{};
+  std::uint64_t destination = 0, until = 0, next_ack = 0;
+  std::uint32_t channel = 0;
+  std::uint16_t size = 0;
 };
 // Serialized core. next_tx/complete_tx are the sole radio adapter boundary.
 // No register I/O, RF claims, heap allocation or wall-clock ownership.
@@ -71,7 +81,14 @@ class Mesh {
     channels_ = channels;
   }
   const std::array<Outbound, 8>& outgoing() const { return out_; }
-  const std::array<Inbound, 8>& incoming() const { return in_; }
+  // Places for incoming messages. The first is only for messages of one fragment, so long messages
+  // can't keep short ones out. The caller must release each complete message once it has read it.
+  static constexpr std::size_t kIncoming = 9;
+  const std::array<Inbound, kIncoming>& incoming() const { return in_; }
+  void release(std::size_t index) {
+    if (index < in_.size() && in_[index].complete)
+      in_[index].used = false;
+  }
 
  private:
   struct Forward {
@@ -91,7 +108,8 @@ class Mesh {
   ChannelSet channels_;
   std::uint8_t hops_;
   std::array<Outbound, 8> out_{};
-  std::array<Inbound, 8> in_{};
+  std::array<Inbound, kIncoming> in_{};
+  std::array<Finished, 64> finished_{};
   std::array<Forward, 16> forward_{};
   std::array<Seen, 64> seen_{};
   bool boot_set_ = false;
@@ -106,6 +124,8 @@ class Mesh {
   bool queue_frame(const Frame&, std::uint64_t now);
   bool relay_frame(const std::uint8_t*, std::size_t, std::uint64_t now);
   bool seen(const std::uint8_t* frame, std::uint64_t now);
-  void ack(Inbound&, std::uint64_t now);
+  Inbound* place(const Packet&, std::uint64_t now);
+  Finished& finish(const Inbound&, std::uint64_t now);
+  void ack(Finished&, std::uint64_t now);
 };
 }  // namespace reaper::mesh

@@ -83,10 +83,10 @@ the current settings from the board rather than this table.
 | --- | --- | --- |
 | Heltec WiFi LoRa 32 V3 (ESP32-S3, SX1262, US/915) | `heltec-reaper-mesh-v0.11.1` | `/dev/cu.usbserial-0001` |
 | LILYGO T-Beam V1.2 (ESP32, SX1276, AXP2101, US/915) | `tbeam-reaper-mesh-v0.11.1` | `/dev/cu.wchusbserial57700003341` |
-| LILYGO T-Beam V1.2, second unit (ESP32, SX1276, AXP2101) | `tbeam-reaper-mesh-v0.13.0`, a local build of `125569f` (December 29) | `/dev/cu.wchusbserial57700003121` |
+| LILYGO T-Beam V1.2, second unit (ESP32, SX1276, AXP2101) | `tbeam-reaper-mesh-v0.13.1`, a local build of `3619f18` (December 30) | `/dev/cu.wchusbserial57700003121` |
 | Heltec Wireless Stick V3 (ESP32-S3, SX1262, US/915) | `heltec-stick-reaper-mesh-v0.11.1` | `/dev/cu.usbserial-0001` (the same name the Heltec V3 gets) |
 | Seeed SenseCAP T1000-E (nRF52840, LR1110, US/915) | `t1000e-reaper-mesh-v0.11.1` (local development build) | `/dev/cu.usbmodem2101` |
-| Heltec WiFi LoRa 32 V4 (ESP32-S3R2, SX1262 with a front-end amplifier, US/915) | `heltec-v4-reaper-mesh-v0.13.1`, a local build of `781e373` (December 29; settings kept, radio started). Before that `v0.13.0`, a local build of `125569f` (December 29), hardware 4.3; the factory test image's first 2.6 MB are backed up | `/dev/cu.usbmodem101` (the name the RAK4631 gets when it is plugged in instead) |
+| Heltec WiFi LoRa 32 V4 (ESP32-S3R2, SX1262 with a front-end amplifier, US/915) | `heltec-v4-reaper-mesh-v0.13.1`, a local build of `3619f18` (December 30). Before that `v0.13.0`, a local build of `125569f` (December 29), hardware 4.3; the factory test image's first 2.6 MB are backed up | `/dev/cu.usbmodem101` (the name the RAK4631 gets when it is plugged in instead) |
 | RAKwireless WisBlock RAK4631 (nRF52840, SX1262, US/915), base board not identified | `rak4631-reaper-mesh-v0.12.0`, a local build of the `feat/rak4631` branch (December 10, replacing Meshtastic 2.5.8) | `/dev/cu.usbmodem101` |
 
 The Heltec V3 and T-Beam run local development builds on `9e17ca9` with uncommitted changes
@@ -144,13 +144,9 @@ These all recovered, and they are inputs to future soak and interruption testing
 - One Heltec install stopped at 70%. Running the same install again succeeded.
 - The Heltec V4's USB link stopped answering twice while a test tool repeatedly reconnected to it
   (December 29), and once more right after a `v0.13.0` install. Several hundred other reconnects
-  worked. It happened three more times on December 30, twice
-  right after an install. The board itself kept working: it answered link tests over the radio while USB was
-  silent. The cause is not known. A USB port reset from the computer brought it back each time since the first
-  two; replugging the cable should too.
-- **A board takes in at most 8 Reaper messages every 2 minutes** and drops the rest without a sign, from all senders
-  together. Each of the 8 places for incoming messages (`Mesh::in_`) is held for 120 seconds after its message is
-  complete, to recognize repeats. With 100 messages sent about every 4 seconds, the V4's radio heard all of them and
-  its inbox got 32. The fix is to keep only the IDs of finished messages.
+  worked. It happened four more times on December 30, three of them
+  soon after an install. The board itself kept working: it answered link tests over the radio while USB was
+  silent. The cause is not known. A USB port reset from the computer has brought it back, and the last time
+  opening the port again was enough; replugging the cable should too.
 - If the startup logo ever appears when a message arrives, the board restarted. Check the reset
   reason on the screen's Debug page.

@@ -12,8 +12,11 @@ void Mesh::tick(std::uint64_t now) {
     if (r.used && !terminal(r) && now >= r.deadline)
       r.state = SendState::Failed;
   for (auto& r : in_)
-    if (r.used && now >= r.deadline)
+    if (r.used && !r.complete && now >= r.deadline)
       r.used = false;
+  for (auto& f : finished_)
+    if (f.used && now >= f.until)
+      f.used = false;
   for (auto& s : seen_)
     if (s.used && now >= s.until)
       s.used = false;
@@ -127,8 +130,69 @@ bool Mesh::send_proof(std::uint16_t epoch, const crypto::Key& proof, std::uint64
   seen(frame.bytes.data(), now);  // Its own echo must not be forwarded back.
   return queue_frame(frame, now);
 }
-void Mesh::ack(Inbound& r, std::uint64_t now) {
-  if (!r.complete || r.destination == kBroadcast || now < r.next_ack)
+// Finds a place for a new message. When all are taken, an unfinished message can lose its place, so
+// that neither one sender nor messages that never finish can keep everyone else out:
+//   1. one spoiled by a conflicting fragment;
+//   2. the most stalled one of the sender holding the most, if the new sender would hold fewer;
+//   3. the most stalled one, once it has waited long enough that its sender has likely gone.
+// Otherwise the new message waits for a later round. Taking places from messages that are still
+// arriving would leave none of them finished on a busy network.
+Inbound* Mesh::place(const Packet& p, std::uint64_t now) {
+  if (p.count == 1 && !in_[0].used)
+    return &in_[0];
+  const auto held = [this](std::uint64_t origin) {
+    std::size_t n = 0;
+    for (std::size_t i = 1; i < in_.size(); ++i)
+      n += in_[i].used && in_[i].key.origin == origin;
+    return n;
+  };
+  Inbound *spoiled = nullptr, *stalled = nullptr, *crowded = nullptr;
+  std::size_t most = 0;
+  for (std::size_t i = 1; i < in_.size(); ++i) {
+    auto& r = in_[i];
+    if (!r.used)
+      return &r;
+    if (r.complete)
+      continue;
+    if (r.poisoned)
+      spoiled = &r;
+    if (!stalled || r.progress < stalled->progress)
+      stalled = &r;
+    const auto n = held(r.key.origin);
+    if (n > most || (n == most && r.progress < crowded->progress)) {
+      most = n;
+      crowded = &r;
+    }
+  }
+  if (spoiled)
+    return spoiled;
+  if (crowded && most > held(p.key.origin) + 1)
+    return crowded;
+  return stalled && now - stalled->progress >= timing().stalled_ms ? stalled : nullptr;
+}
+// Remembers a message as received. When the list is full the oldest goes, so it never keeps a new
+// message out. A repeat of a forgotten one is delivered again, and agents drop it by its ID.
+Finished& Mesh::finish(const Inbound& r, std::uint64_t now) {
+  Finished* slot = &finished_[0];
+  for (auto& f : finished_) {
+    if (!f.used) {
+      slot = &f;
+      break;
+    }
+    if (f.until < slot->until)
+      slot = &f;
+  }
+  *slot = {};
+  slot->used = true;
+  slot->key = r.key;
+  slot->destination = r.destination;
+  slot->channel = r.channel;
+  slot->size = r.size;
+  slot->until = now + timing().complete_ms;
+  return *slot;
+}
+void Mesh::ack(Finished& r, std::uint64_t now) {
+  if (r.destination == kBroadcast || now < r.next_ack)
     return;
   Packet p{};
   p.kind = PacketKind::Ack;
@@ -186,28 +250,34 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
   if (p.kind == PacketKind::Data && p.key.origin == node_)
     return Received::Dropped;
   if (p.kind == PacketKind::Data && (p.destination == node_ || p.destination == kBroadcast)) {
+    for (auto& f : finished_)
+      if (f.used && f.key == p.key) {
+        if (f.destination != p.destination || f.channel != p.channel || f.size != p.total)
+          return Received::Dropped;
+        ack(f, now);
+        return p.destination == node_ ? Received::Handled : relayed();
+      }
     Inbound* record = nullptr;
     for (auto& r : in_)
-      if (r.used && r.key == p.key) {
+      if (r.used && !r.complete && r.key == p.key) {
         record = &r;
         break;
       }
-    if (!record)
-      for (auto& r : in_)
-        if (!r.used) {
-          r = {};
-          r.used = true;
-          r.key = p.key;
-          r.destination = p.destination;
-          r.channel = p.channel;
-          r.size = p.total;
-          r.count = p.count;
-          r.deadline = now + timing().reassembly_ms;
-          record = &r;
-          break;
-        }
-    if (!record)
-      return Received::Dropped;
+    if (!record) {
+      record = place(p, now);
+      // With no place for it here, a message for everyone is still passed on.
+      if (!record)
+        return p.destination == node_ ? Received::Dropped : relayed();
+      *record = {};
+      record->used = true;
+      record->key = p.key;
+      record->destination = p.destination;
+      record->channel = p.channel;
+      record->size = p.total;
+      record->count = p.count;
+      record->deadline = now + timing().reassembly_ms;
+      record->progress = now;
+    }
     auto& r = *record;
     if (r.poisoned || r.destination != p.destination || r.channel != p.channel ||
         r.size != p.total || r.count != p.count)
@@ -215,23 +285,20 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
     auto* target = r.bytes.data() + p.index * kFragmentBytes;
     if (r.received & (1u << p.index)) {
       if (std::memcmp(target, p.bytes.data(), p.size)) {
-        if (!r.complete)
-          r.poisoned = true;
+        r.poisoned = true;
         return Received::Dropped;
       }
-      if (r.complete)
-        ack(r, now);
     } else {
       std::memcpy(target, p.bytes.data(), p.size);
       r.received |= 1u << p.index;
+      r.progress = now;
       if (r.received == (1u << r.count) - 1) {
         if (!valid_message_payload(r.bytes.data(), r.size)) {
           r.poisoned = true;
           return Received::Dropped;
         }
         r.complete = true;
-        r.deadline = now + timing().complete_ms;
-        ack(r, now);
+        ack(finish(r, now), now);
       }
     }
     if (p.destination == node_)

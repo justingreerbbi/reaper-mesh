@@ -98,7 +98,7 @@ foreach(scenario hmac roundtrip relay keys tamper malformed link proofchain wind
 endforeach()
 add_executable(mesh_test tests/mesh_test.cpp)
 target_link_libraries(mesh_test PRIVATE reaper_mesh)
-foreach(scenario relayonly unjoined opaque line loss asymmetric broadcast hops races bounds soak halfduplex)
+foreach(scenario relayonly unjoined opaque line loss asymmetric broadcast hops races bounds places soak halfduplex)
   add_test(NAME mesh_${scenario} COMMAND mesh_test ${scenario})
 endforeach()
 
@@ -142,7 +142,7 @@ endforeach()
 add_executable(mesh_service_test tests/mesh_service_test.cpp app/mesh_service.cpp)
 target_include_directories(mesh_service_test PRIVATE tests/radio_stubs app)
 target_link_libraries(mesh_service_test PRIVATE reaper_device reaper_radio)
-foreach(scenario local gate tx policy discovery privacy noboot identity unset teamrelay rotation detached linktest longrange)
+foreach(scenario local gate tx policy discovery privacy noboot identity unset teamrelay rotation detached linktest burst longrange)
   add_test(NAME mesh_service_${scenario} COMMAND mesh_service_test ${scenario})
 endforeach()
 
@@ -151,7 +151,7 @@ add_executable(mesh_service_shared_test tests/mesh_service_test.cpp app/mesh_ser
 target_include_directories(mesh_service_shared_test PRIVATE tests/radio_stubs app)
 target_link_libraries(mesh_service_shared_test PRIVATE reaper_device reaper_radio)
 target_compile_definitions(mesh_service_shared_test PRIVATE REAPER_OTHER_NETWORKS=1)
-foreach(scenario local gate tx policy discovery privacy noboot identity unset teamrelay rotation detached linktest longrange networks)
+foreach(scenario local gate tx policy discovery privacy noboot identity unset teamrelay rotation detached linktest burst longrange networks)
   add_test(NAME mesh_service_shared_${scenario} COMMAND mesh_service_shared_test ${scenario})
 endforeach()
 
