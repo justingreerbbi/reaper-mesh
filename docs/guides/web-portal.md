@@ -95,6 +95,8 @@ screen.
 
 ## Channels
 
+New to channels? [Private channels](private-channels.md) has the steps. This is what each page holds.
+
 The **+** at the top of Comms starts a channel. **Create a channel** asks for its name, shows its QR code for the
 others to scan, and then **Open conversation** goes to it. **Join with a code** opens the scanner and then the
 channel's conversation. Back returns to Comms at any step. Without a device both are off. With all 8 slots in

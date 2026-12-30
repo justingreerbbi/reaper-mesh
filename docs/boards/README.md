@@ -14,8 +14,7 @@ need, start with [Hardware](../guides/hardware.md).
 | [RAKwireless WisBlock RAK4631](rak4631.md) | Experimental | nRF52840 | SX1262 | A modular low-power node on a WisBlock base board |
 
 **Supported** boards have exchanged messages over the radio with the other boards, on hardware,
-and keep their settings across restarts. The
-V4 is listed as supported by owner decision (D64) before its radio link and Bluetooth tests.
+and keep their settings across restarts.
 **Experimental** boards install and run, but radio
 messaging with the other boards is not verified yet. What has and has not been tested on each board
 is in [Status](../overview/status.md#boards).

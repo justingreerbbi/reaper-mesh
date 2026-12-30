@@ -55,7 +55,7 @@ Put examples under `examples/` at the path of the component they target (for exa
 Write documentation in plain, complete sentences. Do not drop spaces or articles to save tokens
 ("Heltec usb-prototype-8, revision 38", not "Heltec8 revision38").
 
-## Current focus (November 8, 2026)
+## Current focus (December 30, 2026)
 
 - Field qualification comes first: new portal features are paused until three-node relay and
   an outdoor range test pass on hardware (owner direction, November 3). Portal work is limited

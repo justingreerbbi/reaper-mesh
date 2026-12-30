@@ -1,0 +1,126 @@
+# Using the phone app
+
+The Reaper Mesh app connects your phone to your radio over Bluetooth. You write on the phone, and the radio does the
+sending. It needs no account, no internet and no cell signal. Only the map pictures come from the internet.
+
+**Get it:** the iPhone app is on the [App Store](https://apps.apple.com/us/app/reaper-mesh/id6832375918). Android is
+coming. This page describes the newest version, so if something is missing in yours, check for an update.
+
+You also need a radio with Reaper Mesh on it. [Your first message with two radios](first-message.md) starts from the
+beginning. To look around without one, tap **Try the demo** on the first screen.
+
+<p align="center">
+  <img src="../assets/screenshots/mobile-app.png" alt="Five screens of the app: Comms, Map, Nodes, Device and radio settings." width="100%">
+</p>
+<p align="center"><sub>Some menus have changed since these pictures were taken.</sub></p>
+
+## Pair your radio
+
+1. Hold the radio's **main button for 5 seconds**. Its [page](../boards/README.md) says which button that is.
+2. In the app, tap **Search for devices** and pick the name on the radio's screen, such as Reaper-1A2B.
+3. Type the 6-digit passkey from the radio's screen.
+
+**If your radio has no screen,** like the T1000-E and RAK4631, plug it into a computer and connect to it in the
+[web app](https://reapermesh.com/web/). Choose **Device → Bluetooth → Start pairing**. The passkey shows on that page.
+
+You only do this once. After that the app connects by itself when the radio is near.
+
+## Finish setting up a new radio
+
+If the radio can't send yet, the app shows **Finish setting up**. Tap it and follow the steps:
+
+1. **Region:** choose **US**. Other regions aren't supported yet.
+2. **Radio network:** choose **Use Open mode** to talk to anyone nearby, or create or join a team. Hold the radio's
+   main button for 5 seconds first. It then allows the change for 2 minutes.
+3. **Radio mode:** choose **Mesh**.
+
+Settings are saved when you tap **Save**.
+
+## The four tabs
+
+| Tab | What you do there |
+| --- | --- |
+| **Comms** | Read and write messages, make channels and join them |
+| **Map** | See who shares their position, drop points, draw areas and measure |
+| **Nodes** | See whose radio yours has heard, when, and how far away. **Discover** asks who is in range |
+| **Device** | See how your radio is doing, and change every setting |
+
+Turn the phone on its side for a two-column layout. **Device → This app → Screen orientation** can lock it, for a
+phone on a mount.
+
+## Messages
+
+- **Public** reaches everyone nearby, and anyone can read it.
+- **Private channels** are for your group. Tap **+** in **Comms**. See [Private channels](private-channels.md).
+- **Direct messages** are for one person, and always private. Open **Nodes** and tap **Message**.
+- **Quick phrases** such as *Need help* or *All clear* sit above the message box. Tap once to choose and again to send.
+
+Each message shows how far it got:
+
+| State | Meaning |
+| --- | --- |
+| **Waiting for Sam's key** | A direct message can't go out yet. Sam needs their app open and connected to their radio. It then goes out by itself |
+| **Broadcast sent** | Your radio sent a channel message. Nobody confirms those |
+| **Sent, but not confirmed** | Your radio sent a direct message and no answer came. They may be out of range |
+| **Reached their radio** | For a direct message, the other radio has it |
+| **Delivered** | The other person's app has opened it. It doesn't mean they have read it |
+| **Failed** | It couldn't be sent. The reason is next to it |
+| **Outcome unknown** | The link to your radio dropped before the result came. **Check** asks the radio, and never sends twice |
+
+**Send again** makes a new message. More about direct messages is in [Security and privacy](security.md#direct-messages).
+
+## Notifications
+
+Messages can arrive while you use another app or the screen is off, as long as the phone stays connected to the radio.
+They stop if you close the app completely. **Device → This app → Message notifications** chooses what shows: nothing,
+the sender only, or the full text.
+
+If the phone was away for a while, the radio keeps only its latest messages. The app tells you when some were missed.
+
+## Sharing where you are
+
+There are two ways, and both are off until you turn them on:
+
+- **Device → Share my location** sends it, encrypted, to up to four people and private channels you choose. Pick how
+  exact it is and for how long. It updates while the app is open on screen, and pauses in the background.
+- **Device → Position** has the radio announce it. On Open mode, anyone in range can see it. On a team, the
+  whole team can.
+
+Anyone who receives your location can keep it after you stop.
+
+## Maps without internet
+
+Look over the area you need while you are still online, at the zoom levels you will use. The app keeps up to 512 MB of
+what you have viewed. Messages, positions and your saved points work without the map pictures.
+
+## Using one radio with a phone and a computer
+
+Both can use the same radio, but each has its own keys and messages. The first time, copy your private message key from
+one to the other: **Device → Private messages → Show private key**, then scan it on the other one. Never photograph or
+send that code. Scan each private channel's code in both.
+
+## A new phone, or starting over
+
+Everything is encrypted on your phone and is **not backed up**. Before you change phones, copy your private message
+key as above, and have your channel codes at hand.
+
+**Device → This app → Erase everything on this phone** deletes messages, keys and maps from the phone. It doesn't
+erase the radio or what other people have received.
+
+## If something looks wrong
+
+| Problem | Try this |
+| --- | --- |
+| The radio isn't found | Hold its main button for 5 seconds again, and stay close. Check that Bluetooth is on and allowed for the app |
+| Pairing fails, or it was paired before | Forget the radio in the phone's Bluetooth settings, then pair again |
+| Nobody gets your messages | Everyone needs the same **Range** (in **Device → Radio**) and the same **Radio network** |
+| **Nodes** is empty | Tap **Discover**. Radios answer only if their owner turned on **Reply to discovery** |
+| A setting won't save | Something else changed the radio first. Tap **Load latest** and try again |
+
+## Not in the phone app yet
+
+- The switch for [Meshtastic and MeshCore on Public](meshtastic-and-meshcore.md). Use the web app.
+- Installing firmware. Use the [installer](https://reapermesh.com/flash/) on a computer.
+
+More help is on the [support page](https://reapermesh.com/support/). To build your own app, see
+[Build a mobile app](mobile-apps.md).

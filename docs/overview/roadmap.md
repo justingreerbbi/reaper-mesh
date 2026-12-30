@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: November 8, 2026. This is the list of what comes next, in order. Finished work
+Last updated: December 30, 2026. This is the list of what comes next, in order. Finished work
 is removed from this page; see [Status](status.md) for what works today and the
 [changelog](changelog.md) for when it shipped.
 
@@ -77,9 +77,11 @@ When Google Play approves the Android app, replace its "Coming soon" button on t
   installs on Windows and Linux.
 - **T1000-E (D57):** radio links with the ESP32 boards, Bluetooth pairing, the LED, button and
   battery voltage on the owner's unit; then a CI build so the live installer serves it.
-- **Heltec V4 (D64):** on the owner's unit, an install from the installer page, a portal session, the
-  screen, button, LED, battery and Bluetooth; the cause of its USB link hanging during repeated
-  reconnects; then radio links with the other boards and a measurement of its output power.
+- **Heltec V4 (D64):** on the owner's unit, an install from the installer page, the screen pages, button
+  gestures, LED and battery; the cause of its USB link hanging; radio links with boards
+  other than the T-Beam, and a measurement of its output power.
+- **Meshtastic and MeshCore on Public (D75):** the switch, warning and labels in the phone app, and boards
+  other than the V4. Passing these messages on to other boards is an open question.
 - **RAK4631 (D62):** an install from the installer page, radio links with the other boards,
   Bluetooth pairing and the LED on the owner's unit; battery voltage once its divider is checked
   against a meter.

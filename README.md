@@ -5,7 +5,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-27591A?style=flat-square&labelColor=0c0e0b" alt="License: Apache 2.0"></a>
   <a href="https://github.com/justingreerbbi/reaper-mesh/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/justingreerbbi/reaper-mesh/checks.yml?branch=main&style=flat-square&labelColor=0c0e0b&label=checks" alt="Checks"></a>
-  <a href="docs/overview/changelog.md"><img src="https://img.shields.io/badge/firmware-v0.11.1-27591A?style=flat-square&labelColor=0c0e0b" alt="Firmware v0.11.1"></a>
+  <a href="docs/overview/changelog.md"><img src="https://img.shields.io/badge/firmware-v0.13.1-27591A?style=flat-square&labelColor=0c0e0b" alt="Firmware v0.13.1"></a>
   <a href="docs/overview/status.md"><img src="https://img.shields.io/badge/status-prototype-B57A1E?style=flat-square&labelColor=0c0e0b" alt="Status: prototype"></a>
 </p>
 
@@ -48,11 +48,11 @@ the apps instead of the firmware, so your radios rarely need updating.
 ## Why Reaper Mesh
 
 - **Works off the grid.** Radio to radio, with no towers, Wi-Fi or servers in between.
-- **Honest delivery.** Every message shows *queued*, *transmitted*, *delivered*, *failed* or
-  *unknown*, and nothing is ever marked delivered unless the other radio confirmed it.
+- **Honest delivery.** Every message shows how far it really got. A direct message says *Reached
+  their radio* when the other radio confirms it, and *Delivered* only once their app has opened it.
 - **Never sends twice.** If a link drops mid-send, the app asks the radio what happened instead
   of guessing or resending.
-- **Private when you need it.** Encrypted channels keep message text between key holders, and
+- **Private when you need it.** Direct messages are always private. Encrypted channels keep message text between key holders, and
   team networks keep outsiders from reading, sending or relaying on your network.
 - **Cheap, open hardware.** Runs on low-cost LoRa boards from several makers; see the
   [board list](docs/boards/README.md).
@@ -92,7 +92,8 @@ flowchart LR
    radio only ever sees scrambled bytes.
 2. **Your radio sends it** over LoRa, within an airtime budget so no one floods the channel.
 3. **Other radios relay it** a limited number of hops if needed.
-4. **Their radio confirms receipt**, and your app shows it as delivered.
+4. **Their radio confirms a direct message**, and your app shows *Reached their radio*, then
+   *Delivered* once their app has opened it.
 
 The app and the radio speak an open, documented [protocol](docs/reference/protocol.md). The full
 picture, in plain language, is in **[How Reaper Mesh works](docs/overview/how-it-works.md)**.
@@ -104,14 +105,18 @@ picture, in plain language, is in **[How Reaper Mesh works](docs/overview/how-it
 | Status | Feature | What you get |
 | :---: | --- | --- |
 | ✅ | **Messaging** | Text up to 1,024 bytes, direct and channel, with acknowledgments |
-| ✅ | **Channels** | Up to 8 per radio, shared by QR code |
+| ✅ | **Private direct messages** | Only you and the other person's app can read them, with nothing to set up |
+| ✅ | **Channels** | Up to 8 per radio, shared by QR code. [Make a private one](docs/guides/private-channels.md) |
 | ✅ | **Channel encryption** | XChaCha20-Poly1305, keys kept only in the apps |
 | ✅ | **Team networks** | Private radio networks with automatic key rotation |
 | ✅ | **Discovery and positions** | See who is nearby, when they were heard and where they are |
 | ✅ | **Map** | Points, areas, measuring and shared map items, with MGRS |
+| ✅ | **Field test** | Measures how far your radio reaches while you walk or drive |
 | ✅ | **Bluetooth and USB** | Pair a phone or browser with a passkey shown on the radio |
 | ✅ | **On-device screen** | Status pages, button controls, battery and a status light |
 | 🧪 | **Public with Meshtastic and MeshCore** | Optional, on the Heltec V4, and off by default. [What it does and what it costs](docs/guides/meshtastic-and-meshcore.md) |
+| 🧪 | **Private location sharing** | Share where you are, encrypted, with people and private channels you choose |
+| 🧪 | **Desktop app** | The web app and installer for macOS, Windows and Linux. [Get it](docs/guides/desktop-app.md) |
 | 🧪 | **Relaying through a third radio** | Passes with three radios on a desk; separated radios next |
 | 🧪 | **Range and long-run testing** | Planned field tests; see the [roadmap](docs/overview/roadmap.md) |
 | 🔜 | **GPS, sleep modes, code plugins, EU band** | On the [roadmap](docs/overview/roadmap.md) |
@@ -153,7 +158,7 @@ recover. The [Getting started guide](docs/guides/getting-started.md) walks you t
    Prefer to build it yourself? See [Flashing firmware](docs/guides/flashing-firmware.md).
 3. **Connect** each board in the **[web app](https://reapermesh.com/web/)** over USB, and follow
    **Finish setting up** on the **Device** tab: region, Mesh mode and a radio network.
-4. **Say hello.** Messages show as delivered when the other radio confirms them.
+4. **Say hello.** [Your first message with two radios](docs/guides/first-message.md) walks you through every step.
 
 > [!WARNING]
 > Always attach the antenna before transmitting. Reaper Mesh supports the **US 915 MHz** band
@@ -181,8 +186,11 @@ next is in the [Roadmap](docs/overview/roadmap.md).
 | --- | --- |
 | Understand what Reaper Mesh is | [How Reaper Mesh works](docs/overview/how-it-works.md) |
 | Try it without hardware | [Getting started](docs/guides/getting-started.md) |
+| Send a first message with two radios | [Your first message](docs/guides/first-message.md) |
+| Use the phone app | [Using the phone app](docs/guides/phone-app.md) |
+| Make a private group | [Private channels](docs/guides/private-channels.md) |
 | Choose and flash a board | [Hardware](docs/guides/hardware.md) · [Firmware installer](https://reapermesh.com/flash/) · [Flashing firmware](docs/guides/flashing-firmware.md) |
-| Use the app day to day | [Web portal](docs/guides/web-portal.md) · [Security and privacy](docs/guides/security.md) |
+| Use the web app day to day | [Web portal](docs/guides/web-portal.md) · [Security and privacy](docs/guides/security.md) |
 | Talk to people on Meshtastic or MeshCore | [Public with Meshtastic and MeshCore](docs/guides/meshtastic-and-meshcore.md) |
 | Extend the map | [Plugins](docs/guides/plugins.md) |
 | Build my own app | [Build a mobile app](docs/guides/mobile-apps.md) · [Protocol](docs/reference/protocol.md) |

@@ -42,7 +42,7 @@ settings: the app shows a copy and can only change them through checked, all-or-
 5. **The destination board receives it,** reassembles it and stores it in its inbox. For a
    direct message it sends back an acknowledgment.
 6. **The other person's app reads the inbox,** decrypts the message if it has the key, and
-   shows it.
+   shows it. For a direct message it also tells your app that it was opened.
 
 Every message shows exactly how far it got. Reaper Mesh never guesses or rounds up:
 
@@ -50,7 +50,8 @@ Every message shows exactly how far it got. Reaper Mesh never guesses or rounds 
 | --- | --- |
 | **Queued** | Your board accepted the message and is waiting to send it |
 | **Transmitted** | Your board sent every fragment over the air. This is not delivery |
-| **Delivered** (acknowledged) | The destination board received the whole message. It does not mean anyone has read it |
+| **Reached their radio** | For a direct message, the destination board has the whole message |
+| **Delivered** | For a direct message, the other person's app has opened it. It does not mean they have read it |
 | **Failed** | It could not be sent or no acknowledgment arrived in time |
 | **Unknown** | The link was lost before the result was known. The app checks later and never resends on its own |
 
@@ -63,7 +64,9 @@ Details: [Messaging](../reference/messaging.md), [Protocol](../reference/protoco
 ## Channels, teams and encryption
 
 - **Channels** are like group chats. Every board has the permanent **Public** channel and can
-  join up to seven more. You create a channel in the app and share it with a QR code.
+  join up to seven more. You create a channel in the app and share it with a QR code. See
+  [Private channels](../guides/private-channels.md).
+- **Direct messages** are for one person. They are always encrypted, so only the two apps can read them.
 - **Encrypted channels** keep message text private. The key lives only in the apps, never on
   the boards, and is shared with the channel's QR code.
 - **Team networks** go further: radios outside your team cannot read, send or even relay your
@@ -79,8 +82,9 @@ Who can read what, how to set each one up, and their honest limits are in
   the app can list everyone it has heard, when and how far away.
 - **Position sharing** lets a node include a fixed location (or the phone's location) in those
   announcements, so others can see it on the map.
+- **Private location sharing** sends your location, encrypted, only to people and private channels you choose.
 
-Both are off until you turn them on. A node that does not answer is not necessarily offline;
+All are off until you turn them on. A node that does not answer is not necessarily offline;
 it may be out of range or have replies turned off. Details:
 [Discovery and position](../reference/discovery.md).
 

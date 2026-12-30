@@ -2,7 +2,7 @@
 
 A mobile app is an *agent*: an app that talks to a Reaper Mesh board. The official Reaper Mesh
 mobile app (React Native, iOS and Android) is developed in its own repository (decision D48), so
-its test results are recorded there, not here. This guide is for anyone building or maintaining
+its test results are recorded there, not here. To use the app, see [Using the phone app](phone-app.md). This guide is for anyone building or maintaining
 an app: how it connects to a board and the rules it must follow. Exact contracts are in
 [Bluetooth link](../reference/bluetooth.md) and [Protocol](../reference/protocol.md).
 

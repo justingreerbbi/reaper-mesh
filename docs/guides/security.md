@@ -60,15 +60,9 @@ relay it.
 
 Channel encryption keeps message text private between the people who have the channel's key.
 
-**Set it up:**
-
-1. In **Comms**, select **+** and then **Create a channel**, or use **Device → Channels**. Create it with **Encrypt this channel** on (the default),
-   or open an existing channel and select **Create a key**. If other people already encrypt the
-   channel, scan their code instead. The app does not offer **Create a key** there, because a new key
-   would not match theirs.
-2. A channel made from Comms shows its code straight away. Otherwise select **Share**. The QR code is an `RMCH1` invite with the channel's ID, name and key.
-3. Others select **+** and then **Join with a code**, or **Scan a channel QR code** in Device. The key is saved before the channel reaches their
-   board, so nobody ends up half-joined.
+**Set it up:** [Private channels](private-channels.md) has the steps to make, join and leave one. The QR code is an
+`RMCH1` invite with the channel's ID, name and key. When someone scans it, the key is saved before the channel reaches
+their board, so nobody ends up half-joined.
 
 Public has no code, because every board already has it and it has no key. Treat every code as a secret: anyone who sees it, even in a photo, can read the channel.
 

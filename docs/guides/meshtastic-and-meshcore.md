@@ -86,7 +86,7 @@ See [Security and privacy](security.md) for what protects your other messages.
 - **Passing messages on.** Your board does not relay messages from the other networks, to Reaper Mesh boards or on
   their own networks. Only a board with the switch on hears them.
 - **Joining the two networks.** Messages from Meshtastic are not sent to MeshCore, or the other way round.
-- **Delivery receipts.** *Transmitted* means your radio sent it. Nobody confirms a Public message.
+- **Delivery receipts.** *Broadcast sent* means your radio sent it. Nobody confirms a Public message.
 - **Other channels, or a changed key.** Only the two default public channels work.
 
 ## If something looks wrong

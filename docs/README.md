@@ -6,7 +6,8 @@
 
 <p align="center">
   Everything about using, understanding and building Reaper Mesh.<br>
-  New here? Start with <a href="overview/how-it-works.md"><strong>How Reaper Mesh works</strong></a>.
+  New here? Start with <a href="overview/how-it-works.md"><strong>How Reaper Mesh works</strong></a>.<br>
+  Have two radios? Go to <a href="guides/first-message.md"><strong>Your first message</strong></a>.
 </p>
 
 ---
@@ -24,6 +25,9 @@
 
 | Document | What it covers |
 | --- | --- |
+| [Your first message with two radios](guides/first-message.md) | From two new boards to two people texting each other |
+| [Using the phone app](guides/phone-app.md) | Pair your radio, and send messages, share your location and use the map from a phone |
+| [Private channels](guides/private-channels.md) | Make a group chat only your people can read, and let them join |
 | [Getting started](guides/getting-started.md) | Run the web portal with a simulated device, no hardware needed |
 | [Hardware](guides/hardware.md) | What you need, and the rules every board shares |
 | [Boards](boards/README.md) | Every supported board, with a page each: buying, using and developer details |
@@ -59,7 +63,7 @@
 | [Development and CI](contributing/development.md) | Toolchain, checks, formatting and continuous integration |
 | [Commits and pull requests](contributing/commits-and-prs.md) | Commit format, signing, branch names and the pull request checklist |
 | [Architecture and standards](contributing/plan.md) | Repository layout, architecture, product requirements and test standards |
-| [Decisions](contributing/decisions.md) | Every design decision (`D1`–`D65`) and the open questions |
+| [Decisions](contributing/decisions.md) | Every design decision (`D1`–`D76`) and the open questions |
 | [Releases](contributing/releases.md) | How to cut a release and what the release workflow publishes |
 | [Adding a board](contributing/adding-a-board.md) | Everything a new board touches, and how it is qualified |
 | [Field qualification plan](contributing/field-qualification.md) | Relay, range, power-loss and soak test procedures |

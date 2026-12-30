@@ -1,7 +1,8 @@
 # Getting started
 
 You can try Reaper Mesh with **no radio hardware at all**. The web portal includes a simulated
-device that speaks the real protocol, so it behaves just as it would with a board plugged in.
+device that speaks the real protocol, so it behaves just as it would with a board plugged in. If you
+have radios already, go to [Your first message with two radios](first-message.md).
 
 ## Fastest: try it online
 
@@ -47,7 +48,7 @@ On the connect screen, choose **Use simulated device**. You now have a board wit
 three nodes it has "heard", positions on the map and a few incoming messages. Try:
 
 - **Comms:** open **Alpha 1** and reply. Watch the delivery icon change as the message moves
-  from queued to transmitted to delivered.
+  from queued to *Reached their radio* and then *Delivered*.
 - **Map:** see where nodes report being, drop a point, measure a distance, draw an area.
 - **Nodes:** see who has been heard, when, and how far away.
 - **Device:** browse every setting, from radio power to the team network.
@@ -84,9 +85,7 @@ It is the one command to run before any change. See [Development and CI](../cont
 
 ## Next steps
 
-- **Use real radios:** pick a board in [Hardware](hardware.md), then install the firmware with
-  the [browser installer](https://reapermesh.com/flash/) ([Flashing firmware](flashing-firmware.md) has
-  both ways).
+- **Use real radios:** follow [Your first message with two radios](first-message.md).
 - **Learn the portal:** [Web portal guide](web-portal.md).
 - **Reach people on Meshtastic or MeshCore:** [Public with Meshtastic and MeshCore](meshtastic-and-meshcore.md).
 - **Understand the system:** [How Reaper Mesh works](../overview/how-it-works.md).
