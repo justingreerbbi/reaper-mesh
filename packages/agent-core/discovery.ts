@@ -23,6 +23,8 @@ type Attempt = {
   replies: number;
   sequence: number;
 };
+/** After the device stops answering, how long to wait before asking for its node list again. */
+export const NODES_RETRY_MS = 5000;
 /** Separate node snapshots/request namespace. Never retries a discovery mutation. */
 export class Discovery {
   readonly incarnation: string;
@@ -41,6 +43,8 @@ export class Discovery {
   #until = 0;
   last: Attempt | undefined;
   error: string | undefined;
+  /** The error is only that the device stopped answering, so it is asked again. */
+  #stalled = false;
   constructor(owner: string) {
     this.incarnation = owner;
   }
@@ -131,6 +135,7 @@ export class Discovery {
         this.#displayDevice = context.device;
       }
       this.#context = context;
+      this.#stalled = false;
       this.error = undefined;
     }
     if (!context) return packets;
@@ -142,12 +147,17 @@ export class Discovery {
           packets.push({ type: 'discover', boot: context.boot, id: this.last.id, action: 0 });
       }
     }
-    if (this.error) return packets;
+    if (this.error && !this.#stalled) return packets;
     if (this.#pending) {
       if (now >= this.#pending.deadline) {
         if (this.#pending.attempts >= 3) {
-          this.error = 'node snapshot timed out; reconnect to retry';
+          this.error =
+            'The device is not answering, so this list may be out of date. Trying again.';
+          this.#stalled = true;
           this.#pending = undefined;
+          this.#partial = [];
+          this.#generation = this.#cursor = 0;
+          this.#next = now + NODES_RETRY_MS;
         } else {
           this.#pending.attempts++;
           this.#pending.deadline = now + 1000;
@@ -156,6 +166,7 @@ export class Discovery {
       }
     } else if (now >= this.#next) {
       if (this.#request === 0xffffffff) {
+        this.#stalled = false;
         this.error = 'node request counter exhausted';
         return packets;
       }
@@ -281,6 +292,8 @@ export class Discovery {
       );
       this.#cursor++;
     } else return;
+    this.#stalled = false;
+    this.error = undefined;
     this.#pending = undefined;
     this.#next = now;
     if (this.#cursor === this.#total) {

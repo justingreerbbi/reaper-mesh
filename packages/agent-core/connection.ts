@@ -98,6 +98,7 @@ export class Connection {
       discovery: this.discovery.exportState(),
       messages: this.messaging.exportState(),
       received: this.inbox.history,
+      inboxSeen: this.inbox.exportSeen(),
     };
   }
   static fromJournal(value: unknown) {
@@ -108,6 +109,7 @@ export class Connection {
     connection.commands.restoreState(state.commands);
     connection.messaging.restoreState(state.messages);
     connection.inbox.restoreHistory(state.received);
+    if (state.inboxSeen !== undefined) connection.inbox.restoreSeen(state.inboxSeen);
     const mapping = new Map<string, string>();
     for (const raw of recovery.list(state.commandDevices)) {
       const item = recovery.object(raw);
@@ -131,6 +133,11 @@ export class Connection {
   }
   forgetReceived(device: string, origin: string, messageId: string) {
     if (this.inbox.forget(device, origin, messageId)) this.#checkpoint();
+  }
+  /** The person has been told that messages were missed. */
+  dismissInboxGap() {
+    this.inbox.clearGap();
+    this.#checkpoint();
   }
   forgetMessage(id: string) {
     this.messaging.forget(id);

@@ -27,6 +27,12 @@ export type Fix = Readonly<{
 /** Older than this, a fix says nothing about where this computer is now. */
 export const FIX_STALE_MS = 10000;
 
+/**
+ * How long a computer that reports no movement counts as still being where it was. It outlasts the
+ * refresh below, which is the only news while standing still.
+ */
+const STILL_MS = 120000;
+
 /** A computer that isn't moving gets no new fixes from the service, so it is asked this often. */
 const REFRESH_MS = 60000;
 
@@ -48,6 +54,13 @@ export function onLocationChange(callback: () => void) {
 export function currentFix(maxAgeMs = FIX_STALE_MS, now = Date.now()) {
   return latest && Math.abs(now - latest.at) <= maxAgeMs ? latest : undefined;
 }
+/**
+ * Where this computer is, allowing for standing still. The browser reports a position only when it
+ * changes, so silence means it hasn't moved. A USB GPS reports all the time, so its silence means the
+ * position was lost.
+ */
+export const currentPlace = () =>
+  currentFix(preferences.locationSource === 'gps' ? FIX_STALE_MS : STILL_MS);
 /** Why there is no location, for example a refused permission. Empty when there is no problem. */
 export const locationProblem = () => problem;
 

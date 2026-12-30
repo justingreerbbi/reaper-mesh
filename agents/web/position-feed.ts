@@ -55,9 +55,10 @@ const FOLLOW_LIMIT = 16;
 type FollowStore = Pick<Storage, 'getItem' | 'setItem'>;
 
 /** Unreadable or damaged storage means no board is followed. */
-export function followedDevices(store: Pick<Storage, 'getItem'>): string[] {
+export const followedDevices = (store: Pick<Storage, 'getItem'>) => readList(store, FOLLOW_KEY);
+function readList(store: Pick<Storage, 'getItem'>, key: string): string[] {
   try {
-    const saved: unknown = JSON.parse(store.getItem(FOLLOW_KEY) ?? '[]');
+    const saved: unknown = JSON.parse(store.getItem(key) ?? '[]');
     return Array.isArray(saved) ? saved.filter(item => typeof item === 'string') : [];
   } catch {
     return [];
@@ -67,7 +68,24 @@ export function followedDevices(store: Pick<Storage, 'getItem'>): string[] {
 export function followsBrowser(store: Pick<Storage, 'getItem'>, device: string | undefined) {
   return !!device && followedDevices(store).includes(device);
 }
+/**
+ * Chosen boards that haven't been seen sharing yet. Only these may have sharing turned on. Any other
+ * board that isn't sharing had it turned off somewhere else, and off wins.
+ */
+export const STARTING_KEY = 'reaper-mesh.position-starting.v1';
+export const STOPPED_FOLLOWING =
+  "Location sharing was turned off on this device, so this browser stopped updating it. To start again, choose This browser in the device's Position settings.";
+function setStarting(store: FollowStore, device: string, starting: boolean) {
+  const devices = readList(store, STARTING_KEY);
+  if (devices.includes(device) === starting) return;
+  const others = devices.filter(item => item !== device);
+  store.setItem(
+    STARTING_KEY,
+    JSON.stringify((starting ? [...others, device] : others).slice(-FOLLOW_LIMIT)),
+  );
+}
 export function setFollowsBrowser(store: FollowStore, device: string, follows: boolean) {
+  setStarting(store, device, follows);
   const devices = followedDevices(store);
   if (devices.includes(device) === follows) return;
   const others = devices.filter(item => item !== device);
@@ -75,6 +93,25 @@ export function setFollowsBrowser(store: FollowStore, device: string, follows: b
     FOLLOW_KEY,
     JSON.stringify((follows ? [...others, device] : others).slice(-FOLLOW_LIMIT)),
   );
+}
+
+/**
+ * Stops following a board whose sharing was turned off somewhere else, such as in the phone app.
+ * Returns true when it did, so the person can be told. Call it before `followUpdate`.
+ */
+export function stoppedElsewhere(model: ConfigModel, store: FollowStore) {
+  const { connection } = model.adapter;
+  const { sync } = connection;
+  const { device } = connection;
+  const saved = sync.config?.position;
+  if (sync.state !== 'ready' || !device || !saved || !followsBrowser(store, device)) return false;
+  if (saved.source === 1 && saved.share) {
+    setStarting(store, device, false);
+    return false;
+  }
+  if (readList(store, STARTING_KEY).includes(device)) return false;
+  setFollowsBrowser(store, device, false);
+  return true;
 }
 
 /**

@@ -255,7 +255,7 @@ export function confirmSheet(options: {
   setBusy(false);
   ok.classList.toggle('danger', !!options.danger);
   ok.classList.toggle('primary', !options.danger);
-  cancel.textContent = options.cancel ?? 'Keep';
+  cancel.textContent = options.cancel ?? 'Cancel';
   setNotice('confirm-notice', options.blocked, 'warn');
   sheet.showModal();
   return new Promise<boolean>(resolve => {

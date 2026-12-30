@@ -9,7 +9,10 @@ import {
   threadMessages,
   ConversationDrafts,
   deliveryLabel,
+  deliveryOf,
   distinctLabel,
+  otherKeySenders,
+  privacyText,
 } from '../../agents/web/conversations.ts';
 const out = {
   id: 'x:1',
@@ -162,4 +165,35 @@ test('nodes that show the same name also show their IDs, whatever the name hides
   assert.ok(distinctLabel('Alpha 1', peers[0].node, peers).includes(shortNode(peers[0].node)));
   assert.equal(distinctLabel('Bravo', peers[2].node, peers), 'Bravo');
   assert.equal(nodeLabel('\u202e\u200b', peers[2].node), `Node ${shortNode(peers[2].node)}`);
+});
+
+test('a conversation says who can read it', () => {
+  const open = { self: false, encrypted: false, others: false, allowed: true, hasKey: false };
+  assert.match(privacyText(open), /^Not private: anyone in range/);
+  assert.equal(privacyText({ ...open, team: 'Ridge' }), 'Everyone on Ridge can read this');
+  assert.equal(privacyText({ ...open, encrypted: true, hasKey: true, team: 'Ridge' }), 'Encrypted');
+  assert.match(privacyText({ ...open, others: true, allowed: false }), /no key in this browser/);
+  assert.match(privacyText({ ...open, others: true, team: 'Ridge' }), /aren't private/);
+  assert.equal(privacyText({ ...open, self: true }), 'This device');
+});
+test('someone using a different key is named until their messages open again', () => {
+  const from = (origin: string, encryptionState?: string, channel = 0) => ({
+    ...incoming,
+    origin,
+    channel,
+    encryptionState,
+  });
+  const other = 'node-0000000000000003';
+  const rows = [from(other, 'key-needed'), from(incoming.origin, 'decrypted'), from(other)];
+  assert.deepEqual(otherKeySenders(rows, 0), [other]);
+  assert.deepEqual(otherKeySenders(rows, 1), []);
+  assert.deepEqual(otherKeySenders([...rows, from(other, 'decrypted')], 0), []);
+});
+test('an unconfirmed direct message looks different from a sent broadcast, and can go again', () => {
+  const direct = deliveryOf({ ...out, state: 'transmitted' }),
+    broadcast = deliveryOf({ ...out, destination: 'broadcast', state: 'transmitted' });
+  assert.notEqual(direct.icon, broadcast.icon);
+  assert.equal(direct.again, true);
+  assert.equal(broadcast.again, undefined);
+  assert.equal(deliveryOf({ ...out, state: 'acknowledged' }).again, undefined);
 });

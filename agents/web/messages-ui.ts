@@ -30,6 +30,8 @@ import {
   ConversationDrafts,
   channelLabel,
   deliveryOf,
+  otherKeySenders,
+  privacyText,
   type Conversation,
   type Order,
   type Incoming,
@@ -44,6 +46,7 @@ import {
   disposeMessageState,
   encryption,
   encryptionError,
+  keyTimes,
   knownConfig,
   messageState,
   messageStateError,
@@ -58,12 +61,18 @@ import {
 } from './app-state.ts';
 import { element, text } from './dom.ts';
 import { accessDialog, onLocalAppStop } from './access-ui.ts';
-import { channelBlockReason, openChannel, removeChannelFromDevice } from './channels-ui.ts';
+import {
+  askSendUnencrypted,
+  channelBlockReason,
+  openChannel,
+  removeChannelFromDevice,
+} from './channels-ui.ts';
+import { teamOnAir } from './network-ui.ts';
 import { mapWorkspace, selectNode, setSelectedNode } from './map-ui.ts';
-import { currentView, setView } from './nav.ts';
+import { currentView, openPage, setView } from './nav.ts';
 import type { OpenConversation } from './place.ts';
-import { channelSendBlock, sendOver } from './outgoing.ts';
-import { confirmSheet, icon } from './ui.ts';
+import { channelSendBlock, clearTextBlock, looksEncrypted, sendOver } from './outgoing.ts';
+import { confirmSheet, icon, setNotice } from './ui.ts';
 import { alertFor, Announcer, away, show as showAlerts, type Alert } from './notifications.ts';
 
 const deleteDialog = element<HTMLDialogElement>('delete-history');
@@ -112,8 +121,11 @@ let connectAction = () => {};
 let sendError = '';
 
 /** Brevity phrases for gloved hands. Tapping arms one; a second tap sends it. */
-const QUICK_PHRASES = ['Copy', 'Moving', 'Holding', 'At rally', 'Need assist', 'All clear'];
+const QUICK_PHRASES = ['Need help', 'Received', 'Moving', 'Holding', 'At rally', 'All clear'];
 const ARM_MS = 3000;
+
+/** Hidden unencrypted messages the person asked to see. */
+const shownRejected = new Set<string>();
 
 /** Why an encrypted message can't be shown. Its text is never displayed unless it authenticated. */
 const CRYPTO_NOTES: Record<string, string> = {
@@ -121,7 +133,8 @@ const CRYPTO_NOTES: Record<string, string> = {
   invalid: 'Encrypted message that failed its security check. Not shown.',
   replay: 'Duplicate of an earlier encrypted message. Not shown.',
   unsupported: "In a format this app doesn't support. Not shown.",
-  'plaintext-rejected': 'Unencrypted message rejected. This channel requires encryption.',
+  'plaintext-rejected':
+    'Sent without encryption, so it could be from anyone. Hidden because this channel is encrypted.',
   locked: 'Encrypted message. Unlock the app to read it.',
 };
 
@@ -202,6 +215,7 @@ function requestDelete(
 const DELIVERY_ICONS = {
   pending: 'circle-dashed',
   sent: 'circle-check',
+  unconfirmed: 'check',
   done: 'check-check',
   failed: 'circle-alert',
   unknown: 'circle-help',
@@ -322,6 +336,7 @@ function askDelete(row: Conversation) {
       title: `Delete ${row.name}?`,
       body: `Removes this channel from your device, which stops any of its messages waiting to send, and deletes its messages from this browser. Other people keep their copies.${key}`,
       confirm: 'Delete',
+      cancel: 'Keep',
       danger: true,
       blocked: channelBlockReason(),
       run: () => deleteChannel(row),
@@ -337,25 +352,34 @@ function askDelete(row: Conversation) {
   );
 }
 
-export function publicHistoryCount() {
-  return threadIdentities('broadcast', 0).keys.filter(key => !messageState?.deleted(key)).length;
+/** Who can read this conversation. */
+export function privacyOf(destination: string, channel: number) {
+  const hasKey = !!encryption?.hasKey(channel);
+  return privacyText({
+    self: canonicalNode(destination) === canonicalNode(lastDevice ?? ''),
+    encrypted: !!encryption?.isRequired(channel),
+    others: clearText.encryptedByOthers(channel),
+    allowed: clearTextBlock(channel) !== 'encrypted',
+    hasKey,
+    team: teamOnAir(),
+  });
 }
-/**
- * Checks that the Public chat can be cleared and returns the step that clears it, so a caller
- * can do its other work only once clearing cannot be refused.
- */
-export function preparePublicClear() {
-  const { messages, keys, outgoing } = threadIdentities('broadcast', 0);
-  if (keys.length && (!messageState || !recovery.writable))
-    throw Error('This tab cannot change message history.');
-  if (messages.some(m => m.entry?.state === 'receiving'))
-    throw Error('Wait for the current upload before resetting Public.');
-  const connection = current().adapter.connection,
-    source = mode.value;
-  return () => {
-    if (keys.length) forgetMessages(connection, source, keys, outgoing);
-    messageSignature = '';
-  };
+
+/** Channels where someone uses a different key, by channel ID. Filled in as messages are read. */
+const otherKeys = new Map<number, string[]>();
+/** Said when people on a channel use a key this browser can't read. */
+export function otherKeyNotice(channel: number) {
+  const senders = otherKeys.get(channel);
+  if (!senders?.length || !encryption?.hasKey(channel)) return undefined;
+  const who =
+    senders.length === 1
+      ? `${distinctLabel(
+          nodeCache.nodes.find(n => canonicalNode(n.node) === senders[0])?.name,
+          senders[0],
+          nodeCache.nodes,
+        )} uses`
+      : `${senders.length} people here use`;
+  return `${who} a different key, so you can't read each other. Choose one key, and have everyone else scan its QR code.`;
 }
 
 /** Whether encrypted messages sent over Public are still here, such as direct messages. */
@@ -451,6 +475,8 @@ export function renderMessages() {
     currentView() === 'comms' &&
     (innerWidth > 720 || app.classList.contains('has-conversation')) &&
     scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
+  // Before new messages are recorded, so one that comes in with a new key counts as after it.
+  keyTimes.observe(encryption?.requiredChannels ?? []);
   const sources = (['usb', 'demo'] as const).map(source => ({
     source,
     messages: models[source].adapter.connection.inbox.history,
@@ -506,6 +532,10 @@ export function renderMessages() {
   );
   for (const id of new Set(received.map(m => m.channel)))
     if (!encryption?.hasKey(id) && hasEncryptedTraffic(received, id)) clearText.sawEncrypted(id);
+  // Someone who already sends here unencrypted has nothing left to be asked.
+  for (const m of connection.messaging.history)
+    if (!m.payloadHex && clearText.unconfirmed(m.channel, !!encryption?.hasKey(m.channel)))
+      clearText.allow(m.channel);
   const incoming = received.map(m => {
     if (m.payloadHex) {
       const identity = `${mode.value}:${m.device}:${canonicalNode(m.origin)}:${m.messageId}`;
@@ -530,10 +560,15 @@ export function renderMessages() {
         encryptionState: result?.state ?? 'locked',
       };
     }
-    if (encryption?.isRequired(m.channel))
+    const key = receivedKey(mode.value, m);
+    if (
+      encryption?.isRequired(m.channel) &&
+      !keyTimes.before(m.channel, messageState?.rank(key) !== undefined, messageState?.time(key))
+    )
       return {
         ...m,
-        text: 'Unencrypted message rejected',
+        text: 'Unencrypted message, hidden',
+        rejectedText: m.text.startsWith(MAP_PREFIX) ? 'Shared map item' : m.text,
         encryptionState: 'plaintext-rejected',
       };
     return {
@@ -542,6 +577,8 @@ export function renderMessages() {
       text: m.text.startsWith(MAP_PREFIX) ? 'Shared map item' : m.text,
     };
   });
+  for (const id of new Set(received.map(m => m.channel)))
+    otherKeys.set(id, otherKeySenders(incoming, id));
   const knownRadio = knownConfig()?.radio;
   const names = deviceChannels({
     channels: knownRadio?.channels ?? DEFAULT_CHANNELS,
@@ -605,6 +642,10 @@ export function renderMessages() {
     destination.value !== connection.device &&
     !!connection.capabilities?.radioVersion &&
     connection.radioInfo?.reason !== 'ready';
+  const offNetwork =
+    remoteBlocked &&
+    (connection.radioInfo?.reason === 'network-not-chosen' ||
+      connection.radioInfo?.reason === 'team-key-needed');
   text(
     'message-support',
     channelBlock ??
@@ -616,12 +657,19 @@ export function renderMessages() {
             : sendBlockReason
               ? sendBlockReason
               : remoteBlocked
-                ? connection.radioInfo?.reason === 'network-not-chosen' ||
-                  connection.radioInfo?.reason === 'team-key-needed'
-                  ? 'This radio is not on a network yet. Check Device, Radio network.'
+                ? offNetwork
+                  ? 'This radio is not on a network, so it sends nothing yet.'
                   : 'Radio unavailable. Check Device, Radio.'
                 : ''))),
   );
+  const clearBlock = clearTextBlock(selectedChannel);
+  element('message-scan').hidden = !clearBlock;
+  element('message-allow-clear').hidden =
+    !clearBlock || !!encryption?.isRequired(selectedChannel) || !encryption?.unlocked;
+  element('message-network').hidden = !!channelBlock || !ready || !offNetwork;
+  const otherKey = otherKeyNotice(selectedChannel);
+  setNotice('thread-other-key', otherKey, 'warn');
+  element('thread-other-key-scan').hidden = !otherKey;
   const sendBlocked =
     !ready ||
     !!channelBlock ||
@@ -699,7 +747,7 @@ export function renderMessages() {
   const currentRow = rows.find(row => row.key === key);
   text('conversation-title', currentRow?.name ?? (destination.value || 'New conversation'));
   // An SVG element has no `hidden` property, so toggle the attribute.
-  element('conversation-lock').toggleAttribute('hidden', !encryptedRequired);
+  element('conversation-lock').toggleAttribute('hidden', !looksEncrypted(selectedChannel));
   const isChannel = destination.value === 'broadcast';
   element('conversation-channel-settings').hidden = !isChannel;
   element('conversation-show-map').hidden =
@@ -708,15 +756,9 @@ export function renderMessages() {
       ?.position;
   text(
     'conversation-subtitle',
-    encryptedRequired
-      ? isChannel || self
-        ? 'Encrypted'
-        : `Encrypted, to ${shortNode(destination.value)}`
-      : isChannel
-        ? 'Channel broadcast'
-        : self
-          ? 'This device'
-          : `Direct to ${shortNode(destination.value)}, on ${channelLabel(names, selectedChannel)}`,
+    isChannel || self
+      ? privacyOf(destination.value, selectedChannel)
+      : `${shortNode(destination.value)}, on ${channelLabel(names, selectedChannel)} · ${privacyOf(destination.value, selectedChannel)}`,
   );
   text(
     'conversation-empty-text',
@@ -745,7 +787,7 @@ export function renderMessages() {
     badge.hidden = !count;
     badge.setAttribute('aria-label', `${count} unread messages`);
   }
-  const locked = rows.map(row => !!encryption?.isRequired(row.channel));
+  const locked = rows.map(row => looksEncrypted(row.channel));
   const listSignature =
     JSON.stringify(rows) +
     key +
@@ -798,7 +840,7 @@ export function renderMessages() {
           : row.preview;
       content.append(name, preview);
       button.append(icon(row.kind === 'channel' ? 'hash' : 'user'), content);
-      if (encryption?.isRequired(row.channel))
+      if (looksEncrypted(row.channel))
         button.append(icon('lock', { label: 'Encrypted', className: 'row-lock' }));
       const count = lastDevice
         ? unread.filter(m => inConversation(m, lastDevice!, row.destination, row.channel)).length
@@ -846,9 +888,11 @@ export function renderMessages() {
     scope +
     key +
     ready +
+    sendBlocked +
     JSON.stringify(messages) +
     mapWorkspace.messageVersion +
     [...openDelivery].join() +
+    [...shownRejected].join() +
     [...checkResults].join();
   element('conversation-empty').hidden = messages.length > 0;
   if (signature === messageSignature) return;
@@ -898,6 +942,7 @@ export function renderMessages() {
       line.className = 'message-note';
       line.append(icon('lock'), note);
       bubble.append(line);
+      if (m.received?.rejectedText) bubble.append(...rejectedParts(m.key, m.received.rejectedText));
     } else if (mapCard) bubble.append(mapCard);
     else {
       const content = document.createElement('p');
@@ -914,6 +959,7 @@ export function renderMessages() {
         ? receivedKey(mode.value, m.received)
         : sentKey(mode.value, lastDevice!, m.entry!.id),
     );
+    if (m.received?.late) meta.append('Received while disconnected ·');
     if (at !== undefined) {
       const time = document.createElement('time');
       time.dateTime = new Date(at).toISOString();
@@ -966,6 +1012,11 @@ export function renderMessages() {
           detail.append(line);
         }
       }
+      if (!m.mapWire && !note) {
+        if (deliveryOf(entry).again)
+          detail.append(smallButton('Send again', () => sendAgain(m.text), sendBlocked));
+        detail.append(smallButton('Copy', () => void copyMessage(m.text)));
+      }
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'compact';
@@ -981,6 +1032,50 @@ export function renderMessages() {
     requestAnimationFrame(() => {
       scroller.scrollTop = scroller.scrollHeight;
     });
+}
+
+function smallButton(label: string, action: () => void, disabled = false) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'compact';
+  button.textContent = label;
+  button.disabled = disabled;
+  button.addEventListener('click', action);
+  return button;
+}
+
+/** A hidden unencrypted message can still be opened, since it may be a call for help. */
+function rejectedParts(key: string, body: string) {
+  const shown = shownRejected.has(key);
+  const content = document.createElement('p');
+  content.className = 'message-text';
+  content.textContent = body;
+  return [
+    ...(shown ? [content] : []),
+    smallButton(shown ? 'Hide' : 'Show', () => {
+      if (shown) shownRejected.delete(key);
+      else shownRejected.add(key);
+      renderMessages();
+    }),
+  ];
+}
+
+function sendAgain(body: string) {
+  try {
+    sendText(body);
+    clearError();
+  } catch (e) {
+    sendFailed(e);
+  }
+  render();
+}
+
+async function copyMessage(body: string) {
+  try {
+    await navigator.clipboard.writeText(body);
+  } catch {
+    showError('This browser blocked copying.');
+  }
 }
 
 function sendFailed(e: unknown) {
@@ -1064,8 +1159,16 @@ function announce(
 }
 
 export function renderInbox() {
-  // A gap in older messages is reported in Diagnostics, since nothing can be done about it here.
-  text('inbox-status', current().adapter.connection.inbox.error ?? '');
+  const { inbox, capabilities, sync } = current().adapter.connection;
+  const problem = sync.state === 'ready' ? inbox.error : undefined;
+  // The list has it on a wide screen, and the conversation on a narrow one, where the list is hidden.
+  text('inbox-status', problem ?? '');
+  text('inbox-list-status', problem ?? '');
+  element('inbox-gap').hidden = !inbox.gap;
+  text(
+    'inbox-gap-text',
+    `Some messages were missed while disconnected. Your device only keeps the latest ${capabilities?.inboxCapacity ?? 'few'}.`,
+  );
 }
 
 export function initMessages() {
@@ -1114,6 +1217,17 @@ export function initMessages() {
     app.classList.remove('has-conversation'),
   );
   element('conversation-connect').addEventListener('click', () => connectAction());
+  element('inbox-gap-dismiss').addEventListener('click', () => {
+    current().adapter.connection.dismissInboxGap();
+    render();
+  });
+  for (const id of ['message-scan', 'thread-other-key-scan'])
+    element(id).addEventListener('click', () => openPage('channel-scan'));
+  element('message-network').addEventListener('click', () => openPage('network'));
+  element('message-allow-clear').addEventListener(
+    'click',
+    () => void askSendUnencrypted(Number(element<HTMLSelectElement>('message-channel').value)),
+  );
   element('conversation-search').addEventListener('input', renderMessages);
   document.addEventListener('map-message-change', renderMessages);
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-conversation-filter]')) {

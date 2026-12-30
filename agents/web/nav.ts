@@ -50,7 +50,15 @@ export function openPage(target: Page) {
     section.hidden = section.dataset.page !== target;
   document.querySelector<HTMLElement>(`[data-page="${target}"] .page-body`)?.scrollTo({ top: 0 });
   if (currentView() !== 'device') setView('device');
-  if (left !== target) for (const hook of pageHooks) hook(left, target);
+  if (left === target) return;
+  for (const hook of pageHooks) hook(left, target);
+  // The control that was used is hidden now, which would leave a keyboard or screen reader nowhere.
+  const title = document.querySelector<HTMLElement>(
+    `[data-page="${target}"] h1, [data-page="${target}"] h2`,
+  );
+  if (!title) return;
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
 }
 
 export function backPage() {

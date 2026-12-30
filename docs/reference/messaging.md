@@ -68,7 +68,7 @@ The inbox has its own sequence space, separate from configuration revisions.
   the origin, stable message ID, channel ID and chunk metadata. A missing reply identifies an
   evicted or invalid request.
 - The app validates every response, bounds every buffer and only shows complete, valid
-  messages. Read retries stop after three attempts. No inbox operation sends or changes
+  messages. Read retries stop after three attempts, and the app starts over 5 seconds later. No inbox operation sends or changes
   anything.
 - On reconnect to the same board and boot, a completed cursor is kept and a partial read
   restarts from its first chunk. A new boot resets the cursor. Gaps from eviction are shown,

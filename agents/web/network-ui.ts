@@ -169,15 +169,16 @@ function addRadio(role: 'member' | 'relay') {
 
 function chooseOpen() {
   return run(async () => {
-    if (connection().network?.networkMode === 2) {
-      const yes = await confirmSheet({
-        title: 'Move this radio to Open mode?',
-        body: 'It leaves its team, and anyone in range can read what it sends, including positions and who is talking to whom. Messages waiting to send are cancelled.',
-        confirm: 'Use Open mode',
-        danger: true,
-      });
-      if (!yes) return;
-    }
+    const leaving = connection().network?.networkMode === 2;
+    const yes = await confirmSheet({
+      title: leaving ? 'Move this radio to Open mode?' : 'Use Open mode?',
+      body: leaving
+        ? 'It leaves its team, and anyone in range can read what it sends, including positions and who is talking to whom. Messages waiting to send are cancelled.'
+        : 'Your radio can talk to every other radio in Open mode. Anyone in range can read what it sends, including positions and who is talking to whom. Encrypted channels still hide their messages. You can join a team later.',
+      confirm: 'Use Open mode',
+      danger: leaving,
+    });
+    if (!yes) return;
     await command(
       () => adapter().chooseOpenMode(),
       () => connection().network?.networkMode === 1,
@@ -301,7 +302,8 @@ function span(ms: number) {
 function rotationSummary(keys: TeamKeys) {
   const now = Date.now();
   const at = encryption?.teamAdvancedAt ?? now;
-  const age = `Keys last rotated ${span(now - at)} ago, at epoch ${keys.epoch}.`;
+  const age =
+    keys.epoch > 0 ? `Keys last rotated ${span(now - at)} ago.` : "Keys haven't rotated yet.";
   if (keys.epoch >= lastProofEpoch(keys.proofStart)) return `${age} Rotation has stopped.`;
   if (!onThisTeam(keys)) return `${age} The next rotation waits for a radio on this team.`;
   const due = at + keys.rotationHours * 3_600_000 - now;
@@ -438,6 +440,7 @@ function renderPage() {
   const open = element<HTMLButtonElement>('network-open');
   open.hidden = status?.networkMode === 1;
   open.disabled = !canChange;
+  element('network-choices').hidden = status?.networkMode !== 0;
 
   element('team-none').hidden = !!keys;
   element('team-joined').hidden = !keys;
@@ -486,6 +489,12 @@ export function closeTeamSecrets() {
   clearShare();
   proofMemo = undefined;
   if (currentPage() === 'team-share' && isShowing('team-share')) backPage();
+}
+
+/** The team this radio sends to, whose members can all read it. Undefined in Open mode. */
+export function teamOnAir() {
+  const keys = team();
+  return onThisTeam(keys) ? keys!.name : undefined;
 }
 
 /** Whether this radio's network was chosen, and its short name, for the setup steps. */

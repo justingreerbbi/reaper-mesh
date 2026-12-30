@@ -20,6 +20,7 @@ import {
   render,
   showError,
   writableConfig,
+  setError,
 } from './app-state.ts';
 import { LINK_LOST_MESSAGE, saveDraft, settledMessage, type SaveOutcome } from './config-save.ts';
 import { element, text } from './dom.ts';
@@ -34,6 +35,8 @@ import {
   POSITION_SENT_KEY,
   followUpdate,
   followsBrowser,
+  STOPPED_FOLLOWING,
+  stoppedElsewhere,
   type Fix,
 } from './position-feed.ts';
 import { onLocalAppStop } from './access-ui.ts';
@@ -120,6 +123,10 @@ function publishPosition() {
   const model = current();
   const { connection } = model.adapter;
   const { sync } = connection;
+  if (stoppedElsewhere(model, localStorage)) {
+    model.followsBrowser = false;
+    setError(STOPPED_FOLLOWING);
+  }
   const following = followsBrowser(localStorage, connection.device);
   const ready = sync.state === 'ready';
   // The location source runs only while something needs it; this is one.
@@ -564,6 +571,9 @@ export function initSettings() {
     render();
   });
   element('position-fill').addEventListener('click', () => void fillFromBrowser());
+
+  for (const row of document.querySelectorAll<HTMLElement>('[data-section-open]'))
+    row.addEventListener('click', () => openSection(row.dataset.sectionOpen as Section));
 
   element('export-settings').addEventListener('click', () => {
     const { connection } = current().adapter;

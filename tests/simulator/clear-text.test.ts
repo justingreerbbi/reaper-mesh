@@ -44,3 +44,22 @@ test('damaged or read-only storage never lifts the block in this page', () => {
   assert.equal(guard.blocked(1, false), true);
   assert.equal(storage.getItem(CLEAR_TEXT_KEY), '{nope');
 });
+
+test('a channel nobody said is open needs confirming once, and encrypted traffic overrules that', () => {
+  const storage = new MemoryStorage();
+  const guard = new ClearTextGuard(storage);
+  assert.equal(guard.unconfirmed(0, false), false);
+  assert.equal(guard.unconfirmed(7, true), false);
+  assert.equal(guard.unconfirmed(7, false), true);
+  guard.allow(7);
+  const reloaded = new ClearTextGuard(storage);
+  assert.equal(reloaded.unconfirmed(7, false), false);
+  assert.equal(reloaded.encryptedByOthers(7), false);
+  // Knowing a channel was open is not a choice to talk over people who encrypt it.
+  reloaded.sawEncrypted(7);
+  assert.equal(reloaded.blocked(7, false), true);
+  reloaded.allow(7);
+  reloaded.sawEncrypted(7);
+  assert.equal(reloaded.blocked(7, false), false);
+  assert.equal(reloaded.encryptedByOthers(7), true);
+});

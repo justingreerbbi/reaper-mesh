@@ -4,6 +4,7 @@
  * joins the team, and cannot read recordings from before that epoch. Versioned JSON that ignores
  * unknown fields, so later fields can be added.
  */
+import { findCode } from './channel-invite.ts';
 import sodium from 'libsodium-wrappers-sumo';
 import {
   lastProofEpoch,
@@ -121,7 +122,7 @@ export function formatTeamInvite(keys: TeamKeys) {
 
 /** Reads a scanned or pasted code. Throws with a message fit to show the user. */
 export function parseTeamInvite(text: string): TeamKeys {
-  const value = text.trim();
+  const value = findCode(text);
   if (!value.startsWith(TEAM_PREFIX)) throw new Error('A team code starts with RMTEAM2.');
   if (value.length > 2048) throw new Error('This team code is too long.');
   let raw: Record<string, unknown>;

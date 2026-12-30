@@ -16,7 +16,14 @@ export type ReceivedMessage = Readonly<{
   channel: number;
   text: string;
   payloadHex?: string;
+  /** The device already had it when this app connected, so it is older than it looks. */
+  late?: boolean;
 }>;
+/** After the device stops answering, how long to wait before asking again. */
+export const INBOX_RETRY_MS = 5000;
+const MAX_SEEN_DEVICES = 16;
+/** The newest message read from one device since it started. */
+type Seen = Readonly<{ device: string; boot: string; sequence: number }>;
 /**
  * Received messages kept, across every conversation. With 160 sent messages of the largest size this
  * still fits the 1 MiB recovery journal.
@@ -78,8 +85,14 @@ export class InboxReader {
     );
     return this.#history.length !== previous;
   }
+  /** Messages the device dropped before this app could read them. */
   gap = false;
   error: string | undefined;
+  /** The error is only that the device stopped answering, so it is asked again. */
+  #stalled = false;
+  #seen: Seen[] = [];
+  /** The newest message the device had when this session first asked. */
+  #waiting: number | undefined;
   #context: Context | undefined;
   #cursor = 0;
   #latest = 0;
@@ -126,6 +139,7 @@ export class InboxReader {
         channel,
         text,
         ...(payloadHex ? { payloadHex } : {}),
+        ...(item.late === true ? { late: true } : {}),
       });
       if (
         !entry.sequence ||
@@ -141,6 +155,47 @@ export class InboxReader {
       history.push(entry);
     }
     this.#history = history;
+  }
+  exportSeen(): readonly Seen[] {
+    return [...this.#seen];
+  }
+  /** Where reading had got to on each device, so only messages really missed count as a gap. */
+  restoreSeen(value: unknown) {
+    this.#seen = recovery.list(value, MAX_SEEN_DEVICES).map(raw => {
+      const item = recovery.object(raw);
+      return {
+        device: recovery.id(item.device),
+        boot: recovery.id(item.boot),
+        sequence: recovery.u32(item.sequence),
+      };
+    });
+  }
+  /** The person has been told that messages were missed. */
+  clearGap() {
+    this.gap = false;
+  }
+  /**
+   * The newest message known to have been read, or undefined for a device this app never read from:
+   * what it dropped before then was never this app's to miss.
+   */
+  #read(context: Context) {
+    const seen = this.#seen.find(item => item.device === context.device);
+    if (seen) return seen.boot === context.boot ? seen.sequence : 0;
+    const saved = this.#history.filter(item => item.device === context.device);
+    if (!saved.length) return undefined;
+    return saved.reduce(
+      (newest, item) => (item.boot === context.boot ? Math.max(newest, item.sequence) : newest),
+      0,
+    );
+  }
+  #markRead(context: Context, sequence: number) {
+    const read = this.#read(context);
+    const seen = this.#seen.find(item => item.device === context.device);
+    if (seen?.boot === context.boot && read !== undefined && read >= sequence) return;
+    this.#seen = [
+      ...this.#seen.filter(item => item !== seen),
+      { device: context.device, boot: context.boot, sequence: Math.max(sequence, read ?? 0) },
+    ].slice(-MAX_SEEN_DEVICES);
   }
   /** Looks for new messages now rather than at the next poll. */
   wake(now: number) {
@@ -163,19 +218,22 @@ export class InboxReader {
         this.#cursor = this.#latest = 0;
         this.gap = false;
       }
+      this.#waiting = undefined;
       this.#context = { ...context };
       this.#pending = undefined;
       this.#partial = undefined;
       this.#next = now;
-      this.error = undefined;
+      this.#recovered();
     }
     if (context.device !== this.#context.device || context.boot !== this.#context.boot) return;
-    if (this.error) return;
+    if (this.error && !this.#stalled) return;
     if (this.#pending) {
       if (now < this.#pending.deadline) return;
       if (this.#pending.attempts >= 3) {
-        this.error = 'inbox recovery timed out; reconnect to retry';
+        this.error = 'The device is not answering, so new messages may be missing. Trying again.';
+        this.#stalled = true;
         this.#pending = undefined;
+        this.#next = now + INBOX_RETRY_MS;
         return;
       }
       this.#pending.attempts++;
@@ -210,9 +268,10 @@ export class InboxReader {
       session !== this.#context.session ||
       reply.boot !== this.#context.boot ||
       reply.request !== pending.packet.request ||
-      this.error
+      (this.error && !this.#stalled)
     )
       return;
+    this.#recovered();
     if (reply.type === 'inboxHead') {
       if (
         pending.packet.type !== 'inboxQuery' ||
@@ -224,10 +283,13 @@ export class InboxReader {
         this.error = 'device inbox counter moved backwards';
         return;
       }
+      const read = this.#read(this.#context);
       if (reply.oldest && this.#cursor + 1 < reply.oldest) {
-        this.gap = true;
+        if (read !== undefined && read + 1 < reply.oldest) this.gap = true;
         this.#cursor = reply.oldest - 1;
       }
+      this.#markRead(this.#context, this.#cursor);
+      this.#waiting ??= reply.latest;
       this.#latest = reply.latest;
       this.#pending = undefined;
       this.#next = now + (this.#cursor < this.#latest ? 0 : 2000);
@@ -239,7 +301,7 @@ export class InboxReader {
       this.#partial = undefined;
       this.#latest = this.#cursor;
       this.#next = now + 500;
-      this.gap = true;
+      if (reply.sequence > (this.#read(this.#context) ?? 0)) this.gap = true;
       return;
     }
     if (
@@ -322,6 +384,7 @@ export class InboxReader {
               channel: part.channel,
               text: text ?? '',
               ...(payloadHex ? { payloadHex } : {}),
+              ...(part.sequence <= (this.#waiting ?? 0) ? { late: true } : {}),
             }),
           );
         }
@@ -330,10 +393,15 @@ export class InboxReader {
         return;
       }
       this.#cursor = part.sequence;
+      this.#markRead(this.#context, part.sequence);
       this.#partial = undefined;
     }
     this.#pending = undefined;
     this.#next = now + (this.#cursor < this.#latest ? 0 : 2000);
+  }
+  #recovered() {
+    this.#stalled = false;
+    this.error = undefined;
   }
   #time(now: number) {
     if (!Number.isSafeInteger(now) || now < this.#now) throw new Error('invalid monotonic clock');
