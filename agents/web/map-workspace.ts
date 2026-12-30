@@ -155,11 +155,18 @@ export class MapWorkspace {
     map: FieldMap,
     host: Host,
     storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage,
+    /** Runs its argument once the app is unlocked, if the saved map couldn't be read before. */
+    onOpen?: (reload: () => void) => void,
   ) {
     this.map = map;
     this.host = host;
     try {
       this.#store = new MapStore(storage, () => host.writable());
+      onOpen?.(() => {
+        this.#store = new MapStore(storage, () => host.writable());
+        this.#signature = '';
+        this.update();
+      });
     } catch (e) {
       this.#error = `Map storage unavailable: ${String(e)}. Saved data was not changed.`;
     }

@@ -20,6 +20,8 @@ export type Preferences = {
   basemap: 'dark' | 'topo' | 'imagery';
   /** Rejoin the last device when the page opens. */
   connectOnLoad: boolean;
+  /** Sign messages on Public, which lets anyone tell that they come from the same person (D80). */
+  signPublic: boolean;
 };
 
 export const DEFAULT_PREFERENCES: Readonly<Preferences> = Object.freeze({
@@ -33,6 +35,7 @@ export const DEFAULT_PREFERENCES: Readonly<Preferences> = Object.freeze({
   notifications: 'sender',
   basemap: 'dark',
   connectOnLoad: true,
+  signPublic: false,
 });
 
 const ALLOWED: { [K in keyof Preferences]: readonly Preferences[K][] } = {
@@ -46,6 +49,7 @@ const ALLOWED: { [K in keyof Preferences]: readonly Preferences[K][] } = {
   notifications: ['sender', 'full', 'off'],
   basemap: ['dark', 'topo', 'imagery'],
   connectOnLoad: [true, false],
+  signPublic: [true, false],
 };
 
 /** Unknown or damaged saved values fall back to the default, one field at a time. */

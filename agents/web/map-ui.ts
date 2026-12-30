@@ -4,7 +4,15 @@ import {
   DEFAULT_CHANNELS,
   channelList,
 } from '../../packages/protocol/radio-config.ts';
-import { isOpenDirect, isPrivateMessage } from '../../packages/protocol/private-message.ts';
+import {
+  MAX_CHANNEL_TEXT_BYTES,
+  MAX_SIGNED_TEXT_BYTES,
+} from '../../packages/protocol/channel-message.ts';
+import {
+  isOpenDirect,
+  isPrivateMessage,
+  MAX_PRIVATE_TEXT_BYTES,
+} from '../../packages/protocol/private-message.ts';
 import { degrees } from '../../packages/protocol/position-config.ts';
 import { MapWorkspace } from './map-workspace.ts';
 import { BASEMAPS, FieldMap, type MapPoint, type TrailStep } from './map.ts';
@@ -30,6 +38,7 @@ import {
   knownConfig,
   mode,
   nodeCache,
+  placeStorage,
   preferences,
   recovery,
   render,
@@ -37,7 +46,14 @@ import {
 } from './app-state.ts';
 import { element, text } from './dom.ts';
 import { isAppStopped, onLocalAppStop } from './access-ui.ts';
-import { channelSendBlock, encrypts, looksEncrypted, sendOver } from './outgoing.ts';
+import {
+  channelSendBlock,
+  encrypts,
+  isDirect,
+  looksEncrypted,
+  sendOver,
+  signsPublic,
+} from './outgoing.ts';
 import { hexBytes } from './message-state.ts';
 import { chooseConversation, lastDeviceId, privacyOf, shareTargets } from './messages-ui.ts';
 import { knownNodes } from './location-share.ts';
@@ -93,78 +109,90 @@ export function rangeTo(target: LngLat) {
 }
 
 export const fieldMap = new FieldMap(element('map'));
-export const mapWorkspace = new MapWorkspace(fieldMap, {
-  openMap: () => setView('map'),
-  writable: () => recovery.writable && !isAppStopped(),
-  stopped: () => isAppStopped() || app.inert,
-  context: () => {
-    const c = current().adapter.connection;
-    const radio = knownConfig()?.radio;
-    return {
-      channels: channelList({
-        channels: radio?.channels ?? DEFAULT_CHANNELS,
-        channelIds: radio?.channelIds ?? DEFAULT_CHANNEL_IDS,
-      }),
-      ready: c.sync.state === 'ready',
-      device: c.device,
-      source: mode.value,
-      messages: c.inbox.history,
-      sent: c.messaging.history,
-      block: c.messageBlockReason ?? c.messaging.sendBlockReason,
-    };
-  },
-  decode: (payload, identity, messageId) => {
-    const direct = payload.destination !== 'broadcast';
-    if (direct && isPrivateMessage(payload.ciphertext)) {
-      const item = {
-        device: payload.destination,
-        origin: payload.origin,
-        destination: payload.destination,
-        channel: payload.channel,
-        payloadHex: payload.ciphertext,
+export const mapWorkspace = new MapWorkspace(
+  fieldMap,
+  {
+    openMap: () => setView('map'),
+    writable: () => recovery.writable && !isAppStopped(),
+    stopped: () => isAppStopped() || app.inert,
+    context: () => {
+      const c = current().adapter.connection;
+      const radio = knownConfig()?.radio;
+      return {
+        channels: channelList({
+          channels: radio?.channels ?? DEFAULT_CHANNELS,
+          channelIds: radio?.channelIds ?? DEFAULT_CHANNEL_IDS,
+        }),
+        ready: c.sync.state === 'ready',
+        device: c.device,
+        source: mode.value,
+        messages: c.inbox.history,
+        sent: c.messaging.history,
+        block: c.messageBlockReason ?? c.messaging.sendBlockReason,
       };
-      if (!messageId) return currentPrivate().openSaved(item);
-      const opened = currentPrivate().open({ ...item, messageId });
-      return opened.state === 'decrypted' ? opened.text : undefined;
-    }
-    // A direct message that isn't private is never taken in. An item already on the map stays.
-    if (messageId && isOpenDirect(payload.origin, payload.destination, payload.ciphertext))
-      return undefined;
-    if (payload.ciphertext) {
-      const result = encryption?.decrypt(
-        hexBytes(payload.ciphertext),
-        payload.channel,
-        payload.origin,
-        payload.destination,
-        identity,
+    },
+    decode: (payload, identity, messageId) => {
+      const direct = payload.destination !== 'broadcast';
+      if (direct && isPrivateMessage(payload.ciphertext)) {
+        const item = {
+          device: payload.destination,
+          origin: payload.origin,
+          destination: payload.destination,
+          channel: payload.channel,
+          payloadHex: payload.ciphertext,
+        };
+        if (!messageId) return currentPrivate().openSaved(item);
+        const opened = currentPrivate().open({ ...item, messageId });
+        return opened.state === 'decrypted' ? opened.text : undefined;
+      }
+      // A direct message that isn't private is never taken in. An item already on the map stays.
+      if (messageId && isOpenDirect(payload.origin, payload.destination, payload.ciphertext))
+        return undefined;
+      if (payload.ciphertext) {
+        const result = encryption?.decrypt(
+          hexBytes(payload.ciphertext),
+          payload.channel,
+          payload.origin,
+          payload.destination,
+          identity,
+        );
+        return result?.state === 'decrypted' ? result.text : undefined;
+      }
+      return !direct && encrypts(payload.destination, payload.channel) ? undefined : payload.text;
+    },
+    budget: (destination, channel) =>
+      isDirect(destination)
+        ? MAX_PRIVATE_TEXT_BYTES
+        : encrypts(destination, channel)
+          ? MAX_CHANNEL_TEXT_BYTES
+          : signsPublic(destination, channel)
+            ? MAX_SIGNED_TEXT_BYTES
+            : 1024,
+    send: sendOver,
+    sendBlock: channelSendBlock,
+    privacy: row => ({
+      privacy: privacyOf(row.destination, row.channel),
+      locked: looksEncrypted(row.destination, row.channel),
+    }),
+    shareTargets: () => {
+      const device = lastDeviceId();
+      return shareTargets().filter(
+        row => canonicalNode(row.destination) !== canonicalNode(device ?? ''),
       );
-      return result?.state === 'decrypted' ? result.text : undefined;
-    }
-    return !direct && encrypts(payload.destination, payload.channel) ? undefined : payload.text;
+    },
+    range: rangeTo,
+    coordinate: at => formatCoordinate(at, preferences.coordinates),
+    distance: meters => formatDistance(meters, preferences.units),
+    bearing: degrees => formatBearing(degrees, preferences.angles),
+    notify: showMessage,
+    selectedItem: () => {
+      selectedNode = '';
+      fieldMap.select(undefined);
+    },
   },
-  budget: (destination, channel) => (encrypts(destination, channel) ? 950 : 1024),
-  send: sendOver,
-  sendBlock: channelSendBlock,
-  privacy: row => ({
-    privacy: privacyOf(row.destination, row.channel),
-    locked: looksEncrypted(row.destination, row.channel),
-  }),
-  shareTargets: () => {
-    const device = lastDeviceId();
-    return shareTargets().filter(
-      row => canonicalNode(row.destination) !== canonicalNode(device ?? ''),
-    );
-  },
-  range: rangeTo,
-  coordinate: at => formatCoordinate(at, preferences.coordinates),
-  distance: meters => formatDistance(meters, preferences.units),
-  bearing: degrees => formatBearing(degrees, preferences.angles),
-  notify: showMessage,
-  selectedItem: () => {
-    selectedNode = '';
-    fieldMap.select(undefined);
-  },
-});
+  placeStorage,
+  reload => placeStorage.onOpen(reload),
+);
 
 function showMessage(message: string | undefined) {
   element('map-message').hidden = !message;

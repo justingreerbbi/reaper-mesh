@@ -7,7 +7,8 @@ import { SimulatedDevice } from '../../packages/simulator/serial-device.ts';
 const RELAY = 'ab'.repeat(32),
   DEVICE = 'cd'.repeat(32),
   TEAM = 'ef'.repeat(32),
-  PROOF = '12'.repeat(32);
+  PROOF = '12'.repeat(32),
+  COVER = '56'.repeat(32);
 async function until(check: () => boolean) {
   const deadline = performance.now() + 3000;
   while (!check() && performance.now() < deadline)
@@ -26,7 +27,14 @@ test('an agent learns the network, fills it, loads the team key and erases it', 
   const { connection, adapter, simulator } = await connected();
   assert.equal(connection.supportsNetwork, true);
   await until(() => connection.network?.networkMode === 1);
-  adapter.fillTeam({ generation: 2, epoch: 5, relayChain: RELAY, deviceKey: DEVICE, proof: PROOF });
+  adapter.fillTeam({
+    generation: 2,
+    epoch: 5,
+    relayChain: RELAY,
+    deviceKey: DEVICE,
+    proof: PROOF,
+    cover: COVER,
+  });
   await until(() => connection.network?.networkMode === 2);
   assert.equal(connection.network?.state, 'ok');
   assert.equal(connection.network?.generation, 2);
@@ -47,7 +55,14 @@ test('an agent learns the network, fills it, loads the team key and erases it', 
 test('keys reach neither the journal nor anything the agent keeps', async () => {
   const { connection, adapter } = await connected();
   await until(() => !!connection.network);
-  adapter.fillTeam({ generation: 1, epoch: 0, relayChain: RELAY, deviceKey: DEVICE, proof: PROOF });
+  adapter.fillTeam({
+    generation: 1,
+    epoch: 0,
+    relayChain: RELAY,
+    deviceKey: DEVICE,
+    proof: PROOF,
+    cover: COVER,
+  });
   await until(() => connection.network?.networkMode === 2);
   adapter.loadTeamKey({ generation: 1, epoch: 0, teamChain: TEAM });
   await until(() => connection.network?.teamLoaded === 1);
@@ -60,7 +75,14 @@ test('an agent advances the radio, which reports the proof and carries the team 
   const { connection, adapter, simulator } = await connected();
   assert.equal(connection.supportsRotation, true);
   await until(() => !!connection.network);
-  adapter.fillTeam({ generation: 1, epoch: 3, relayChain: RELAY, deviceKey: DEVICE, proof: PROOF });
+  adapter.fillTeam({
+    generation: 1,
+    epoch: 3,
+    relayChain: RELAY,
+    deviceKey: DEVICE,
+    proof: PROOF,
+    cover: COVER,
+  });
   await until(() => connection.network?.networkMode === 2);
   assert.equal(connection.network?.provenEpoch, 3);
   assert.equal(connection.network?.proof, PROOF);

@@ -4,15 +4,22 @@
 #include <cstddef>
 #include <limits>
 namespace reaper::mesh {
-// Radio version 2 frames: 58 bytes of overhead plus the fragment body (see frame.hpp).
+// Radio version 3 frames (see frame.hpp). An open packet has 58 bytes around its body, which is the
+// most of any kind. A hidden one has 57 on a channel and 49 between two nodes, and its body is
+// padded to a multiple of 16 bytes, so its length says less.
 inline constexpr std::size_t kFragmentBytes = 160, kMaxMessageBytes = 1024, kMinPacketBytes = 58,
-                             kMaxPacketBytes = kMinPacketBytes + kFragmentBytes;
+                             kMaxPacketBytes = kMinPacketBytes + kFragmentBytes,
+                             kHiddenPadBytes = 16;
+static_assert(kFragmentBytes % kHiddenPadBytes == 0);
+inline constexpr std::uint8_t kFrameByte = 0x03;
 // A network frame, which a radio with only the relay key can read (D52). Its first byte is version
-// 2 with flag bit 4 set. The only type so far is an epoch proof: 14 clear bytes, the type, a
-// 32-byte proof and the relay tag. This is the shortest frame on air, so radio drivers filter on
-// it.
-inline constexpr std::uint8_t kNetworkFrameByte = 0x12, kNetworkTypeProof = 1;
-inline constexpr std::size_t kProofFrameBytes = 51, kMinFrameBytes = kProofFrameBytes;
+// 3 with flag bit 4 set. The only type so far is an epoch proof: 14 clear bytes, the type, a
+// 32-byte proof and the relay tag.
+inline constexpr std::uint8_t kNetworkFrameByte = 0x13, kNetworkTypeProof = 1;
+// The shortest a frame can be: the clear bytes, a kind and both tags. Radio drivers filter on it.
+inline constexpr std::size_t kProofFrameBytes = 51, kMinFrameBytes = 27;
+// Where the hops and the nonce are, for relays.
+inline constexpr std::size_t kFrameHopsAt = 1, kFrameNonceAt = 2;
 inline constexpr std::uint64_t kBroadcast = std::numeric_limits<std::uint64_t>::max();
 enum class PacketKind : std::uint8_t {
   Data = 1,
@@ -26,8 +33,8 @@ enum class PacketKind : std::uint8_t {
 // A link test is one version byte. Its answer is the version, the test's boot counter and sequence
 // (4 bytes each), the RSSI and SNR it was heard at, and the seconds until the next answer (D66).
 inline constexpr std::size_t kLinkTestBytes = 1, kLinkReplyBytes = 12,
-                             kLinkTestFrameBytes = kMinPacketBytes + kLinkTestBytes,
-                             kLinkReplyFrameBytes = kMinPacketBytes + kLinkReplyBytes;
+                             // The longer of the open and hidden forms, for airtime.
+    kLinkTestFrameBytes = 65, kLinkReplyFrameBytes = kMinPacketBytes + kLinkReplyBytes;
 struct MessageKey {
   std::uint64_t origin = 0;
   std::uint32_t boot = 0;  // Persisted counter; a new value after every reboot.
@@ -44,7 +51,14 @@ struct Packet {
   std::uint8_t count = 0, index = 0, hops = 0, size = 0;
   std::uint16_t total = 0;
   std::array<std::uint8_t, kFragmentBytes> bytes{};
+  // Whether its header is under an address key (address_book.hpp), so only the people it concerns
+  // can read it. When sealing, a hidden packet is never sent any other way.
+  bool hidden = false;
 };
+// How much a hidden body takes on air.
+constexpr std::size_t padded(std::size_t size) {
+  return (size + kHiddenPadBytes - 1) / kHiddenPadBytes * kHiddenPadBytes;
+}
 // Channels this node uses, by on-air channel ID (D45). Public (ID 0) is always a member.
 struct ChannelSet {
   std::array<std::uint32_t, 8> ids{};
@@ -82,12 +96,12 @@ struct PositionReport {
 // Call only after valid_packet: v1 has no position; v2 appends one fixed-position report.
 PositionReport position_report(const Packet&);
 bool valid_packet(const Packet&);
-// A radio version 2 frame's layout, before any cryptography. Radio drivers use this to drop noise.
+// A radio version 3 frame's layout, before any cryptography. Radio drivers use this to drop noise.
 bool valid_frame_layout(const std::uint8_t*, std::size_t);
 // Firmware carries any message of a legal size without understanding it (D41, D50). What the bytes
 // mean is for agents to decide.
 bool valid_message_payload(const std::uint8_t*, std::size_t);
-// Plain text or the one envelope an agent can be assumed to understand. An agent that does not
-// declare it handles unknown payloads gets a placeholder for anything else.
-bool readable_by_any_agent(const std::uint8_t*, std::size_t, std::uint32_t channel);
+// Plain text. An agent that does not declare it handles other payloads gets a placeholder for
+// anything else.
+bool readable_by_any_agent(const std::uint8_t*, std::size_t);
 }  // namespace reaper::mesh

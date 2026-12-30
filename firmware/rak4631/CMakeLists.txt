@@ -28,6 +28,7 @@ target_sources(app PRIVATE
   ${components}/reaper_device/inbox.cpp ${components}/reaper_device/host_links.cpp
   ${components}/reaper_device/network.cpp
   ${components}/reaper_mesh/radio_packet.cpp ${components}/reaper_mesh/frame.cpp
+  ${components}/reaper_mesh/address_book.cpp
   ${components}/reaper_mesh/mesh.cpp ${components}/reaper_mesh/regional.cpp
   ${components}/reaper_radio/radio.cpp ${components}/reaper_radio/hal.cpp
   ${components}/reaper_radio/vendor/sx126x.c

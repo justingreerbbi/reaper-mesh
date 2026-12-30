@@ -309,9 +309,6 @@
                 <button id="thread-private-refuse" class="compact" type="button" hidden>
                   Keep old key
                 </button>
-                <button id="message-allow-clear" class="compact" type="button" hidden>
-                  Send unencrypted…
-                </button>
                 <button id="message-network" class="compact" type="button" hidden>
                   Choose a network
                 </button>
@@ -799,7 +796,7 @@
               </button>
               <button class="setting-row" data-page-target="storage" type="button">
                 <span class="setting-icon"><i data-icon="database"></i></span>
-                <span class="setting-text"><span>Storage</span></span>
+                <span class="setting-text"><span>Storage and reset</span></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
               <!-- The installer is its own page: flashing takes over the USB port. -->
@@ -985,7 +982,8 @@
                     </p>
                     <small id="position-beacon-slow" class="faint"></small>
                     <small class="faint">
-                      Stops when this page closes, and keeps the last location.
+                      Stops when this page closes. The device keeps announcing the last location
+                      until you choose Off, which erases it from the device.
                     </small>
                   </div>
                   <div id="fixed-position-fields" class="field-stack" hidden>
@@ -1028,6 +1026,18 @@
                       </div>
                     </div>
                   </div>
+                  <div id="position-precision-field" class="field" hidden>
+                    <label for="position-precision">How exact</label>
+                    <small class="muted"
+                      >A rougher place is rounded before it reaches the device. Your own map still
+                      shows where you really are.</small
+                    >
+                    <select id="position-precision" data-segmented>
+                      <option value="0">Exact</option>
+                      <option value="1">About 100 m</option>
+                      <option value="2">About 1 km</option>
+                    </select>
+                  </div>
                   <p id="position-warning" class="notice" data-tone="warn" hidden>
                     <span id="position-warning-text"></span> To share only with people you choose,
                     use Share my location instead.
@@ -1047,19 +1057,15 @@
                   <label class="toggle-row">
                     <span
                       ><span>Announce this device</span
-                      ><small class="muted"
-                        >Sends its name on a timer. Unencrypted and anyone can hear it.</small
-                      ></span
-                    >
+                      ><small class="muted"><span id="discovery-beacon-help"></span></small
+                    ></span>
                     <input id="beacon-enabled" type="checkbox" />
                   </label>
                   <label class="toggle-row">
                     <span
                       ><span>Reply to discovery</span
-                      ><small class="muted"
-                        >Answers when another node asks who is in range.</small
-                      ></span
-                    >
+                      ><small class="muted"><span id="discovery-respond-help"></span></small
+                    ></span>
                     <input id="respond-enabled" type="checkbox" />
                   </label>
                   <div class="field">
@@ -1288,15 +1294,6 @@
                       </button>
                     </div>
                   </form>
-                  <label class="toggle-row">
-                    <span
-                      ><span>Encrypt this channel</span
-                      ><small class="muted"
-                        >Only people you share the key with can read it.</small
-                      ></span
-                    >
-                    <input id="channel-new-encrypt" type="checkbox" checked />
-                  </label>
                 </div>
               </div>
             </div>
@@ -1331,9 +1328,6 @@
                   </button>
                   <div id="channel-unkeyed" class="field-stack">
                     <small id="channel-unkeyed-help" class="muted"></small>
-                    <button id="channel-allow-clear" type="button" hidden>
-                      Send unencrypted anyway…
-                    </button>
                     <button id="channel-create-key" class="primary" type="button">
                       <i data-icon="lock"></i>Create a key
                     </button>
@@ -1342,10 +1336,17 @@
                     Public is on every device and is never encrypted. For a private group, make a
                     new channel.
                   </small>
+                  <label id="channel-sign" class="toggle-row" hidden>
+                    <span
+                      ><span id="channel-sign-title"></span
+                      ><small id="channel-sign-help" class="muted"></small
+                    ></span>
+                    <input id="channel-sign-public" type="checkbox" />
+                  </label>
                   <small id="channel-about-key" class="faint">
-                    Everyone with the key shares it, and it can't prove which person sent a message.
-                    To shut someone out, create a new channel and share it only with the people you
-                    keep.
+                    Everyone with the key can read what is sent here. Messages are signed, so you
+                    can tell who wrote them. To shut someone out, create a new channel and share it
+                    only with the people you keep.
                   </small>
                 </div>
                 <div class="field-stack">
@@ -1467,8 +1468,8 @@
                     </button>
                   </div>
                   <small class="muted">
-                    Direct messages are always private. If your radio is in Open mode, people nearby
-                    can still see which radios write to each other, and when.
+                    Direct messages are always private. People nearby can't see who they are
+                    between, except for the first ones, sent before you both have each other's key.
                   </small>
                 </div>
               </div>
@@ -1523,6 +1524,7 @@
                 </button>
                 <small id="location-stopping" class="muted" role="status" hidden></small>
                 <small id="location-limits" class="muted"></small>
+                <small id="location-no-pin" class="muted"></small>
               </div>
             </div>
           </section>
@@ -1647,7 +1649,8 @@
                 <p class="muted">
                   Sends a small test to one board again and again while you move, and records where
                   it was answered. Nobody needs to be at the other board. Tests are not messages,
-                  and other boards do not relay them.
+                  and other boards do not relay them. A board answers people it has written with,
+                  its own team, and anyone else only while Reply to discovery is on.
                 </p>
                 <div class="field">
                   <label for="field-test-target">Board to test</label>
@@ -1740,7 +1743,7 @@
               <button class="round" data-page-back type="button" aria-label="Back">
                 <i data-icon="chevron-left"></i>
               </button>
-              <h1 class="grow">Storage</h1>
+              <h1 class="grow">Storage and reset</h1>
             </header>
             <div class="page-body">
               <div class="card field-card">
@@ -1755,6 +1758,21 @@
                   <button id="recovery-export" class="compact" type="button">Export history</button>
                   <button id="recovery-reset" class="compact danger" type="button">
                     Reset device history
+                  </button>
+                </div>
+              </div>
+              <div class="card field-card">
+                <h2>This radio's ID</h2>
+                <small class="muted">
+                  Others know this radio by its ID. A new one is random, so it can't be connected to
+                  the old one.
+                </small>
+                <p id="radio-id" class="mono"></p>
+                <p id="radio-reset-result" class="notice" role="status" hidden></p>
+                <div class="inline wrap">
+                  <button id="radio-new-id" class="compact" type="button">New ID…</button>
+                  <button id="radio-erase" class="compact danger" type="button">
+                    Erase this radio…
                   </button>
                 </div>
               </div>
@@ -1801,6 +1819,10 @@
                       <option value="day">Day</option>
                     </select>
                   </div>
+                  <small class="muted">
+                    Map pictures come from Esri over the internet, so Esri can see which area you
+                    look at.
+                  </small>
                   <div class="field">
                     <label for="pref-units">Distance</label>
                     <select id="pref-units" data-segmented>
@@ -1902,8 +1924,8 @@
                     <h2>PIN protection</h2>
                     <small id="pin-setting-status" class="muted" role="status"></small>
                     <small class="muted"
-                      >Optional. A PIN protects saved channel keys and locks the app when
-                      connected.</small
+                      >Optional. A PIN locks the app, and encrypts its keys, private messages and
+                      saved places.</small
                     >
                     <form id="pin-settings-form" class="field-stack">
                       <div id="pin-current-field" class="field" hidden>

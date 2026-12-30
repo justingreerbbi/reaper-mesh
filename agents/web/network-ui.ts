@@ -15,6 +15,7 @@ import {
   parseTeamInvite,
   TEAM_PREFIX,
   teamAtEpoch,
+  teamCover,
   teamProof,
   validRotationHours,
   validTeamName,
@@ -161,6 +162,7 @@ function addRadio(role: 'member' | 'relay') {
               relayChain: keys.relayChain,
               deviceKey,
               proof: teamProof(keys, keys.epoch),
+              cover: teamCover(keys),
             }),
           () => onThisTeam(keys),
         ),
@@ -174,8 +176,8 @@ function chooseOpen() {
     const yes = await confirmSheet({
       title: leaving ? 'Move this radio to Open mode?' : 'Use Open mode?',
       body: leaving
-        ? 'It leaves its team, and anyone in range can read what it sends, including positions and who is talking to whom. Messages waiting to send are cancelled.'
-        : 'Your radio can talk to every other radio in Open mode. Anyone in range can read what it sends, including positions and who is talking to whom. Encrypted channels still hide their messages. You can join a team later.',
+        ? 'It leaves its team. Anyone in range can then read what it sends on Public, and the name and position it announces. Messages waiting to send are cancelled.'
+        : 'Your radio can talk to every other radio in Open mode. Anyone in range can read what it sends on Public, and the name and position it announces. Private messages and channels stay private. You can join a team later.',
       confirm: 'Use Open mode',
       danger: leaving,
     });
@@ -376,7 +378,7 @@ function summary() {
   if (status.networkMode === 1)
     return {
       short: 'Open',
-      long: 'Open: anyone in range can read this, including positions and who is talking to whom.',
+      long: 'Open: anyone in range can read Public, and the name and position this radio announces. Private messages and channels stay private.',
     };
   if (lockedOut(keys))
     return {

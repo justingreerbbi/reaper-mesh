@@ -12,10 +12,21 @@ std::size_t stored_size = 16;
 bool arguments_valid = true;
 bool boot_saved = false;
 std::uint32_t boot_value = 0;
+bool node_saved = false;
+std::uint64_t node_value = 0;
+unsigned erased = 0;
 }  // namespace
 esp_err_t nvs_flash_init_partition(const char* partition) {
   arguments_valid &= std::strcmp(partition, "reaper_nvs") == 0;
   return init_error;
+}
+esp_err_t nvs_flash_deinit_partition(const char*) {
+  return ESP_OK;
+}
+esp_err_t nvs_flash_erase_partition(const char* partition) {
+  arguments_valid &= std::strcmp(partition, "reaper_nvs") == 0 && close_calls == 1;
+  ++erased;
+  return ESP_OK;
 }
 esp_err_t nvs_open_from_partition(const char* partition, const char* ns, int mode,
                                   nvs_handle_t* handle) {
@@ -29,6 +40,12 @@ void nvs_close(nvs_handle_t handle) {
   ++close_calls;
 }
 esp_err_t nvs_get_blob(nvs_handle_t handle, const char* key, void* output, std::size_t* size) {
+  if (!std::strcmp(key, "node")) {
+    if (!node_saved)
+      return ESP_ERR_NVS_NOT_FOUND;
+    std::memcpy(output, &node_value, sizeof(node_value));
+    return ESP_OK;
+  }
   if (!std::strcmp(key, "boot")) {
     if (get_error)
       return get_error;
@@ -53,6 +70,11 @@ esp_err_t nvs_get_blob(nvs_handle_t handle, const char* key, void* output, std::
   return ESP_OK;
 }
 esp_err_t nvs_set_blob(nvs_handle_t handle, const char* key, const void* data, std::size_t size) {
+  if (!std::strcmp(key, "node")) {
+    std::memcpy(&node_value, data, size);
+    node_saved = true;
+    return ESP_OK;
+  }
   if (!std::strcmp(key, "boot")) {
     ++set_calls;
     if (set_error)
@@ -142,6 +164,21 @@ int main(int argc, char** argv) {
     get_error = 0;
     boot_value = 0xffffffff;  // It never wraps around to a value used before.
     CHECK(storage.next_boot_counter(1) == 0);
+  } else if (scenario == "identity") {
+    {
+      // A board that was set up before keeps its chip's ID until its owner asks for a new one.
+      NvsStorage storage;
+      CHECK(storage.node_id(0x111, 0x999) == 0x111 && node_value == 0x111);
+      CHECK(!storage.save_node_id(0) && !storage.save_node_id(~std::uint64_t{0}));
+      CHECK(storage.save_node_id(0x777) && storage.node_id(0x111, 0x999) == 0x777);
+      // A new board starts with a random one, and keeps it.
+      node_saved = false;
+      missing = true;
+      CHECK(storage.node_id(0x111, 0x999) == 0x999 && storage.node_id(0x111, 0x888) == 0x999);
+      CHECK(storage.erase() && erased == 1);
+      CHECK(storage.read(record.data(), record.size(), size) == d::ReadStatus::Failed);
+    }
+    CHECK(close_calls == 1);
   } else if (scenario == "uncertain") {
     NvsStorage storage;
     set_error = -1;

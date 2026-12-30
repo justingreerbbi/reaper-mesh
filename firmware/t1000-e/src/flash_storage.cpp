@@ -4,7 +4,7 @@
 #include <cerrno>
 namespace d = reaper::device;
 namespace {
-constexpr std::uint16_t kConfig = 1, kBoot = 2;
+constexpr std::uint16_t kConfig = 1, kBoot = 2, kNode = 3;
 }
 FlashStorage::FlashStorage() {
   fs_.flash_device = PARTITION_DEVICE(reaper_nvs_partition);
@@ -59,4 +59,27 @@ d::CommitStatus FlashStorage::commit(const std::uint8_t* data, std::size_t size)
   if (written != static_cast<ssize_t>(size) && written != 0)
     return d::CommitStatus::Indeterminate;
   return d::CommitStatus::Committed;
+}
+std::uint64_t FlashStorage::node_id(std::uint64_t chip, std::uint64_t random) noexcept {
+  if (!ready_)
+    return random;
+  std::uint64_t node = 0;
+  if (nvs_read(&fs_, kNode, &node, sizeof(node)) == sizeof(node) && node &&
+      node != ~std::uint64_t{0})
+    return node;
+  std::uint8_t first = 0;
+  node = nvs_read(&fs_, kConfig, &first, sizeof(first)) > 0 ? chip : random;
+  save_node_id(node);
+  return node;
+}
+bool FlashStorage::save_node_id(std::uint64_t node) noexcept {
+  if (!ready_ || !node || node == ~std::uint64_t{0})
+    return false;
+  const auto written = nvs_write(&fs_, kNode, &node, sizeof(node));
+  return written == sizeof(node) || written == 0;
+}
+bool FlashStorage::erase() noexcept {
+  const bool ok = ready_ && nvs_clear(&fs_) == 0;
+  ready_ = false;
+  return ok;
 }

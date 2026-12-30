@@ -22,14 +22,21 @@ using Clear = std::array<std::uint8_t, kFrameClearBytes>;
 Clear additional_data(const std::uint8_t* frame) {
   Clear clear{};
   std::memcpy(clear.data(), frame, clear.size());
-  clear[5] &= 0x70;
+  clear[kFrameHopsAt] &= 0x70;
   return clear;
 }
-std::array<std::uint8_t, crypto::kCcmNonceBytes> ccm_nonce(const std::uint8_t* frame) {
+std::array<std::uint8_t, crypto::kCcmNonceBytes> ccm_nonce(const std::uint8_t* frame,
+                                                           std::uint16_t epoch) {
   std::array<std::uint8_t, crypto::kCcmNonceBytes> nonce{};
-  std::memcpy(nonce.data(), frame + 6, 8);
-  std::memcpy(nonce.data() + 8, frame + 3, 2);
+  std::memcpy(nonce.data(), frame + kFrameNonceAt, 8);
+  write(nonce.data() + 8, epoch, 2);
   return nonce;
+}
+constexpr std::size_t kEpochAt = 10, kEpochBytes = 4;
+// The epoch and two zero bytes, under a mask made from the cover key and the nonce.
+bool epoch_mask(const crypto::Key& cover, const std::uint8_t* frame, crypto::Key& mask) {
+  const crypto::Slice part{frame + kFrameNonceAt, 8};
+  return crypto::hmac_sha256(cover.data(), cover.size(), &part, 1, mask);
 }
 bool relay_tag(const std::uint8_t* frame, std::size_t size, const crypto::Key& key,
                std::uint8_t* out) {
@@ -46,14 +53,14 @@ bool relay_tag(const std::uint8_t* frame, std::size_t size, const crypto::Key& k
 }  // namespace
 bool ratchet_chain(crypto::Key& chain) {
   crypto::Key next{};
-  if (!labeled(chain.data(), chain.size(), "reaper-v2 ratchet", next))
+  if (!labeled(chain.data(), chain.size(), "reaper-v3 ratchet", next))
     return false;
   chain = next;
   crypto::wipe(next.data(), next.size());
   return true;
 }
 bool previous_proof(const crypto::Key& proof, crypto::Key& previous) {
-  return labeled(proof.data(), proof.size(), "reaper-v2 epoch proof", previous);
+  return labeled(proof.data(), proof.size(), "reaper-v3 epoch proof", previous);
 }
 bool proof_reaches(const crypto::Key& proof, std::uint32_t steps, const crypto::Key& known) {
   crypto::Key walk = proof, next{};
@@ -65,39 +72,50 @@ bool proof_reaches(const crypto::Key& proof, std::uint32_t steps, const crypto::
   return crypto::equal(walk.data(), known.data(), walk.size());
 }
 bool derive_relay_keys(const crypto::Key& relay_chain, RelayKeys& out) {
-  crypto::Key tag{}, hint{};
-  if (!labeled(relay_chain.data(), relay_chain.size(), "reaper-v2 relay tag", tag) ||
-      !labeled(relay_chain.data(), relay_chain.size(), "reaper-v2 hint", hint))
+  return labeled(relay_chain.data(), relay_chain.size(), "reaper-v3 relay tag", out.tag);
+}
+bool write_epoch(const crypto::Key& cover, std::uint16_t epoch, std::uint8_t* frame) {
+  crypto::Key mask{};
+  if (!epoch_mask(cover, frame, mask))
     return false;
-  out.tag = tag;
-  std::memcpy(out.hint.data(), hint.data(), out.hint.size());
-  crypto::wipe(tag.data(), tag.size());
+  std::uint8_t plain[kEpochBytes]{};
+  write(plain, epoch, 2);
+  for (std::size_t i = 0; i < kEpochBytes; ++i)
+    frame[kEpochAt + i] = plain[i] ^ mask[i];
   return true;
 }
-bool derive_frame_key(const crypto::Key& team_chain, crypto::Key& out) {
-  return labeled(team_chain.data(), team_chain.size(), "reaper-v2 frame", out);
+bool read_epoch(const crypto::Key& cover, const std::uint8_t* frame, std::uint16_t& epoch) {
+  crypto::Key mask{};
+  if (!epoch_mask(cover, frame, mask))
+    return false;
+  std::uint8_t plain[kEpochBytes]{};
+  for (std::size_t i = 0; i < kEpochBytes; ++i)
+    plain[i] = frame[kEpochAt + i] ^ mask[i];
+  epoch = static_cast<std::uint16_t>(read(plain, 2));
+  return !(plain[2] | plain[3]);
 }
-bool open_mode_chains(crypto::Key& relay_chain, crypto::Key& team_chain) {
-  static constexpr char kOpen[] = "reaper-v2 open";
+bool derive_frame_key(const crypto::Key& team_chain, crypto::Key& out) {
+  return labeled(team_chain.data(), team_chain.size(), "reaper-v3 frame", out);
+}
+bool open_mode_chains(crypto::Key& relay_chain, crypto::Key& team_chain, crypto::Key& cover) {
+  static constexpr char kOpen[] = "reaper-v3 open";
   const auto* key = reinterpret_cast<const std::uint8_t*>(kOpen);
   return labeled(key, sizeof(kOpen) - 1, "relay", relay_chain) &&
-         labeled(key, sizeof(kOpen) - 1, "team", team_chain);
+         labeled(key, sizeof(kOpen) - 1, "team", team_chain) &&
+         labeled(key, sizeof(kOpen) - 1, "cover", cover);
 }
-bool seal_frame(const Packet& p, std::uint16_t epoch,
-                const std::array<std::uint8_t, 8>& nonce_bytes, const RelayKeys& relay,
-                const crypto::Key& frame_key, std::uint8_t* out, std::size_t capacity,
-                std::size_t& size) {
-  size = 0;
-  const std::size_t total = kFrameOverheadBytes + p.size;
-  if (!out || capacity < total || !valid_packet(p))
-    return false;
-  std::array<std::uint8_t, kMaxFrameBytes> frame{};
-  frame[0] = 2;
-  std::memcpy(frame.data() + 1, relay.hint.data(), relay.hint.size());
-  write(frame.data() + 3, epoch, 2);
-  frame[5] = static_cast<std::uint8_t>(p.hops | p.hops << 4);
-  std::memcpy(frame.data() + 6, nonce_bytes.data(), nonce_bytes.size());
-  std::array<std::uint8_t, kFrameHeaderBytes + kFragmentBytes> plain{};
+namespace {
+// The clear bytes: version, hops, nonce and covered epoch.
+bool start_frame(std::uint8_t first, std::uint8_t hops, const Nonce& nonce, std::uint16_t epoch,
+                 const crypto::Key& cover, std::uint8_t* frame) {
+  frame[0] = first;
+  frame[kFrameHopsAt] = static_cast<std::uint8_t>(hops | hops << 4);
+  std::memcpy(frame + kFrameNonceAt, nonce.data(), nonce.size());
+  return write_epoch(cover, epoch, frame);
+}
+using Content = std::array<std::uint8_t, kFrameHeaderBytes + kFragmentBytes>;
+static_assert(kMaxHidden <= sizeof(Content));
+void write_open(const Packet& p, Content& plain) {
   plain[0] = static_cast<std::uint8_t>(p.kind);
   write(plain.data() + 1, p.channel, 4);
   write(plain.data() + 5, p.key.origin, 8);
@@ -107,14 +125,50 @@ bool seal_frame(const Packet& p, std::uint16_t epoch,
   plain[29] = static_cast<std::uint8_t>(p.count << 4 | p.index);
   write(plain.data() + 30, p.total, 2);
   std::memcpy(plain.data() + kFrameHeaderBytes, p.bytes.data(), p.size);
-  const std::size_t sealed = kFrameHeaderBytes + p.size;
-  const auto clear = additional_data(frame.data());
-  const auto nonce = ccm_nonce(frame.data());
-  const bool ok =
-      crypto::aes256_ccm_seal(frame_key, nonce.data(), clear.data(), clear.size(), plain.data(),
-                              sealed, frame.data() + kFrameClearBytes,
-                              frame.data() + kFrameClearBytes + sealed) &&
-      relay_tag(frame.data(), total, relay.tag, frame.data() + total - kFrameRelayTagBytes);
+}
+bool read_open(const Content& plain, std::size_t size, Packet& p) {
+  if (size < kFrameHeaderBytes)
+    return false;
+  p.kind = static_cast<PacketKind>(plain[0]);
+  p.channel = static_cast<std::uint32_t>(read(plain.data() + 1, 4));
+  p.key.origin = read(plain.data() + 5, 8);
+  p.destination = read(plain.data() + 13, 8);
+  p.key.boot = static_cast<std::uint32_t>(read(plain.data() + 21, 4));
+  p.key.sequence = static_cast<std::uint32_t>(read(plain.data() + 25, 4));
+  p.count = plain[29] >> 4;
+  p.index = plain[29] & 15;
+  p.total = static_cast<std::uint16_t>(read(plain.data() + 30, 2));
+  p.size = static_cast<std::uint8_t>(size - kFrameHeaderBytes);
+  std::memcpy(p.bytes.data(), plain.data() + kFrameHeaderBytes, p.size);
+  return true;
+}
+}  // namespace
+bool seal_frame(const Packet& p, const Nonce& nonce_bytes, const SendKeys& keys,
+                AddressBook* addresses, std::uint64_t self, std::uint8_t* out, std::size_t capacity,
+                std::size_t& size) {
+  size = 0;
+  if (!out || !valid_packet(p))
+    return false;
+  std::array<std::uint8_t, kMaxFrameBytes> frame{};
+  Content plain{};
+  std::size_t sealed = kFrameHeaderBytes + p.size;
+  if (p.hidden) {
+    if (!addresses || !addresses->seal(p, self, nonce_bytes, plain.data(), sealed))
+      return false;
+  } else {
+    write_open(p, plain);
+  }
+  const std::size_t total = kFrameClearBytes + sealed + kFrameTeamTagBytes + kFrameRelayTagBytes;
+  bool ok = capacity >= total &&
+            start_frame(kFrameByte, p.hops, nonce_bytes, keys.epoch, keys.cover, frame.data());
+  if (ok) {
+    const auto clear = additional_data(frame.data());
+    const auto nonce = ccm_nonce(frame.data(), keys.epoch);
+    ok = crypto::aes256_ccm_seal(keys.frame, nonce.data(), clear.data(), clear.size(), plain.data(),
+                                 sealed, frame.data() + kFrameClearBytes,
+                                 frame.data() + kFrameClearBytes + sealed) &&
+         relay_tag(frame.data(), total, keys.relay.tag, frame.data() + total - kFrameRelayTagBytes);
+  }
   crypto::wipe(plain.data(), plain.size());
   if (!ok)
     return false;
@@ -122,19 +176,15 @@ bool seal_frame(const Packet& p, std::uint16_t epoch,
   size = total;
   return true;
 }
-bool seal_proof_frame(std::uint16_t epoch, const crypto::Key& proof,
-                      const std::array<std::uint8_t, 8>& nonce, std::uint8_t hops,
-                      const RelayKeys& relay, std::uint8_t* out, std::size_t capacity,
-                      std::size_t& size) {
+bool seal_proof_frame(std::uint16_t epoch, const crypto::Key& proof, const Nonce& nonce,
+                      std::uint8_t hops, const RelayKeys& relay, const crypto::Key& cover,
+                      std::uint8_t* out, std::size_t capacity, std::size_t& size) {
   size = 0;
   if (!out || capacity < kProofFrameBytes || hops > 7)
     return false;
   std::array<std::uint8_t, kProofFrameBytes> frame{};
-  frame[0] = kNetworkFrameByte;
-  std::memcpy(frame.data() + 1, relay.hint.data(), relay.hint.size());
-  write(frame.data() + 3, epoch, 2);
-  frame[5] = static_cast<std::uint8_t>(hops | hops << 4);
-  std::memcpy(frame.data() + 6, nonce.data(), nonce.size());
+  if (!start_frame(kNetworkFrameByte, hops, nonce, epoch, cover, frame.data()))
+    return false;
   frame[kFrameClearBytes] = kNetworkTypeProof;
   std::memcpy(frame.data() + kFrameClearBytes + 1, proof.data(), proof.size());
   if (!relay_tag(frame.data(), frame.size(), relay.tag,
@@ -153,60 +203,61 @@ bool parse_route(const std::uint8_t* bytes, std::size_t size, FrameRoute& out) {
   if (!valid_frame_layout(bytes, size))
     return false;
   FrameRoute route{};
-  route.epoch = static_cast<std::uint16_t>(read(bytes + 3, 2));
-  route.hops = bytes[5] & 7;
-  route.limit = (bytes[5] >> 4) & 7;
-  std::memcpy(route.nonce.data(), bytes + 6, route.nonce.size());
+  route.hops = bytes[kFrameHopsAt] & 7;
+  route.limit = (bytes[kFrameHopsAt] >> 4) & 7;
+  std::memcpy(route.nonce.data(), bytes + kFrameNonceAt, route.nonce.size());
   out = route;
   return true;
 }
 bool verify_relay_tag(const std::uint8_t* bytes, std::size_t size, const RelayKeys& relay) {
   FrameRoute route{};
-  if (!parse_route(bytes, size, route) || !crypto::equal(bytes + 1, relay.hint.data(), 2))
+  if (!parse_route(bytes, size, route))
     return false;
   std::array<std::uint8_t, kFrameRelayTagBytes> expected{};
   return relay_tag(bytes, size, relay.tag, expected.data()) &&
          crypto::equal(bytes + size - kFrameRelayTagBytes, expected.data(), expected.size());
 }
-bool open_frame(const std::uint8_t* bytes, std::size_t size, const crypto::Key& frame_key,
-                Packet& out) {
+OpenResult open_frame(const std::uint8_t* bytes, std::size_t size, const crypto::Key& frame_key,
+                      std::uint16_t epoch, AddressBook* addresses, std::uint64_t self,
+                      Packet& out) {
   FrameRoute route{};
-  if (!parse_route(bytes, size, route) || bytes[0] != 2)
-    return false;
+  if (!parse_route(bytes, size, route) || bytes[0] != kFrameByte)
+    return OpenResult::Rejected;
   const std::size_t sealed = size - kFrameClearBytes - kFrameTeamTagBytes - kFrameRelayTagBytes;
   const auto clear = additional_data(bytes);
-  const auto nonce = ccm_nonce(bytes);
-  std::array<std::uint8_t, kFrameHeaderBytes + kFragmentBytes> plain{};
-  if (!crypto::aes256_ccm_open(frame_key, nonce.data(), clear.data(), clear.size(),
-                               bytes + kFrameClearBytes, sealed, plain.data(),
-                               bytes + kFrameClearBytes + sealed)) {
-    crypto::wipe(plain.data(), plain.size());
-    return false;
+  const auto nonce = ccm_nonce(bytes, epoch);
+  Content plain{};
+  auto result = OpenResult::Rejected;
+  if (crypto::aes256_ccm_open(frame_key, nonce.data(), clear.data(), clear.size(),
+                              bytes + kFrameClearBytes, sealed, plain.data(),
+                              bytes + kFrameClearBytes + sealed)) {
+    Packet p{};
+    if (plain[0] == kHiddenKind) {
+      if (!addresses || !addresses->open(plain.data(), sealed, self, route.nonce, p))
+        result = OpenResult::Other;
+      else
+        result = OpenResult::Opened;
+    } else if (!plain[0] || plain[0] > static_cast<std::uint8_t>(PacketKind::LinkTestReply)) {
+      result = OpenResult::Other;
+    } else if (read_open(plain, sealed, p)) {
+      result = OpenResult::Opened;
+    }
+    if (result == OpenResult::Opened) {
+      p.hops = route.hops;
+      if (valid_packet(p))
+        out = p;
+      else
+        result = OpenResult::Rejected;
+    }
   }
-  Packet p{};
-  p.kind = static_cast<PacketKind>(plain[0]);
-  p.channel = static_cast<std::uint32_t>(read(plain.data() + 1, 4));
-  p.key.origin = read(plain.data() + 5, 8);
-  p.destination = read(plain.data() + 13, 8);
-  p.key.boot = static_cast<std::uint32_t>(read(plain.data() + 21, 4));
-  p.key.sequence = static_cast<std::uint32_t>(read(plain.data() + 25, 4));
-  p.count = plain[29] >> 4;
-  p.index = plain[29] & 15;
-  p.total = static_cast<std::uint16_t>(read(plain.data() + 30, 2));
-  p.size = static_cast<std::uint8_t>(sealed - kFrameHeaderBytes);
-  p.hops = route.hops;
-  std::memcpy(p.bytes.data(), plain.data() + kFrameHeaderBytes, p.size);
   crypto::wipe(plain.data(), plain.size());
-  if (!valid_packet(p))
-    return false;
-  out = p;
-  return true;
+  return result;
 }
 bool decrement_hops(std::uint8_t* bytes, std::size_t size) {
   FrameRoute route{};
   if (!parse_route(bytes, size, route) || !route.hops)
     return false;
-  --bytes[5];
+  --bytes[kFrameHopsAt];
   return true;
 }
 namespace {
@@ -284,8 +335,10 @@ const RelayKeys* FrameLink::relay_keys(std::uint32_t epoch, bool budgeted, std::
   return derive_into(slot, static_cast<std::uint16_t>(epoch)) ? &slot.keys : nullptr;
 }
 bool FrameLink::set_chains(const crypto::Key& relay_chain, std::uint16_t floor,
-                           const crypto::Key* team_chain, std::uint16_t team_epoch) {
+                           const crypto::Key* team_chain, std::uint16_t team_epoch,
+                           const crypto::Key& cover) {
   clear();
+  cover_ = cover;
   window_ = kEpochLookAhead;
   floor_ = floor;
   if (!store(slots_[kFloorSlot], relay_chain, floor))
@@ -347,6 +400,7 @@ bool FrameLink::advance_team(std::uint16_t epoch) {
 void FrameLink::clear() {
   relay_ready_ = team_ready_ = previous_ready_ = false;
   window_ = floor_ = team_epoch_ = 0;
+  crypto::wipe(cover_.data(), cover_.size());
   crypto::wipe(team_chain_.data(), team_chain_.size());
   crypto::wipe(frame_key_.data(), frame_key_.size());
   crypto::wipe(previous_key_.data(), previous_key_.size());
@@ -354,14 +408,14 @@ void FrameLink::clear() {
     wipe_slot(slot);
 }
 bool FrameLink::use_open_mode() {
-  crypto::Key relay{}, team{};
-  bool ok = open_mode_chains(relay, team) && set_chains(relay, &team, 0);
+  crypto::Key relay{}, team{}, cover{};
+  bool ok = open_mode_chains(relay, team, cover) && set_chains(relay, 0, &team, 0, cover);
   window_ = 0;  // Published keys, so Open mode stays at epoch 0.
   crypto::wipe(relay.data(), relay.size());
   crypto::wipe(team.data(), team.size());
   return ok;
 }
-bool FrameLink::next_nonce(std::array<std::uint8_t, 8>& nonce) {
+bool FrameLink::next_nonce(Nonce& nonce) {
   if (!seeded_ || nonce_counter_ == std::numeric_limits<std::uint64_t>::max())
     return false;
   std::array<std::uint8_t, 8> counter{};
@@ -375,52 +429,63 @@ bool FrameLink::next_nonce(std::array<std::uint8_t, 8>& nonce) {
 }
 bool FrameLink::seal(const Packet& p, Frame& out) {
   out.size = 0;
-  std::array<std::uint8_t, 8> nonce{};
+  Nonce nonce{};
   if (!can_originate() || !slots_[kCurrentSlot].used || !next_nonce(nonce))
     return false;
-  return seal_frame(p, team_epoch_, nonce, slots_[kCurrentSlot].keys, frame_key_, out.bytes.data(),
-                    out.bytes.size(), out.size);
+  SendKeys keys{slots_[kCurrentSlot].keys, frame_key_, cover_, team_epoch_};
+  const bool ok =
+      seal_frame(p, nonce, keys, &addresses_, self_, out.bytes.data(), out.bytes.size(), out.size);
+  crypto::wipe(&keys, sizeof(keys));
+  return ok;
 }
 bool FrameLink::seal_proof(std::uint16_t epoch, const crypto::Key& proof, std::uint8_t hops,
                            Frame& out) {
   out.size = 0;
-  std::array<std::uint8_t, 8> nonce{};
+  Nonce nonce{};
   const auto* relay = relay_keys(epoch, false, 0);
   if (!relay || !window_ || !next_nonce(nonce))
     return false;
-  return seal_proof_frame(epoch, proof, nonce, hops, *relay, out.bytes.data(), out.bytes.size(),
-                          out.size);
+  return seal_proof_frame(epoch, proof, nonce, hops, *relay, cover_, out.bytes.data(),
+                          out.bytes.size(), out.size);
 }
 FrameResult FrameLink::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_t now,
                                Packet& out) {
-  FrameRoute route{};
-  if (!parse_route(bytes, size, route))
+  std::uint16_t epoch = 0;
+  if (!valid_frame_layout(bytes, size) || !relay_ready_ || !read_epoch(cover_, bytes, epoch))
     return FrameResult::Rejected;
-  const auto* relay = relay_keys(route.epoch, true, now);
+  const auto* relay = relay_keys(epoch, true, now);
   if (!relay || !verify_relay_tag(bytes, size, *relay))
     return FrameResult::Rejected;
   if (bytes[0] == kNetworkFrameByte)
     return window_ ? FrameResult::Proof : FrameResult::Rejected;
   if (!team_ready_)
     return FrameResult::RelayOnly;
-  if (route.epoch == team_epoch_)
-    return open_frame(bytes, size, frame_key_, out) ? FrameResult::Opened : FrameResult::Rejected;
-  if (route.epoch < team_epoch_)
-    return previous_ready_ && route.epoch + 1u == team_epoch_ &&
-                   open_frame(bytes, size, previous_key_, out)
-               ? FrameResult::Opened
-               : FrameResult::Rejected;
+  const auto open = [&](const crypto::Key& key) {
+    switch (open_frame(bytes, size, key, epoch, &addresses_, self_, out)) {
+      case OpenResult::Opened:
+        return FrameResult::Opened;
+      case OpenResult::Other:
+        return FrameResult::RelayOnly;
+      default:
+        return FrameResult::Rejected;
+    }
+  };
+  if (epoch == team_epoch_)
+    return open(frame_key_);
+  if (epoch < team_epoch_)
+    return previous_ready_ && epoch + 1u == team_epoch_ ? open(previous_key_)
+                                                        : FrameResult::Rejected;
   // A newer epoch counts only once its team tag verifies, which a relay key alone cannot produce.
-  if (!spend(route.epoch - team_epoch_, now))
+  if (!spend(epoch - team_epoch_, now))
     return FrameResult::Rejected;
   crypto::Key chain{}, frame{}, previous{};
-  const bool ok =
-      walk_team(route.epoch, chain, frame, previous) && open_frame(bytes, size, frame, out);
-  if (ok)
-    adopt_team(route.epoch, chain, frame, previous);
+  const auto result =
+      walk_team(epoch, chain, frame, previous) ? open(frame) : FrameResult::Rejected;
+  if (result != FrameResult::Rejected)
+    adopt_team(epoch, chain, frame, previous);
   crypto::wipe(chain.data(), chain.size());
   crypto::wipe(frame.data(), frame.size());
   crypto::wipe(previous.data(), previous.size());
-  return ok ? FrameResult::Opened : FrameResult::Rejected;
+  return result;
 }
 }  // namespace reaper::mesh

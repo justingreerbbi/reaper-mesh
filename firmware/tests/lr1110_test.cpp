@@ -167,8 +167,8 @@ const r::Lr1110Wiring kWiring{0x00, 164, 0x0f, 0, 0x09, 0x0b, 0x0a, 0, 0x04, 0};
 std::vector<std::uint8_t> bytes() {
   // The driver carries bytes without reading them, so this only needs a frame's size and layout.
   std::vector<std::uint8_t> out(m::kFragmentBytes + m::kMinPacketBytes, 'x');
-  out[0] = 2;
-  out[5] = 0x33;
+  out[0] = m::kFrameByte;
+  out[m::kFrameHopsAt] = 0x33;
   return out;
 }
 int main(int argc, char** argv) {
@@ -200,7 +200,7 @@ int main(int argc, char** argv) {
     CHECK(chip.boosted && result.signal.rssi == 110 && result.signal.snr == 148);
     CHECK(result.received && result.size == packet.size());
     CHECK(std::memcmp(result.bytes.data(), packet.data(), packet.size()) == 0);
-    chip.rx_buffer[4] ^= 1;  // Not a version 2 frame. Authentication happens above the driver.
+    chip.rx_buffer[4] ^= 1;  // Not a version 3 frame. Authentication happens above the driver.
     chip.irq = 1 << 3;
     CHECK(!radio.poll(3).received);
   } else if (scenario == "tx") {

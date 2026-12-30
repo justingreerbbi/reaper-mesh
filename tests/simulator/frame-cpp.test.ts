@@ -2,7 +2,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createCipheriv, createDecipheriv, createHmac } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -31,6 +31,7 @@ execFileSync(
     'firmware/components/reaper_protocol/protocol.cpp',
     'firmware/components/reaper_mesh/radio_packet.cpp',
     'firmware/components/reaper_mesh/frame.cpp',
+    'firmware/components/reaper_mesh/address_book.cpp',
     'firmware/tests/crypto_host/crypto_host.cpp',
     'firmware/tests/frame_test.cpp',
     '-o',
@@ -48,13 +49,14 @@ const hmac = (key: Uint8Array, ...parts: Uint8Array[]) => {
 const label = (key: Uint8Array, text: string) => hmac(key, Buffer.from(text, 'ascii'));
 const ratchet = (chain: Uint8Array, epoch: number) => {
   let key = chain;
-  for (let i = 0; i < epoch; i++) key = label(key, 'reaper-v2 ratchet');
+  for (let i = 0; i < epoch; i++) key = label(key, 'reaper-v3 ratchet');
   return key;
 };
 type Vector = {
   name: string;
   relayChain: string;
   teamChain: string;
+  cover: string;
   epoch: number;
   hops: number;
   limit: number;
@@ -69,17 +71,36 @@ type Vector = {
   index: number;
   total: number;
   body: string;
+  // The address key of the pair or the channel. Present on hidden frames only.
+  address?: string;
   frame: string;
 };
-function reference(vector: Vector) {
-  const relayChain = ratchet(Buffer.from(vector.relayChain, 'hex'), vector.epoch);
-  const teamChain = ratchet(Buffer.from(vector.teamChain, 'hex'), vector.epoch);
+const NONCE_AT = 2;
+const EPOCH_AT = 10;
+function clearHeader(first: number, vector: { cover: string; epoch: number; nonce: string }) {
   const clear = Buffer.alloc(14);
-  clear[0] = 2;
-  label(relayChain, 'reaper-v2 hint').copy(clear, 1, 0, 2);
-  clear.writeUInt16LE(vector.epoch, 3);
-  clear[5] = vector.limit << 4;
-  Buffer.from(vector.nonce, 'hex').copy(clear, 6);
+  clear[0] = first;
+  const nonce = Buffer.from(vector.nonce, 'hex');
+  nonce.copy(clear, NONCE_AT);
+  const mask = hmac(Buffer.from(vector.cover, 'hex'), nonce);
+  clear.writeUInt16LE(vector.epoch, EPOCH_AT);
+  for (let i = 0; i < 4; i++) clear[EPOCH_AT + i]! ^= mask[i]!;
+  return clear;
+}
+function ccm(key: Uint8Array, nonce: Uint8Array, aad: Uint8Array, plain: Uint8Array) {
+  const cipher = createCipheriv('aes-256-ccm', key, nonce, { authTagLength: 8 });
+  cipher.setAAD(aad, { plaintextLength: plain.length });
+  const sealed = cipher.update(plain);
+  cipher.final();
+  const tag = cipher.getAuthTag();
+  const opener = createDecipheriv('aes-256-ccm', key, nonce, { authTagLength: 8 });
+  opener.setAuthTag(tag);
+  opener.setAAD(aad, { plaintextLength: sealed.length });
+  assert.deepEqual(opener.update(sealed), Buffer.from(plain));
+  opener.final();
+  return Buffer.concat([sealed, tag]);
+}
+function openPacket(vector: Vector) {
   const body = Buffer.from(vector.body, 'hex');
   const plain = Buffer.alloc(32 + body.length);
   plain[0] = vector.kind;
@@ -91,64 +112,101 @@ function reference(vector: Vector) {
   plain[29] = (vector.count << 4) | vector.index;
   plain.writeUInt16LE(vector.total, 30);
   body.copy(plain, 32);
-  const nonce = Buffer.concat([clear.subarray(6, 14), clear.subarray(3, 5), Buffer.alloc(3)]);
-  const frameKey = label(teamChain, 'reaper-v2 frame');
-  const cipher = createCipheriv('aes-256-ccm', frameKey, nonce, { authTagLength: 8 });
-  cipher.setAAD(clear, { plaintextLength: plain.length });
-  const sealed = cipher.update(plain);
-  cipher.final();
-  const teamTag = cipher.getAuthTag();
-  const relayTag = hmac(label(relayChain, 'reaper-v2 relay tag'), clear, sealed, teamTag);
+  return plain;
+}
+function hiddenPacket(vector: Vector, address: Uint8Array) {
+  const body = Buffer.from(vector.body, 'hex');
+  const header = Buffer.alloc(vector.channel ? 20 : 12);
+  const higher = !vector.channel && BigInt(vector.origin) > BigInt(vector.destination);
+  header[0] = vector.kind | (higher ? 0x80 : 0);
+  header[1] = (vector.count << 4) | vector.index;
+  header.writeUInt16LE(vector.total, 2);
+  header.writeUInt32LE(vector.boot, 4);
+  header.writeUInt32LE(vector.sequence, 8);
+  if (vector.channel) header.writeBigUInt64LE(BigInt(vector.origin), 12);
+  const plain = Buffer.concat([header, Buffer.alloc(Math.ceil(body.length / 16) * 16)]);
+  body.copy(plain, header.length);
+  const nonce = Buffer.from(vector.nonce, 'hex');
+  const find = hmac(label(address, 'reaper-v3 find'), nonce).subarray(0, 2);
+  const prefix = Buffer.concat([Buffer.from([8]), find]);
+  const seal = label(address, 'reaper-v3 header');
+  return Buffer.concat([prefix, ccm(seal, Buffer.concat([nonce, Buffer.alloc(5)]), prefix, plain)]);
+}
+function reference(vector: Vector) {
+  const relayChain = ratchet(Buffer.from(vector.relayChain, 'hex'), vector.epoch);
+  const teamChain = ratchet(Buffer.from(vector.teamChain, 'hex'), vector.epoch);
+  const clear = clearHeader(3, vector);
+  clear[1] = vector.limit << 4;
+  const plain = vector.address
+    ? hiddenPacket(vector, Buffer.from(vector.address, 'hex'))
+    : openPacket(vector);
+  const epoch = Buffer.alloc(5);
+  epoch.writeUInt16LE(vector.epoch);
+  const nonce = Buffer.concat([Buffer.from(vector.nonce, 'hex'), epoch]);
+  const sealed = ccm(label(teamChain, 'reaper-v3 frame'), nonce, clear, plain);
+  const relayTag = hmac(label(relayChain, 'reaper-v3 relay tag'), clear, sealed);
   const header = Buffer.from(clear);
-  header[5] = (vector.limit << 4) | vector.hops;
-  const frame = Buffer.concat([header, sealed, teamTag, relayTag.subarray(0, 4)]);
-  const opener = createDecipheriv('aes-256-ccm', frameKey, nonce, { authTagLength: 8 });
-  opener.setAuthTag(teamTag);
-  opener.setAAD(clear, { plaintextLength: sealed.length });
-  const opened = opener.update(sealed);
-  opener.final();
-  assert.deepEqual(opened, plain);
-  return frame.toString('hex');
+  header[1] = (vector.limit << 4) | vector.hops;
+  return Buffer.concat([header, sealed, relayTag.subarray(0, 4)]).toString('hex');
 }
 type ProofVector = {
   relayChain: string;
+  cover: string;
   epoch: number;
   hops: number;
   nonce: string;
   proof: string;
   frame: string;
 };
-const fixture = JSON.parse(readFileSync('packages/protocol/fixtures/frame-v2.json', 'utf8')) as {
+const path = 'packages/protocol/fixtures/frame-v3.json';
+const fixture = JSON.parse(readFileSync(path, 'utf8')) as {
   vectors: Vector[];
   proofChain: { seed: string; proofs: string[] };
   proofFrames: ProofVector[];
 };
-const previousProof = (proof: Uint8Array) => label(proof, 'reaper-v2 epoch proof');
+const previousProof = (proof: Uint8Array) => label(proof, 'reaper-v3 epoch proof');
 function proofFrame(vector: ProofVector) {
   const relayChain = ratchet(Buffer.from(vector.relayChain, 'hex'), vector.epoch);
-  const clear = Buffer.alloc(14);
-  clear[0] = 0x12;
-  label(relayChain, 'reaper-v2 hint').copy(clear, 1, 0, 2);
-  clear.writeUInt16LE(vector.epoch, 3);
-  clear[5] = vector.hops << 4;
-  Buffer.from(vector.nonce, 'hex').copy(clear, 6);
+  const clear = clearHeader(0x13, vector);
+  clear[1] = vector.hops << 4;
   const body = Buffer.concat([Buffer.from([1]), Buffer.from(vector.proof, 'hex')]);
-  const tag = hmac(label(relayChain, 'reaper-v2 relay tag'), clear, body);
+  const tag = hmac(label(relayChain, 'reaper-v3 relay tag'), clear, body);
   const header = Buffer.from(clear);
-  header[5] = (vector.hops << 4) | vector.hops;
+  header[1] = (vector.hops << 4) | vector.hops;
   return Buffer.concat([header, body, tag.subarray(0, 4)]).toString('hex');
 }
+// A deliberate change of the format: REAPER_WRITE_VECTORS=1 writes the file from this reference.
+if (process.env.REAPER_WRITE_VECTORS === '1') {
+  for (const vector of fixture.vectors) vector.frame = reference(vector);
+  let proof: Uint8Array = Buffer.from(fixture.proofChain.seed, 'hex');
+  fixture.proofChain.proofs = fixture.proofChain.proofs.map(() => {
+    const at = Buffer.from(proof).toString('hex');
+    proof = previousProof(proof);
+    return at;
+  });
+  for (const vector of fixture.proofFrames) vector.frame = proofFrame(vector);
+  writeFileSync(path, `${JSON.stringify(fixture, null, 2)}\n`);
+}
 
-test('Radio version 2 vectors match an independent Node implementation', () => {
+test('Radio version 3 vectors match an independent Node implementation', () => {
   for (const vector of fixture.vectors) assert.equal(reference(vector), vector.frame, vector.name);
 });
-test('Radio version 2 Open mode chains are the published derivation', () => {
-  const key = Buffer.from('reaper-v2 open', 'ascii');
+test('A hidden frame shows no ID, channel or length to someone with the network key', () => {
+  const [direct, back, ack, channel] = fixture.vectors.filter(vector => vector.address);
+  // Five bytes of text and sixteen look alike, and the 32-byte open header is gone.
+  assert.equal(direct!.frame.length / 2, 14 + 3 + 12 + 16 + 8 + 12);
+  assert.equal(back!.frame.length, direct!.frame.length);
+  assert.equal(ack!.frame.length / 2, 14 + 3 + 12 + 8 + 12);
+  assert.equal(channel!.frame.length / 2, 14 + 3 + 20 + 16 + 8 + 12);
+});
+test('Radio version 3 Open mode chains are the published derivation', () => {
+  const key = Buffer.from('reaper-v3 open', 'ascii');
   const open = fixture.vectors.find(vector => vector.name === 'open-mode');
   assert.equal(label(key, 'relay').toString('hex'), open?.relayChain);
   assert.equal(label(key, 'team').toString('hex'), open?.teamChain);
+  assert.equal(label(key, 'cover').toString('hex'), open?.cover);
 });
-test('Radio version 2 firmware codec produces the frozen vectors', () => {
+test('Radio version 3 firmware codec produces the frozen vectors', () => {
   const lines = execFileSync(binary, ['golden'], { encoding: 'utf8', timeout: 10000 })
     .trim()
     .split('\n');
@@ -188,7 +246,7 @@ for (const [scenario, description] of Object.entries({
   malformed: 'rejects truncation and invalid fields without publishing partial output',
   link: 'keeps relays from reading or originating, and team members from forwarding forgeries',
 })) {
-  test(`Radio version 2 ${description}`, () => {
+  test(`Radio version 3 ${description}`, () => {
     assert.equal(
       execFileSync(binary, [scenario], { encoding: 'utf8', timeout: 30000 }).trim(),
       `ok ${scenario}`,

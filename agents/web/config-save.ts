@@ -1,7 +1,7 @@
 // Saving device settings and settling the commands that carry them. No DOM, so tests can drive it.
 import type { Config } from '../../packages/agent-core/sync.ts';
 import type { ConfigModel } from './model.ts';
-import { setFollowsBrowser } from './position-feed.ts';
+import { setFollowsBrowser, setOpenPrecision } from './position-feed.ts';
 
 /** The device may hold the change even though the save did not finish. */
 export class UncertainSave extends Error {}
@@ -44,12 +44,19 @@ export function saveOutcome(id: string) {
  */
 export function saveDraft(model: ConfigModel, store: Pick<Storage, 'getItem' | 'setItem'>) {
   const { device } = model.adapter.connection;
-  const choice = model.draft.position?.choice;
+  const { choice, share, precision } = model.draft.position ?? {};
   const id = model.save();
   if (device && choice && choice !== 'browser') setFollowsBrowser(store, device, false);
   return saveOutcome(id).then(outcome => {
     if (device && choice === 'browser' && outcome === 'committed')
       setFollowsBrowser(store, device, true);
+    if (
+      device &&
+      precision !== undefined &&
+      (choice === 'browser' || (choice === 'fixed' && share)) &&
+      outcome === 'committed'
+    )
+      setOpenPrecision(store, device, precision);
     return outcome;
   });
 }

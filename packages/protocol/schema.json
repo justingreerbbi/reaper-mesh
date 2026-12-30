@@ -189,7 +189,8 @@
       "destination": "id",
       "part": "u32",
       "count": "u32",
-      "data": "hex"
+      "data": "hex",
+      "open": "u32?"
     }
   },
   "messageStatus": {
@@ -400,7 +401,8 @@
       "epoch": "u32",
       "relayChain": "hex?",
       "deviceKey": "hex?",
-      "proof": "hex?"
+      "proof": "hex?",
+      "cover": "hex?"
     }
   },
   "teamLoad": {
@@ -464,6 +466,47 @@
       "heardSnr": "u32?",
       "replyRssi": "u32?",
       "replySnr": "u32?"
+    }
+  },
+  "addressLoad": {
+    "tag": 37,
+    "fields": {
+      "link": "id",
+      "boot": "id",
+      "request": "u32",
+      "action": "u32",
+      "channel": "u32?",
+      "node": "id?",
+      "key": "hex?"
+    }
+  },
+  "addressStatus": {
+    "tag": 38,
+    "fields": {
+      "link": "id",
+      "boot": "id",
+      "request": "u32",
+      "state": "id",
+      "channels": "u32",
+      "people": "u32"
+    }
+  },
+  "deviceReset": {
+    "tag": 39,
+    "fields": {
+      "link": "id",
+      "boot": "id",
+      "request": "u32",
+      "action": "u32"
+    }
+  },
+  "deviceResetStatus": {
+    "tag": 40,
+    "fields": {
+      "link": "id",
+      "boot": "id",
+      "request": "u32",
+      "state": "id"
     }
   }
 }

@@ -34,7 +34,8 @@ void LinkTest::quiesce() {
   owed_ = false;
 }
 void LinkTest::policy(bool may_transmit, std::uint8_t profile, const Airtime& airtime,
-                      std::uint64_t now) {
+                      std::uint64_t now, bool strangers) {
+  strangers_ = strangers;
   if (may_transmit != allowed_ || profile != profile_)
     quiesce();
   allowed_ = may_transmit;
@@ -88,7 +89,8 @@ bool LinkTest::receive(const mesh::Packet& packet, const mesh::Signal& signal, s
     return false;
   if (packet.kind == mesh::PacketKind::LinkTestReply) {
     if (state_ != State::Sent || now >= deadline_ || packet.key.origin != destination_ ||
-        read32(packet.bytes.data() + 1) != boot_ || read32(packet.bytes.data() + 5) != sequence_)
+        packet.hidden != hidden_ || read32(packet.bytes.data() + 1) != boot_ ||
+        read32(packet.bytes.data() + 5) != sequence_)
       return false;
     state_ = State::Answered;
     round_trip_ = static_cast<std::uint32_t>(now - sent_);
@@ -97,8 +99,8 @@ bool LinkTest::receive(const mesh::Packet& packet, const mesh::Signal& signal, s
     next_ = std::max(next_, now + std::uint64_t(packet.bytes[11]) * 1000);
     return true;
   }
-  if (packet.kind != mesh::PacketKind::LinkTest || !allowed_ || owed_ || airtime_.answer ||
-      flight_ == Flight::Answer)
+  if (packet.kind != mesh::PacketKind::LinkTest || (!packet.hidden && !strangers_) || !allowed_ ||
+      owed_ || airtime_.answer || flight_ == Flight::Answer)
     return false;
   // One answer per tester per interval, with some slack for the difference in arrival times.
   Tester* slot = nullptr;
@@ -121,6 +123,7 @@ bool LinkTest::receive(const mesh::Packet& packet, const mesh::Signal& signal, s
   answer_ = {};
   answer_.kind = mesh::PacketKind::LinkTestReply;
   answer_.destination = packet.key.origin;
+  answer_.hidden = packet.hidden;
   answer_.count = 1;
   answer_.size = answer_.total = mesh::kLinkReplyBytes;
   answer_.bytes[0] = 1;
@@ -133,7 +136,7 @@ bool LinkTest::receive(const mesh::Packet& packet, const mesh::Signal& signal, s
   owed_ = true;
   return true;
 }
-bool LinkTest::next_tx(std::uint64_t now, mesh::Packet& out) {
+bool LinkTest::next_tx(std::uint64_t now, mesh::Packet& out, const mesh::AddressBook* known) {
   if (!allowed_ || flight_ != Flight::None)
     return false;
   if (owed_ && now < answer_until_ && answer_sequence_ != 0xffffffff) {
@@ -154,6 +157,7 @@ bool LinkTest::next_tx(std::uint64_t now, mesh::Packet& out) {
   out.kind = mesh::PacketKind::LinkTest;
   out.key = {node_, boot_, sequence_};
   out.destination = destination_;
+  out.hidden = hidden_ = known && known->has_peer(destination_);
   out.count = 1;
   out.size = out.total = 1;
   out.bytes[0] = 1;

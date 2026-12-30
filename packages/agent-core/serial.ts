@@ -73,9 +73,10 @@ export class SerialAdapter {
     this.#flush(this.#run!);
     return id;
   }
-  sendMessagePayload(payload: Uint8Array, destination = 'broadcast', channel = 0) {
+  sendMessagePayload(payload: Uint8Array, destination = 'broadcast', channel = 0, open = false) {
     this.#readyRun();
-    const id = this.connection.sendMessagePayload(payload, destination, channel, this.#now());
+    const now = this.#now();
+    const id = this.connection.sendMessagePayload(payload, destination, channel, now, open);
     this.#flush(this.#run!);
     return id;
   }
@@ -103,6 +104,7 @@ export class SerialAdapter {
     relayChain: string;
     deviceKey: string;
     proof: string;
+    cover: string;
   }) {
     this.#readyRun();
     this.connection.fillTeam(keys, this.#now());
@@ -116,6 +118,12 @@ export class SerialAdapter {
   advanceNetwork(advance: { epoch: number; proof: string }) {
     this.#readyRun();
     this.connection.advanceNetwork(advance, this.#now());
+    this.#flush(this.#run!);
+  }
+  /** Gives the radio a new random ID, or erases it (D78). It restarts either way. */
+  resetDevice(action: 'new-id' | 'erase') {
+    this.#readyRun();
+    this.connection.resetDevice(action, this.#now());
     this.#flush(this.#run!);
   }
   eraseNetwork() {

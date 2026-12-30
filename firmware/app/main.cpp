@@ -117,9 +117,13 @@ static void run(void*) {
   // Use the non-RF entropy source before ADC/radio use. No radio is initialized.
   std::array<std::uint8_t, 16> random{};
   reaper::crypto::Key nonce_seed{};
+  // Two spare node IDs: one for a new board, one in case its owner asks for a new ID later, when
+  // the radio-independent entropy source is no longer available.
+  std::array<std::uint64_t, 2> spare_ids{};
   bootloader_random_enable();
   esp_fill_random(random.data(), random.size());
   esp_fill_random(nonce_seed.data(), nonce_seed.size());
+  esp_fill_random(spare_ids.data(), sizeof(spare_ids));
   bootloader_random_disable();
   char boot_string[33]{};
   for (std::size_t i = 0; i < random.size(); ++i)
@@ -127,17 +131,21 @@ static void run(void*) {
   std::array<std::uint8_t, 6> mac{};
   if (esp_efuse_mac_get_default(mac.data()) != ESP_OK)
     halt();
+  std::uint64_t chip = 0;
+  for (auto byte : mac)
+    chip = (chip << 8) | byte;
+  static NvsStorage storage;
+  const auto node = storage.node_id(chip, spare_ids[0]);
   // Every board names itself node- and 16 hex digits, whatever its make.
   char device_string[32]{};
-  std::snprintf(device_string, sizeof(device_string), "node-0000%02x%02x%02x%02x%02x%02x", mac[0],
-                mac[1], mac[2], mac[3], mac[4], mac[5]);
+  std::snprintf(device_string, sizeof(device_string), "node-%016llx",
+                static_cast<unsigned long long>(node));
   d::Text<64> boot{}, device{};
   boot.assign(reinterpret_cast<const std::uint8_t*>(boot_string), 32);
   std::size_t device_length = 0;
   while (device_string[device_length])
     ++device_length;
   device.assign(reinterpret_cast<const std::uint8_t*>(device_string), device_length);
-  static NvsStorage storage;
   static d::Configuration authority(storage, boot);
   // Starts well below the maximum, and differs after storage is erased.
   std::uint32_t first_boot = 1;
@@ -161,9 +169,6 @@ static void run(void*) {
   static reaper::ui::Screen screen;
   static reaper::ui::Frame frame;
   screen.start(static_cast<std::uint64_t>(esp_timer_get_time() / 1000));
-  std::uint64_t node = 0;
-  for (auto byte : mac)
-    node = (node << 8) | byte;
   static KeyPartition key_partition;
   static d::Network network(key_partition);
   // A missing or unreadable key area leaves the radio with no network, which keeps it silent.
@@ -172,8 +177,10 @@ static void run(void*) {
   static MeshService mesh(messages, inbox, radio_info, network, device, boot_counter, nonce_seed,
                           node,
                           reaper::board::kUsBandOwnerConfirmed && reaper::board::kAntennaVerified);
+  static d::ResetRequest resets;
   static d::Session session(authority, device, boot, &messages, &radio_info, &inbox,
-                            &mesh.discovery(), &ble, &network, &mesh.link_test());
+                            &mesh.discovery(), &ble, &network, &mesh.link_test(), &mesh.addresses(),
+                            &resets);
   static d::HostLinks links(session, write_link, nullptr);
   mesh.begin();
   ble.begin();
@@ -181,6 +188,16 @@ static void run(void*) {
   std::array<std::uint8_t, 256> input{};
   for (;;) {
     session.tick(static_cast<std::uint64_t>(esp_timer_get_time() / 1000));
+    if (resets.due(static_cast<std::uint64_t>(esp_timer_get_time() / 1000))) {
+      if (resets.action == d::ResetRequest::Action::NewId) {
+        storage.save_node_id(spare_ids[1]);
+      } else {
+        network.erase();
+        ble.forget(static_cast<std::uint64_t>(esp_timer_get_time() / 1000));
+        storage.erase();
+      }
+      esp_restart();
+    }
 #ifdef REAPER_USB_SERIAL_JTAG
     // Waits up to 10 ms for input, as the UART's event queue does. USB has flow control, so
     // nothing overflows here.

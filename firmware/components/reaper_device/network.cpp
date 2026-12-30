@@ -20,7 +20,7 @@ bool all_zero(const crypto::Key& key) {
   return !bits;
 }
 void fingerprint(const crypto::Key& chain, char* out) {
-  static constexpr char kLabel[] = "reaper-v2 fingerprint";
+  static constexpr char kLabel[] = "reaper-v3 fingerprint";
   const crypto::Slice part{reinterpret_cast<const std::uint8_t*>(kLabel), sizeof(kLabel) - 1};
   crypto::Key digest{};
   out[0] = 0;
@@ -37,7 +37,7 @@ void fingerprint(const crypto::Key& chain, char* out) {
 void Network::encode(const Record& r, std::uint8_t* out) {
   out[0] = 'R';
   out[1] = 'K';
-  out[2] = 2;
+  out[2] = 3;
   out[3] = static_cast<std::uint8_t>(r.mode);
   write_le(out + 4, r.sequence, 4);
   write_le(out + 8, r.generation, 2);
@@ -46,11 +46,20 @@ void Network::encode(const Record& r, std::uint8_t* out) {
   std::memcpy(out + 14, r.relay_chain.data(), r.relay_chain.size());
   std::memcpy(out + 46, r.device_key.data(), r.device_key.size());
   std::memcpy(out + 78, r.proof.data(), r.proof.size());
-  write_le(out + 110, protocol::crc32(out, 110), 4);
+  std::memcpy(out + 110, r.cover.data(), r.cover.size());
+  write_le(out + 142, protocol::crc32(out, 142), 4);
 }
 bool Network::decode(const std::uint8_t* in, Record& out) {
-  if (in[0] != 'R' || in[1] != 'K' || in[2] != 2 ||
-      protocol::crc32(in, 110) != read_le(in + 110, 4))
+  // Open mode has no keys to be out of date, so a board set to it before version 3 stays in it.
+  if (in[0] == 'R' && in[1] == 'K' && in[2] == 2 &&
+      in[3] == static_cast<std::uint8_t>(NetworkMode::Open) &&
+      protocol::crc32(in, 110) == read_le(in + 110, 4)) {
+    out.mode = NetworkMode::Open;
+    out.sequence = read_le(in + 4, 4);
+    return true;
+  }
+  if (in[0] != 'R' || in[1] != 'K' || in[2] != 3 ||
+      protocol::crc32(in, 142) != read_le(in + 142, 4))
     return false;
   if (in[3] != static_cast<std::uint8_t>(NetworkMode::Open) &&
       in[3] != static_cast<std::uint8_t>(NetworkMode::Team))
@@ -63,6 +72,7 @@ bool Network::decode(const std::uint8_t* in, Record& out) {
   std::memcpy(out.relay_chain.data(), in + 14, out.relay_chain.size());
   std::memcpy(out.device_key.data(), in + 46, out.device_key.size());
   std::memcpy(out.proof.data(), in + 78, out.proof.size());
+  std::memcpy(out.cover.data(), in + 110, out.cover.size());
   return true;
 }
 void Network::begin() {
@@ -97,6 +107,7 @@ void Network::begin() {
   for (auto& item : found) {
     crypto::wipe(item.relay_chain.data(), item.relay_chain.size());
     crypto::wipe(item.device_key.data(), item.device_key.size());
+    crypto::wipe(item.cover.data(), item.cover.size());
   }
   ++revision_;
 }
@@ -147,17 +158,18 @@ NetworkView Network::view() const {
 }
 const char* Network::fill(std::uint32_t mode, std::uint32_t generation, std::uint32_t epoch,
                           const crypto::Key* relay_chain, const crypto::Key* device_key,
-                          const crypto::Key* proof) {
+                          const crypto::Key* proof, const crypto::Key* cover) {
   if (!healthy_)
     return "storage-failed";
   Record next{};
   if (mode == static_cast<std::uint32_t>(NetworkMode::Open)) {
-    if (generation || epoch || relay_chain || device_key || proof)
+    if (generation || epoch || relay_chain || device_key || proof || cover)
       return "invalid";
     next.mode = NetworkMode::Open;
   } else if (mode == static_cast<std::uint32_t>(NetworkMode::Team)) {
     if (!generation || generation > 0xffff || epoch > 0xffff || !relay_chain || !device_key ||
-        !proof || all_zero(*relay_chain) || all_zero(*device_key) || all_zero(*proof))
+        !proof || !cover || all_zero(*relay_chain) || all_zero(*device_key) || all_zero(*proof) ||
+        all_zero(*cover))
       return "invalid";
     next.mode = NetworkMode::Team;
     next.generation = static_cast<std::uint16_t>(generation);
@@ -165,6 +177,7 @@ const char* Network::fill(std::uint32_t mode, std::uint32_t generation, std::uin
     next.relay_chain = *relay_chain;
     next.device_key = *device_key;
     next.proof = *proof;
+    next.cover = *cover;
   } else {
     return "invalid";
   }
@@ -172,7 +185,8 @@ const char* Network::fill(std::uint32_t mode, std::uint32_t generation, std::uin
   const bool same = active_ >= 0 && next.mode == record_.mode &&
                     next.generation == record_.generation && next.epoch == record_.epoch &&
                     next.proven == record_.proven && next.relay_chain == record_.relay_chain &&
-                    next.device_key == record_.device_key && next.proof == record_.proof;
+                    next.device_key == record_.device_key && next.proof == record_.proof &&
+                    next.cover == record_.cover;
   const char* state = "ok";
   if (!same) {
     if (save(next)) {
@@ -185,6 +199,7 @@ const char* Network::fill(std::uint32_t mode, std::uint32_t generation, std::uin
   }
   crypto::wipe(next.relay_chain.data(), next.relay_chain.size());
   crypto::wipe(next.device_key.data(), next.device_key.size());
+  crypto::wipe(next.cover.data(), next.cover.size());
   return state;
 }
 const char* Network::load_team(std::uint32_t generation, std::uint32_t epoch,
@@ -247,6 +262,7 @@ bool Network::accept_proof(std::uint32_t epoch, const crypto::Key& proof) {
   }
   crypto::wipe(next.relay_chain.data(), next.relay_chain.size());
   crypto::wipe(next.device_key.data(), next.device_key.size());
+  crypto::wipe(next.cover.data(), next.cover.size());
   return ok;
 }
 const char* Network::advance(std::uint32_t epoch, const crypto::Key& proof) {
@@ -304,6 +320,7 @@ const char* Network::erase() {
     ok = sectors_.erase(sector) && ok;
   crypto::wipe(record_.relay_chain.data(), record_.relay_chain.size());
   crypto::wipe(record_.device_key.data(), record_.device_key.size());
+  crypto::wipe(record_.cover.data(), record_.cover.size());
   forget_team();
   record_ = {};
   active_ = -1;
@@ -318,7 +335,7 @@ bool Network::apply(mesh::FrameLink& link) const {
   if (record_.mode == NetworkMode::Team)
     return link.set_chains(record_.relay_chain, record_.epoch,
                            team_loaded_ ? &team_chain_ : nullptr,
-                           team_loaded_ ? team_epoch_ : record_.epoch);
+                           team_loaded_ ? team_epoch_ : record_.epoch, record_.cover);
   return false;
 }
 }  // namespace reaper::device

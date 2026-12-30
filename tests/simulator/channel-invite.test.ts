@@ -3,12 +3,11 @@ import assert from 'node:assert/strict';
 import { findCode, formatInvite, parseInvite } from '../../agents/web/channel-invite.ts';
 import { EncryptionVault } from '../../agents/web/encryption.ts';
 import {
-  ENCRYPTED_HEADER_BYTES,
-  ENCRYPTED_OFFSETS,
-  ENCRYPTED_TAG_BYTES,
-  isMessagePayload,
-  parseEncryptedHeader,
-} from '../../packages/protocol/encrypted-message.ts';
+  MAX_CHANNEL_TEXT_BYTES,
+  parseChannelEnvelope,
+} from '../../packages/protocol/channel-message.ts';
+import { isChannelPayload } from '../../packages/protocol/encrypted-message.ts';
+import { parseKeyBundle } from '../../agents/web/encryption.ts';
 
 class MemoryStorage {
   values = new Map<string, string>();
@@ -59,31 +58,37 @@ test('an encrypted invite carries the key so another agent decrypts on the same 
   right.importBundle(invite.key!, invite.id);
   assert.ok(right.isRequired(channel));
 
-  const envelope = left.encrypt('ridge check', channel, 'node-0000001122334455', 'broadcast');
-  // RME2: version 2 and the 32-bit channel ID, which devices check against the radio header.
-  assert.deepEqual([...envelope.subarray(0, 4)], [0x52, 0x4d, 0x45, 0x02]);
+  const envelope = left.encrypt('ridge check', channel, 'node-0000001122334455');
+  // RME4 names the key and nothing else. The channel is only in the radio's own hidden header.
+  assert.deepEqual([...envelope.subarray(0, 4)], [0x52, 0x4d, 0x45, 0x04]);
   assert.equal(
-    new DataView(envelope.buffer, envelope.byteOffset).getUint32(ENCRYPTED_OFFSETS.channel, true),
-    channel,
+    parseChannelEnvelope(envelope)?.keyId,
+    parseKeyBundle(invite.key!).keyId.slice(0, 8),
   );
-  assert.equal(parseEncryptedHeader(envelope)?.channel, channel);
-  assert.ok(isMessagePayload(envelope, channel));
-  assert.ok(!isMessagePayload(envelope, 1));
+  assert.ok(isChannelPayload(envelope, channel));
   assert.equal(
     right.decrypt(envelope, channel, 'node-0000001122334455', 'broadcast').text,
     'ridge check',
   );
-  assert.equal(right.decrypt(envelope, 1, 'node-0000001122334455', 'broadcast').state, 'invalid');
+  const second = new EncryptionVault(new MemoryStorage());
+  second.importBundle(invite.key!, invite.id);
+  second.generate(1);
+  assert.equal(
+    second.decrypt(envelope, 1, 'node-0000001122334455', 'broadcast').state,
+    'key-needed',
+  );
   const rme1 = envelope.slice();
   rme1[3] = 1;
-  assert.ok(!isMessagePayload(rme1, channel));
+  assert.ok(!isChannelPayload(rme1, channel));
   assert.equal(
     right.decrypt(rme1, channel, 'node-0000001122334455', 'broadcast').state,
     'unsupported',
   );
-  const limit = 1024 - ENCRYPTED_HEADER_BYTES - ENCRYPTED_TAG_BYTES;
-  assert.equal(left.encrypt('x'.repeat(limit), channel, 'node-01', 'broadcast').length, 1024);
-  assert.throws(() => left.encrypt('x'.repeat(limit + 1), channel, 'node-01', 'broadcast'));
+  const me = 'node-0000001122334455';
+  const sign = () => new Uint8Array(64);
+  const longest = 'x'.repeat(MAX_CHANNEL_TEXT_BYTES);
+  assert.equal(left.encrypt(longest, channel, me, sign).length, 1024);
+  assert.throws(() => left.encrypt(`${longest}x`, channel, me, sign), /1–907/);
 });
 
 test('resetting a channel deletes its keys and requirement and leaves other channels alone', () => {
@@ -98,17 +103,14 @@ test('resetting a channel deletes its keys and requirement and leaves other chan
   vault.importBundle(older, 5);
   vault.importBundle(newer, 5);
   vault.generate(0x9c41e2a7);
-  const saved = vault.encrypt('old', 5, 'node-0000001122334455', 'broadcast');
+  const saved = vault.encrypt('old', 5, 'node-0000001122334455');
   vault.reset(5);
   assert.equal(vault.hasKey(5), false);
   assert.equal(vault.isRequired(5), false);
   assert.equal(vault.hasKey(0x9c41e2a7), true);
   assert.equal(vault.isRequired(0x9c41e2a7), true);
   assert.equal(vault.decrypt(saved, 5, 'node-0000001122334455', 'broadcast').state, 'key-needed');
-  assert.deepEqual(
-    [...vault.encrypt('plain', 5, 'node-0000001122334455', 'broadcast')],
-    [...new TextEncoder().encode('plain')],
-  );
+  assert.throws(() => vault.encrypt('plain', 5, 'node-0000001122334455'), /key/);
 });
 
 test('a code is found inside a message or broken over lines, and only when it is whole', () => {

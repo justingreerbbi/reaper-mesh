@@ -10,6 +10,7 @@ import {
   lastProofEpoch,
   MAX_ROTATION_HOURS,
   MIN_ROTATION_HOURS,
+  coverKey,
   proofAt,
   ratchetChain,
   type Hmac,
@@ -88,6 +89,12 @@ export function newTeam(name: string): TeamKeys {
 export const teamProof = (keys: TeamKeys, epoch: number) =>
   proofAt(hmac, keys.proofSeed, keys.proofStart, epoch);
 
+/**
+ * The key that hides the time counter on the air (D77), one for the life of the team. It comes from
+ * the seed that proofs start from, so the team's code doesn't need to carry it.
+ */
+export const teamCover = (keys: Pick<TeamKeys, 'proofSeed'>) => coverKey(hmac, keys.proofSeed);
+
 /** The team's keys at a later epoch. The earlier chains cannot be worked out from these. */
 export function teamAtEpoch(keys: TeamKeys, epoch: number): TeamKeys {
   if (!Number.isInteger(epoch) || epoch < keys.epoch || epoch > lastProofEpoch(keys.proofStart))
@@ -156,6 +163,6 @@ export function parseTeamInvite(text: string): TeamKeys {
 /** The same fingerprint firmware reports, so the two can be compared without sending a key. */
 export function chainFingerprint(chain: string) {
   return sodium
-    .to_hex(sodium.crypto_auth_hmacsha256('reaper-v2 fingerprint', sodium.from_hex(chain)))
+    .to_hex(sodium.crypto_auth_hmacsha256('reaper-v3 fingerprint', sodium.from_hex(chain)))
     .slice(0, 16);
 }

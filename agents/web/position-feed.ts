@@ -10,7 +10,8 @@
 import type { Config } from '../../packages/agent-core/sync.ts';
 import { distanceMeters, fromWire, type LngLat } from './geo.ts';
 import type { ConfigModel } from './model.ts';
-import { writableConfig } from './settings-draft.ts';
+import type { Precision } from '../../packages/protocol/private-location.ts';
+import { announced, writableConfig } from './settings-draft.ts';
 
 export const MIN_MOVE_METERS = 25;
 export const MAX_FIX_AGE_MS = 120000;
@@ -95,6 +96,35 @@ export function setFollowsBrowser(store: FollowStore, device: string, follows: b
   );
 }
 
+// ---- How exact an announced position is ----
+
+/** By device ID. Anyone in range can read an announced position, so it starts out rough (D83). */
+export const PRECISION_KEY = 'reaper-mesh.position-exact.v1';
+export const DEFAULT_OPEN_PRECISION: Precision = 2;
+function precisions(store: Pick<Storage, 'getItem'>): Record<string, unknown> {
+  try {
+    const saved: unknown = JSON.parse(store.getItem(PRECISION_KEY) ?? '{}');
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? { ...saved } : {};
+  } catch {
+    return {};
+  }
+}
+/** A board that was already sharing before there was a choice goes on as it was. */
+export function openPrecision(
+  store: Pick<Storage, 'getItem'>,
+  device: string | undefined,
+  saved: Pick<Saved, 'share'> | undefined,
+): Precision {
+  const chosen = device ? precisions(store)[device] : undefined;
+  if (chosen === 0 || chosen === 1 || chosen === 2) return chosen;
+  return saved?.share ? 0 : DEFAULT_OPEN_PRECISION;
+}
+export function setOpenPrecision(store: FollowStore, device: string, precision: Precision) {
+  const { [device]: _, ...others } = precisions(store);
+  const rows = [...Object.entries(others), [device, precision] as const].slice(-FOLLOW_LIMIT);
+  store.setItem(PRECISION_KEY, JSON.stringify(Object.fromEntries(rows)));
+}
+
 /**
  * Stops following a board whose sharing was turned off somewhere else, such as in the phone app.
  * Returns true when it did, so the person can be told. Call it before `followUpdate`.
@@ -144,10 +174,22 @@ export function followUpdate(input: {
   )
     return undefined;
   const saved = sync.config.position;
+  const position = fix && {
+    share: true,
+    source: 1 as const,
+    ...announced(
+      { latitude: fix.lngLat[1], longitude: fix.lngLat[0] },
+      openPrecision(store, connection.device, saved),
+    ),
+  };
   if (
-    !fix ||
+    !position ||
     !shouldSendPosition({
-      fix,
+      // Moving within the same rounded place tells others nothing new.
+      fix: {
+        lngLat: [fromWire(position.longitude, 180), fromWire(position.latitude, 90)],
+        at: fix.at,
+      },
       now,
       lastSentAt,
       saved,
@@ -155,14 +197,5 @@ export function followUpdate(input: {
     })
   )
     return undefined;
-  const [longitude, latitude] = fix.lngLat;
-  return {
-    ...writableConfig(connection),
-    position: {
-      share: true,
-      source: 1,
-      latitude: Math.round((latitude + 90) * 1e7),
-      longitude: Math.round((longitude + 180) * 1e7),
-    },
-  };
+  return { ...writableConfig(connection), position };
 }

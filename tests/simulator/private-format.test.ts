@@ -87,7 +87,10 @@ test('the frames both apps share are made and opened byte for byte', () => {
   for (const row of vectors.frames) {
     const from = person(row.from),
       to = person(row.to);
-    const header = sealedHeader(row.kind, from.keyId, to.keyId);
+    // The first format for messages, which only saved ones still have, is opened and never made.
+    const header = row.bare
+      ? bytes(row.payload).slice(0, 13)
+      : sealedHeader(row.kind, from.keyId, to.keyId);
     const prologue = privatePrologue(header, row.channel, row.from, row.to);
     const { message } = noiseSeal(crypto, {
       prologue,
@@ -100,6 +103,7 @@ test('the frames both apps share are made and opened byte for byte', () => {
     const frame = parsePrivateFrame(bytes(row.payload));
     assert.ok(frame && 'noise' in frame);
     assert.equal(frame.kind, row.kind);
+    assert.equal('bare' in frame, !!row.bare);
     const open = (change: Partial<{ prologue: Uint8Array; secret: string; sender: string }>) =>
       noiseOpen(crypto, {
         prologue: change.prologue ?? prologue,
@@ -131,7 +135,7 @@ test('the frames both apps share are made and opened byte for byte', () => {
     }
   }
   assert.equal(PRIVATE_OVERHEAD_BYTES, 61);
-  assert.equal(MAX_PRIVATE_TEXT_BYTES, 963);
+  assert.equal(MAX_PRIVATE_TEXT_BYTES, 958);
 });
 
 test('each message has a fresh ephemeral key', () => {
@@ -183,7 +187,7 @@ test('frames are parsed strictly', () => {
     };
     assert.equal(parsePrivateFrame(wrong(3, 2)), undefined, 'another version');
     assert.equal(parsePrivateFrame(wrong(4, 0)), undefined, 'no kind');
-    assert.equal(parsePrivateFrame(wrong(4, 6)), undefined, 'an unknown kind');
+    assert.equal(parsePrivateFrame(wrong(4, 7)), undefined, 'an unknown kind');
     assert.equal(parsePrivateFrame(raw.slice(0, 5)), undefined);
   }
   for (const control of Object.values<string>(controls)) {
@@ -192,7 +196,7 @@ test('frames are parsed strictly', () => {
     assert.equal(parsePrivateFrame(bytes(control.slice(0, -2))), undefined, 'cut short');
   }
   assert.equal(parsePrivateFrame(bytes(`${frames[3].payload}00`)), undefined, 'a partial receipt');
-  assert.equal(parsePrivateFrame(bytes(`${frames[2].payload}00`)), undefined, 'too long');
+  assert.equal(parsePrivateFrame(bytes(`${frames[1].payload}00`)), undefined, 'too long');
   assert.ok(!isPrivateControl(frames[0].payload));
   assert.ok(isPrivateControl(frames[3].payload));
   assert.equal(privateNode('heltec-001122334455'), 'node-0000001122334455');

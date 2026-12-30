@@ -18,44 +18,36 @@ PositionReport position_report(const Packet& p) {
           static_cast<std::uint32_t>(read(extra + 5, 4)),
           static_cast<std::uint32_t>(read(extra + 9, 4))};
 }
-namespace {
-// RME2 envelope: magic, version 2, suite 1, channel ID (LE32), key ID (8), epoch (LE32), nonce
-// (24), message ID (16), then ciphertext and a 16-byte tag.
-bool encrypted_payload(const std::uint8_t* bytes, std::size_t size, std::uint32_t channel) {
-  if (size < 77 || bytes[0] != 'R' || bytes[1] != 'M' || bytes[2] != 'E' || bytes[3] != 2 ||
-      bytes[4] != 1 || read(bytes + 5, 4) != channel)
-    return false;
-  bool key_id = false;
-  for (std::size_t i = 9; i < 17; ++i)
-    key_id = key_id || bytes[i];
-  return key_id && read(bytes + 17, 4) != 0;
-}
-}  // namespace
 bool valid_message_payload(const std::uint8_t* bytes, std::size_t size) {
   return bytes && size && size <= kMaxMessageBytes;
 }
-bool readable_by_any_agent(const std::uint8_t* bytes, std::size_t size, std::uint32_t channel) {
-  if (!valid_message_payload(bytes, size))
-    return false;
-  // Any envelope version counts as an envelope, so an unknown one is not taken as text.
-  if (size >= 4 && bytes[0] == 'R' && bytes[1] == 'M' && bytes[2] == 'E' && bytes[3] < 32)
-    return encrypted_payload(bytes, size, channel);
-  return protocol::valid_message_text(bytes, size);
+bool readable_by_any_agent(const std::uint8_t* bytes, std::size_t size) {
+  // An envelope of any version is not text, whatever its bytes look like.
+  return valid_message_payload(bytes, size) &&
+         !(size >= 4 && bytes[0] == 'R' && bytes[1] == 'M' && bytes[2] == 'E' && bytes[3] < 32) &&
+         protocol::valid_message_text(bytes, size);
 }
 bool valid_frame_layout(const std::uint8_t* bytes, std::size_t size) {
   if (!bytes || size < kMinFrameBytes || size > kMaxPacketBytes)
     return false;
-  const bool sized = bytes[0] == 2 ? size >= kMinPacketBytes
-                                   : bytes[0] == kNetworkFrameByte && size == kProofFrameBytes &&
-                                         bytes[14] == kNetworkTypeProof;
-  return sized && !(bytes[5] & 0x88) && (bytes[5] & 7) <= ((bytes[5] >> 4) & 7);
+  const bool sized =
+      bytes[0] == kFrameByte ||
+      (bytes[0] == kNetworkFrameByte && size == kProofFrameBytes && bytes[14] == kNetworkTypeProof);
+  const auto hops = bytes[kFrameHopsAt];
+  return sized && !(hops & 0x88) && (hops & 7) <= ((hops >> 4) & 7);
 }
 bool valid_packet(const Packet& p) {
   if (!p.key.origin || p.key.origin == kBroadcast || !p.destination || !p.key.sequence ||
       !p.key.boot || p.hops > 7 || p.size > kFragmentBytes || p.channel == ChannelSet::kNoChannel)
     return false;
+  // Only messages, their acknowledgments and link tests have a hidden form, for one channel or one
+  // pair of nodes.
+  if (p.hidden && ((p.kind != PacketKind::Data && p.kind != PacketKind::Ack &&
+                    p.kind != PacketKind::LinkTest && p.kind != PacketKind::LinkTestReply) ||
+                   (p.channel == 0) == (p.destination == kBroadcast)))
+    return false;
   if (p.kind == PacketKind::Ack)
-    return p.destination != kBroadcast && !p.count && !p.index && !p.total && !p.size;
+    return !p.channel && p.destination != kBroadcast && !p.count && !p.index && !p.total && !p.size;
   if (p.kind == PacketKind::LinkTest || p.kind == PacketKind::LinkTestReply) {
     const bool reply = p.kind == PacketKind::LinkTestReply;
     // One frame to one node, never relayed.
@@ -93,6 +85,9 @@ bool valid_packet(const Packet& p) {
     }
     return true;
   }
+  // A private channel's messages are always hidden, and go to everyone on it.
+  if (p.channel && (!p.hidden || p.destination != kBroadcast))
+    return false;
   if (p.kind != PacketKind::Data || !p.total || p.total > kMaxMessageBytes ||
       p.count != (p.total + kFragmentBytes - 1) / kFragmentBytes || p.index >= p.count)
     return false;

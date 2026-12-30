@@ -19,11 +19,9 @@ c::Key filled(std::uint8_t value) {
   key.fill(value);
   return key;
 }
-struct Keys {
-  m::RelayKeys relay{};
-  c::Key frame{};
-};
-// The chains at an epoch, as the vectors in packages/protocol/fixtures/frame-v2.json define them.
+using Keys = m::SendKeys;
+constexpr std::uint64_t kSelf = 0x0102030405060708ULL;
+// The chains at an epoch, as the vectors in packages/protocol/fixtures/frame-v3.json define them.
 Keys keys(std::uint8_t relay_seed, std::uint8_t team_seed, unsigned epoch) {
   auto relay = filled(relay_seed), team = filled(team_seed);
   for (unsigned i = 0; i < epoch; ++i) {
@@ -33,13 +31,14 @@ Keys keys(std::uint8_t relay_seed, std::uint8_t team_seed, unsigned epoch) {
   Keys out{};
   m::derive_relay_keys(relay, out.relay);
   m::derive_frame_key(team, out.frame);
+  out.cover = filled(0x44);
+  out.epoch = static_cast<std::uint16_t>(epoch);
   return out;
 }
 std::array<std::uint8_t, 8> kNonce{1, 2, 3, 4, 5, 6, 7, 8};
 m::Packet data() {
   m::Packet p{};
-  p.channel = 0x0a0b0c0d;
-  p.key.origin = 0x0102030405060708ULL;
+  p.key.origin = kSelf;
   p.destination = 0x1112131415161718ULL;
   p.key.boot = 7;
   p.key.sequence = 9;
@@ -58,8 +57,11 @@ m::Packet ack() {
 }
 using Bytes = std::array<std::uint8_t, m::kMaxFrameBytes>;
 bool seal(const m::Packet& p, const Keys& k, Bytes& frame, std::size_t& size,
-          std::uint16_t epoch = 3) {
-  return m::seal_frame(p, epoch, kNonce, k.relay, k.frame, frame.data(), frame.size(), size);
+          m::AddressBook* book = nullptr) {
+  return m::seal_frame(p, kNonce, k, book, kSelf, frame.data(), frame.size(), size);
+}
+bool open(const std::uint8_t* frame, std::size_t size, const Keys& k, m::Packet& out) {
+  return m::open_frame(frame, size, k.frame, k.epoch, nullptr, kSelf, out) == m::OpenResult::Opened;
 }
 void hex(const Bytes& frame, std::size_t size) {
   constexpr char digits[] = "0123456789abcdef";
@@ -87,15 +89,40 @@ int main(int argc, char** argv) {
     CHECK(seal(ack(), k, frame, size));
     hex(frame, size);
     c::Key relay{}, team{};
-    CHECK(m::open_mode_chains(relay, team));
-    Keys open{};
-    CHECK(m::derive_relay_keys(relay, open.relay) && m::derive_frame_key(team, open.frame));
-    CHECK(seal(data(), open, frame, size, 0));
+    Keys published{};
+    CHECK(m::open_mode_chains(relay, team, published.cover));
+    CHECK(m::derive_relay_keys(relay, published.relay) &&
+          m::derive_frame_key(team, published.frame));
+    CHECK(seal(data(), published, frame, size));
+    hex(frame, size);
+    // Hidden packets: a direct one each way, its acknowledgment, and a channel's last fragment.
+    m::AddressBook book;
+    CHECK(book.set_peer(0x1112131415161718ULL, filled(0x55)) &&
+          book.set_channel(0x0a0b0c0d, filled(0x66)));
+    auto p = data();
+    p.hidden = true;
+    CHECK(seal(p, k, frame, size, &book));
+    hex(frame, size);
+    std::swap(p.key.origin, p.destination);
+    CHECK(seal(p, k, frame, size, &book));
+    hex(frame, size);
+    p = ack();
+    p.hidden = true;
+    CHECK(seal(p, k, frame, size, &book));
+    hex(frame, size);
+    p = data();
+    p.hidden = true;
+    p.channel = 0x0a0b0c0d;
+    p.destination = m::kBroadcast;
+    p.count = 2;
+    p.index = 1;
+    p.total = 165;
+    CHECK(seal(p, k, frame, size, &book));
     hex(frame, size);
     return 0;
   }
   if (scenario == "golden-proof") {
-    // The proof chain from packages/protocol/fixtures/frame-v2.json, walked from its seed.
+    // The proof chain from packages/protocol/fixtures/frame-v3.json, walked from its seed.
     auto proof = filled(0x33);
     constexpr char digits[] = "0123456789abcdef";
     for (unsigned i = 0; i < 3; ++i) {
@@ -107,8 +134,8 @@ int main(int argc, char** argv) {
       proof = previous;
     }
     const auto at = keys(0x11, 0x22, 3);
-    CHECK(m::seal_proof_frame(3, filled(0x33), kNonce, 3, at.relay, frame.data(), frame.size(),
-                              size));
+    CHECK(m::seal_proof_frame(3, filled(0x33), kNonce, 3, at.relay, at.cover, frame.data(),
+                              frame.size(), size));
     hex(frame, size);
     return 0;
   }
@@ -135,12 +162,12 @@ int main(int argc, char** argv) {
     CHECK(size == m::kMaxFrameBytes);
     CHECK(m::verify_relay_tag(frame.data(), size, k.relay));
     m::Packet out{};
-    CHECK(m::open_frame(frame.data(), size, k.frame, out));
+    CHECK(open(frame.data(), size, k, out));
     CHECK(same(p, out));
     CHECK(seal(ack(), k, frame, size));
     CHECK(size == m::kFrameOverheadBytes);
     CHECK(m::verify_relay_tag(frame.data(), size, k.relay));
-    CHECK(m::open_frame(frame.data(), size, k.frame, out));
+    CHECK(open(frame.data(), size, k, out));
     CHECK(same(ack(), out));
     // Nothing identifying travels in the clear.
     CHECK(seal(data(), k, frame, size));
@@ -159,13 +186,13 @@ int main(int argc, char** argv) {
     CHECK(!m::decrement_hops(frame.data(), size));
     CHECK(m::verify_relay_tag(frame.data(), size, k.relay));
     m::Packet out{};
-    CHECK(m::open_frame(frame.data(), size, k.frame, out));
+    CHECK(open(frame.data(), size, k, out));
     CHECK(out.hops == 0);
     // A thief with a relay key gets a frame forwarded, but team members reject it.
     const auto forged = keys(0x11, 0x33, 3);
     CHECK(seal(data(), forged, frame, size));
     CHECK(m::verify_relay_tag(frame.data(), size, k.relay));
-    CHECK(!m::open_frame(frame.data(), size, k.frame, out));
+    CHECK(!open(frame.data(), size, k, out));
     // A team key alone does not satisfy relays.
     const auto outsider = keys(0x44, 0x22, 3);
     CHECK(seal(data(), outsider, frame, size));
@@ -175,17 +202,20 @@ int main(int argc, char** argv) {
     const auto next = keys(0x11, 0x22, 4);
     CHECK(k.relay.tag != next.relay.tag && k.frame != next.frame);
     const auto again = keys(0x11, 0x22, 3);
-    CHECK(k.relay.tag == again.relay.tag && k.relay.hint == again.relay.hint &&
-          k.frame == again.frame);
+    CHECK(k.relay.tag == again.relay.tag && k.frame == again.frame);
     CHECK(k.relay.tag != k.frame);
     CHECK(seal(data(), k, frame, size));
     m::Packet out{};
     CHECK(!m::verify_relay_tag(frame.data(), size, next.relay));
-    CHECK(!m::open_frame(frame.data(), size, next.frame, out));
-    // Changing the epoch field invalidates both tags under the right keys.
-    frame[3] ^= 1;
+    CHECK(!open(frame.data(), size, next, out));
+    // Only the cover key gives the epoch, and it looks random to everyone else.
+    std::uint16_t epoch = 0;
+    CHECK(m::read_epoch(k.cover, frame.data(), epoch) && epoch == 3);
+    CHECK(!m::read_epoch(filled(0x45), frame.data(), epoch));
+    // Changing it invalidates both tags under the right keys.
+    frame[10] ^= 1;
     CHECK(!m::verify_relay_tag(frame.data(), size, k.relay));
-    CHECK(!m::open_frame(frame.data(), size, k.frame, out));
+    CHECK(!open(frame.data(), size, k, out));
   } else if (scenario == "tamper") {
     CHECK(seal(data(), k, frame, size));
     CHECK(m::decrement_hops(frame.data(), size));  // Two hops left under a limit of three.
@@ -194,7 +224,7 @@ int main(int argc, char** argv) {
       frame = original;
       frame[bit / 8] ^= static_cast<std::uint8_t>(1u << (bit % 8));
       // Current hops are deliberately untagged, but stay bounded by the tagged limit.
-      if (bit / 8 == 5 && bit % 8 < 3) {
+      if (bit / 8 == m::kFrameHopsAt && bit % 8 < 3) {
         m::FrameRoute r{};
         if (m::parse_route(frame.data(), size, r)) {
           CHECK(r.hops <= 3);
@@ -207,39 +237,39 @@ int main(int argc, char** argv) {
     // With the relay tag out of the way, the team tag still catches every other change.
     m::Packet out{};
     for (std::size_t bit = 0; bit < (size - m::kFrameRelayTagBytes) * 8; ++bit) {
-      if (bit / 8 == 5 && bit % 8 < 3)
+      if (bit / 8 == m::kFrameHopsAt && bit % 8 < 3)
         continue;
       frame = original;
       frame[bit / 8] ^= static_cast<std::uint8_t>(1u << (bit % 8));
       m::FrameRoute r{};
       if (m::parse_route(frame.data(), size, r))
-        CHECK(!m::open_frame(frame.data(), size, k.frame, out));
+        CHECK(!open(frame.data(), size, k, out));
     }
     frame = original;
-    CHECK(m::open_frame(frame.data(), size, k.frame, out));
+    CHECK(open(frame.data(), size, k, out));
   } else if (scenario == "malformed") {
     CHECK(seal(data(), k, frame, size));
     m::FrameRoute r{};
     CHECK(!m::parse_route(nullptr, size, r));
-    for (std::size_t shorter = 0; shorter < m::kFrameOverheadBytes; ++shorter)
+    for (std::size_t shorter = 0; shorter < m::kMinFrameBytes; ++shorter)
       CHECK(!m::parse_route(frame.data(), shorter, r));
     CHECK(!m::parse_route(frame.data(), m::kMaxFrameBytes + 1, r));
     m::Packet out = data();
     out.key.sequence = 1234;
     for (std::size_t shorter = 0; shorter < size; ++shorter)
-      CHECK(!m::open_frame(frame.data(), shorter, k.frame, out));
+      CHECK(!open(frame.data(), shorter, k, out));
     CHECK(out.key.sequence == 1234);
     auto bad = frame;
-    bad[0] = 1;
+    bad[0] = 2;
     CHECK(!m::parse_route(bad.data(), size, r));
     bad = frame;
-    bad[0] = 0x12;
+    bad[0] = 0x13;
     CHECK(!m::parse_route(bad.data(), size, r));
     bad = frame;
-    bad[5] = 0x34;  // More hops than the limit.
+    bad[m::kFrameHopsAt] = 0x34;  // More hops than the limit.
     CHECK(!m::parse_route(bad.data(), size, r));
     bad = frame;
-    bad[5] = 0x83;  // A reserved bit.
+    bad[m::kFrameHopsAt] = 0x83;  // A reserved bit.
     CHECK(!m::parse_route(bad.data(), size, r));
     // Sealing refuses invalid packets and writes nothing.
     auto p = data();
@@ -249,22 +279,22 @@ int main(int argc, char** argv) {
     p = data();
     p.hops = 8;
     CHECK(!seal(p, k, frame, size));
-    CHECK(!m::seal_frame(data(), 3, kNonce, k.relay, k.frame, frame.data(), 10, size));
+    CHECK(!m::seal_frame(data(), kNonce, k, nullptr, kSelf, frame.data(), 10, size));
     // A valid key holder sealing nonsense directly is refused when opened, and publishes nothing.
     std::array<std::uint8_t, m::kFrameHeaderBytes> plain{};
     plain[0] = 1;
     CHECK(seal(ack(), k, frame, size));
     std::array<std::uint8_t, c::kCcmNonceBytes> nonce{};
-    std::memcpy(nonce.data(), frame.data() + 6, 8);
-    std::memcpy(nonce.data() + 8, frame.data() + 3, 2);
+    std::memcpy(nonce.data(), frame.data() + m::kFrameNonceAt, 8);
+    nonce[8] = 3;
     std::array<std::uint8_t, m::kFrameClearBytes> clear{};
     std::memcpy(clear.data(), frame.data(), clear.size());
-    clear[5] &= 0x70;
+    clear[m::kFrameHopsAt] &= 0x70;
     CHECK(c::aes256_ccm_seal(k.frame, nonce.data(), clear.data(), clear.size(), plain.data(),
                              plain.size(), frame.data() + m::kFrameClearBytes,
                              frame.data() + m::kFrameClearBytes + plain.size()));
     out.key.sequence = 1234;
-    CHECK(!m::open_frame(frame.data(), size, k.frame, out));
+    CHECK(!open(frame.data(), size, k, out));
     CHECK(out.key.sequence == 1234);
   } else if (scenario == "link") {
     const auto relay_chain = filled(0x11), team_chain = filled(0x22);
@@ -310,8 +340,8 @@ int main(int argc, char** argv) {
       m::Frame x{}, y{};
       CHECK(a.seal(data(), x) && b.seal(data(), y));
       std::array<std::uint8_t, 8> nx{}, ny{};
-      std::memcpy(nx.data(), x.bytes.data() + 6, 8);
-      std::memcpy(ny.data(), y.bytes.data() + 6, 8);
+      std::memcpy(nx.data(), x.bytes.data() + m::kFrameNonceAt, 8);
+      std::memcpy(ny.data(), y.bytes.data() + m::kFrameNonceAt, 8);
       nonces.push_back(nx);
       nonces.push_back(ny);
     }
@@ -386,8 +416,8 @@ int main(int argc, char** argv) {
     // It now sends at the new epoch, and a radio still at the old floor can check that.
     m::Frame own{};
     CHECK(member.seal(data(), own));
-    m::FrameRoute route{};
-    CHECK(m::parse_route(own.bytes.data(), own.size, route) && route.epoch == 6);
+    std::uint16_t sent_at = 0;
+    CHECK(member.epoch_of(own.bytes.data(), sent_at) && sent_at == 6);
     m::FrameLink listener;
     CHECK(listener.set_chains(relay_5, &team_5, 5));
     CHECK(listener.receive(own.bytes.data(), own.size, out) == m::FrameResult::Opened);
@@ -412,13 +442,13 @@ int main(int argc, char** argv) {
     CHECK(open.use_open_mode());
     m::FrameLink other;
     other.seed(filled(0x73));
-    c::Key open_relay{}, open_team{};
-    CHECK(m::open_mode_chains(open_relay, open_team));
-    CHECK(other.set_chains(open_relay, &open_team, 0));
+    c::Key open_relay{}, open_team{}, open_cover{};
+    CHECK(m::open_mode_chains(open_relay, open_team, open_cover));
+    CHECK(other.set_chains(open_relay, 0, &open_team, 0, open_cover));
     CHECK(other.seal(data(), own));
     CHECK(open.receive(own.bytes.data(), own.size, out) == m::FrameResult::Opened);
     CHECK(m::ratchet_chain(open_relay) && m::ratchet_chain(open_team));
-    CHECK(other.set_chains(open_relay, &open_team, 1));
+    CHECK(other.set_chains(open_relay, 1, &open_team, 1, open_cover));
     CHECK(other.seal(data(), own));
     CHECK(open.receive(own.bytes.data(), own.size, out) == m::FrameResult::Rejected);
     CHECK(other.seal_proof(1, filled(0x33), 3, own));
@@ -442,10 +472,11 @@ int main(int argc, char** argv) {
     CHECK(m::frame_proof(proof.bytes.data()) == filled(0x33));
     CHECK(stranger.receive(proof.bytes.data(), proof.size, out) == m::FrameResult::Rejected);
     // It cannot be mistaken for a team frame, and every other bit is covered by the relay tag.
-    CHECK(!m::open_frame(proof.bytes.data(), proof.size, filled(0x22), out));
+    CHECK(m::open_frame(proof.bytes.data(), proof.size, filled(0x22), 1, nullptr, kSelf, out) ==
+          m::OpenResult::Rejected);
     const auto original = proof;
     for (std::size_t bit = 0; bit < proof.size * 8; ++bit) {
-      if (bit / 8 == 5 && bit % 8 < 3)
+      if (bit / 8 == m::kFrameHopsAt && bit % 8 < 3)
         continue;  // Current hops, which relays change.
       proof = original;
       proof.bytes[bit / 8] ^= static_cast<std::uint8_t>(1u << (bit % 8));
@@ -465,10 +496,10 @@ int main(int argc, char** argv) {
     proof = original;
     proof.bytes[0] = 0x22;
     CHECK(!m::parse_route(proof.bytes.data(), proof.size, route));
-    // A proof frame's size is too short to be a team frame.
+    // As a team frame it fails its tag.
     proof = original;
-    proof.bytes[0] = 2;
-    CHECK(!m::parse_route(proof.bytes.data(), proof.size, route));
+    proof.bytes[0] = m::kFrameByte;
+    CHECK(relay.receive(proof.bytes.data(), proof.size, out) == m::FrameResult::Rejected);
   } else if (scenario == "budget") {
     // Unauthenticated epochs cannot make a radio hash without limit, and honest ones stay cheap.
     const auto chain = filled(0x11);

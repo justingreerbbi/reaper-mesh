@@ -1,4 +1,5 @@
 #pragma once
+#include "reaper/address_book.hpp"
 #include "reaper/configuration.hpp"
 #include "reaper/radio_packet.hpp"
 #include "reaper/regional.hpp"
@@ -11,7 +12,8 @@ struct LinkTestResult {
 };
 // One test frame to one node, answered with how well it was heard (D66): the base of the field
 // test. Tests and answers never enter the message queue or an inbox, and are never relayed or
-// repeated. A board answers without an agent attached, at a limited rate.
+// repeated. A board answers without an agent attached, at a limited rate, but only people it knows
+// or, if `strangers` is set, anyone on its network.
 class LinkTest {
  public:
   LinkTest(std::uint64_t node, std::uint32_t boot) : node_(node), boot_(boot) {}
@@ -21,13 +23,15 @@ class LinkTest {
     std::uint32_t test = 0, answer = 0, next_answer = 0;
   };
   // Call every tick.
-  void policy(bool may_transmit, std::uint8_t profile, const Airtime&, std::uint64_t now);
+  void policy(bool may_transmit, std::uint8_t profile, const Airtime&, std::uint64_t now,
+              bool strangers = true);
   // Cancels everything: the radio is being set up again.
   void quiesce();
   LinkTestResult request(const Text<75>& id, bool start, std::uint64_t destination,
                          std::uint64_t now);
   bool receive(const mesh::Packet&, const mesh::Signal&, std::uint64_t now);
-  bool next_tx(std::uint64_t now, mesh::Packet&);
+  // A test for someone in the address book is hidden, and so is the answer to one.
+  bool next_tx(std::uint64_t now, mesh::Packet&, const mesh::AddressBook* = nullptr);
   void complete_tx(bool success, std::uint64_t now);
   std::uint64_t flight_deadline() const { return flight_deadline_; }
 
@@ -39,7 +43,7 @@ class LinkTest {
   };
   std::uint64_t node_;
   std::uint32_t boot_ = 0, sequence_ = 0;
-  bool allowed_ = false;
+  bool allowed_ = false, strangers_ = true, hidden_ = false;
   std::uint8_t profile_ = mesh::kDefaultProfile;
   Airtime airtime_{};
   // The latest test this board sent.

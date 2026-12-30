@@ -8,7 +8,7 @@ import {
   type FieldTestPoint,
 } from '../../packages/agent-core/field-test.ts';
 import type { Signal } from '../../packages/protocol/link-test.ts';
-import { current, nodeCache, preferences, recovery, render } from './app-state.ts';
+import { current, nodeCache, placeStorage, preferences, recovery, render } from './app-state.ts';
 import { onLocalAppStop } from './access-ui.ts';
 import { canonicalNode, distinctLabel, nodeLabel } from './conversations.ts';
 import { element, text } from './dom.ts';
@@ -23,7 +23,7 @@ import { isShowing, setView } from './nav.ts';
 import { confirmSheet, downloadBlob, setNotice } from './ui.ts';
 
 const test = new FieldTest();
-const store = new FieldTestStore(localStorage, () => recovery.writable);
+const store = new FieldTestStore(placeStorage, () => recovery.writable);
 let stopped = false;
 /** Which source the running test uses, so a test never moves on to another device by itself. */
 let device: string | undefined;
@@ -300,6 +300,9 @@ function save() {
 
 export function initFieldTest() {
   test.run = store.load();
+  placeStorage.onOpen(() => {
+    test.run ??= store.load();
+  });
   element('field-test-start').addEventListener('click', () => void start());
   element('field-test-stop').addEventListener('click', () => {
     finish();

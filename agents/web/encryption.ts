@@ -1,17 +1,25 @@
 import sodium from 'libsodium-wrappers-sumo';
 import {
+  openChannelMessage,
+  sealChannelMessage,
+  type Signed,
+  type Signer,
+} from '../../packages/agent-core/channel-messages.ts';
+import {
+  MAX_CHANNEL_TEXT_BYTES,
+  parseChannelEnvelope,
+} from '../../packages/protocol/channel-message.ts';
+import { validText, type Content } from '../../packages/protocol/content.ts';
+import {
   ENCRYPTED_HEADER_BYTES,
-  ENCRYPTED_MAGIC,
   ENCRYPTED_OFFSETS,
-  ENCRYPTED_SUITE_XCHACHA20_POLY1305,
-  MAX_MESSAGE_BYTES,
   parseEncryptedHeader,
 } from '../../packages/protocol/encrypted-message.ts';
+import { sodiumPrimitives } from './private-crypto.ts';
 import { newChain, validRotationHours, validTeamKeys, type TeamKeys } from './team.ts';
 
 export const ENCRYPTION_VAULT_KEY = 'reaper-mesh.crypto-vault.v1';
 export const ENCRYPTION_POLICY_KEY = 'reaper-mesh.crypto-policy.v1';
-const TAG_BYTES = sodium.crypto_aead_xchacha20poly1305_ietf_ABYTES;
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 await sodium.ready;
@@ -38,9 +46,24 @@ type StoredVault = {
   credential: 'pin';
 };
 export type Decryption =
-  | { state: 'decrypted'; text: string }
   | {
-      state: 'key-needed' | 'invalid' | 'replay' | 'plaintext-rejected' | 'locked' | 'unsupported';
+      state: 'decrypted';
+      text: string;
+      /** When its sender says it was written. Absent from messages in the first format. */
+      writtenAt?: number;
+      signed?: Signed;
+    }
+  /** Key traffic for this channel, which is never shown as a message. */
+  | { state: 'control'; text: ''; content: Content; signed?: Signed }
+  | {
+      state:
+        | 'key-needed'
+        | 'invalid'
+        | 'replay'
+        | 'plaintext-rejected'
+        | 'locked'
+        | 'unsupported'
+        | 'newer';
       text: string;
     };
 
@@ -115,7 +138,7 @@ function currentKey(keys: readonly KeyRecord[], channel: number) {
     .sort((a, b) => b.epoch - a.epoch)[0];
 }
 
-/** Agent-only channel key vault, keyed by channel ID. The device sees only the RME2 envelope. */
+/** Agent-only channel key vault, keyed by channel ID. The device sees only the sealed envelope. */
 /**
  * Reads a key bundle without saving anything, so a bad one is refused before anything changes.
  * Throws with a message fit to show the user.
@@ -503,45 +526,60 @@ export class EncryptionVault {
       );
     return kept;
   }
-  encrypt(plaintext: string, channel: number, sender: string, destination: string) {
+  /**
+   * Encrypts a message for everyone on a channel. `sign` proves who wrote it. Without it the message
+   * says that it isn't signed (D79).
+   */
+  encrypt(
+    message: string | Content,
+    channel: number,
+    sender: string,
+    sign?: Signer,
+    now = Date.now(),
+  ) {
     validateChannel(channel);
-    if (!this.isRequired(channel)) return textEncoder.encode(plaintext);
+    refusePublic(channel);
     this.#assertUnlocked();
     const key = this.#current(channel);
     if (!key) throw new Error('Channel encryption is required but its key is missing.');
-    const bytes = textEncoder.encode(plaintext);
     if (
-      !bytes.length ||
-      bytes.length > MAX_MESSAGE_BYTES - ENCRYPTED_HEADER_BYTES - TAG_BYTES ||
-      cleanText(bytes) !== plaintext
+      typeof message === 'string' &&
+      (!validText(message) || textEncoder.encode(message).length > MAX_CHANNEL_TEXT_BYTES)
     )
-      throw new Error(
-        `Encrypted messages must be 1–${MAX_MESSAGE_BYTES - ENCRYPTED_HEADER_BYTES - TAG_BYTES} UTF-8 bytes.`,
+      throw new Error(`Encrypted messages must be 1–${MAX_CHANNEL_TEXT_BYTES} UTF-8 bytes.`);
+    const raw = fromHex(key.keyHex);
+    try {
+      return sealChannelMessage(sodiumPrimitives, {
+        key: { key: raw, keyId: key.keyId },
+        channel,
+        sender,
+        content:
+          typeof message === 'string' ? { kind: 'text', text: message, writtenAt: now } : message,
+        sign,
+      });
+    } finally {
+      sodium.memzero(raw);
+    }
+  }
+  /**
+   * What the radio needs to recognize a channel's packets, which don't name it (D77). It comes from
+   * the channel's key and says nothing about it, so the radio still can't read a message.
+   */
+  addressKeys(): { channel: number; key: string }[] {
+    if (!this.unlocked) return [];
+    const channels = [...new Set(this.#keys.map(key => key.channel))];
+    return channels.flatMap(channel => {
+      const key = this.#current(channel);
+      if (!key) return [];
+      const id = new Uint8Array(4);
+      new DataView(id.buffer).setUint32(0, channel, true);
+      const digest = sodium.crypto_generichash(
+        64,
+        concat(textEncoder.encode('Reaper Mesh channel address'), fromHex(key.keyHex), id),
+        null,
       );
-    const header = new Uint8Array(ENCRYPTED_HEADER_BYTES);
-    header.set(ENCRYPTED_MAGIC, 0);
-    const at = ENCRYPTED_OFFSETS;
-    header[at.suite] = ENCRYPTED_SUITE_XCHACHA20_POLY1305;
-    new DataView(header.buffer).setUint32(at.channel, channel, true);
-    header.set(fromHex(key.keyId), at.keyId);
-    new DataView(header.buffer).setUint32(at.epoch, key.epoch, true);
-    const nonce = sodium.randombytes_buf(sodium.crypto_aead_xchacha20poly1305_ietf_NPUBBYTES);
-    header.set(nonce, at.nonce);
-    header.set(sodium.randombytes_buf(16), at.messageId);
-    const cipher = sodium.crypto_aead_xchacha20poly1305_ietf_encrypt(
-      bytes,
-      aad(header, channel, sender, destination),
-      null,
-      nonce,
-      fromHex(key.keyHex),
-    );
-    const envelope = concat(header, cipher);
-    if (envelope.length > MAX_MESSAGE_BYTES)
-      throw new Error('Encrypted envelope exceeds the device message limit.');
-    sodium.memzero(nonce);
-    sodium.memzero(bytes);
-    sodium.memzero(cipher);
-    return envelope;
+      return [{ channel, key: hex(digest.subarray(0, 32)) }];
+    });
   }
   decrypt(
     envelope: Uint8Array,
@@ -550,6 +588,9 @@ export class EncryptionVault {
     destination: string,
     transportIdentity?: string,
   ): Decryption {
+    if (parseChannelEnvelope(envelope))
+      return this.#open(envelope, channel, sender, destination, transportIdentity);
+    // The first format, which only saved messages still have.
     const header = parseEncryptedHeader(envelope);
     if (!header)
       return {
@@ -584,30 +625,10 @@ export class EncryptionVault {
     } catch {
       return { state: 'invalid', text: 'Encrypted message · authentication failed' };
     }
-    if (transportIdentity) {
-      const prior = this.#seen.get(replayId);
-      if (prior && prior !== transportIdentity) {
-        sodium.memzero(plaintext);
-        return { state: 'replay', text: 'Encrypted duplicate suppressed' };
-      }
-      if (!prior) {
-        if (!this.#writable()) {
-          sodium.memzero(plaintext);
-          return {
-            state: 'locked',
-            text: 'Encrypted message · this tab cannot update replay protection',
-          };
-        }
-        this.#seen.set(replayId, transportIdentity);
-        while (this.#seen.size > 1024) this.#seen.delete(this.#seen.keys().next().value!);
-        try {
-          this.#save();
-        } catch {
-          this.#seen.delete(replayId);
-          sodium.memzero(plaintext);
-          return { state: 'locked', text: 'Encrypted message · replay state could not be saved' };
-        }
-      }
+    const refused = this.#firstTime(replayId, transportIdentity);
+    if (refused) {
+      sodium.memzero(plaintext);
+      return refused;
     }
     try {
       return { state: 'decrypted', text: cleanText(plaintext) };
@@ -616,6 +637,56 @@ export class EncryptionVault {
     } finally {
       sodium.memzero(plaintext);
     }
+  }
+  /** Why a message can't count as new: another radio message carried it before, or it can't be kept. */
+  #firstTime(replayId: string, transportIdentity: string | undefined): Decryption | undefined {
+    if (!transportIdentity) return undefined;
+    const prior = this.#seen.get(replayId);
+    if (prior === transportIdentity) return undefined;
+    if (prior) return { state: 'replay', text: 'Encrypted duplicate suppressed' };
+    if (!this.#writable())
+      return {
+        state: 'locked',
+        text: 'Encrypted message · this tab cannot update replay protection',
+      };
+    this.#seen.set(replayId, transportIdentity);
+    while (this.#seen.size > 1024) this.#seen.delete(this.#seen.keys().next().value!);
+    try {
+      this.#save();
+    } catch {
+      this.#seen.delete(replayId);
+      return { state: 'locked', text: 'Encrypted message · replay state could not be saved' };
+    }
+    return undefined;
+  }
+  #open(
+    envelope: Uint8Array,
+    channel: number,
+    sender: string,
+    destination: string,
+    transportIdentity: string | undefined,
+  ): Decryption {
+    if (channel === 0 || destination !== 'broadcast')
+      return { state: 'invalid', text: 'Encrypted message · not on a private channel' };
+    if (!this.unlocked) return { state: 'locked', text: 'Encrypted message · unlock the app' };
+    const keys = this.#keys
+      .filter(item => item.channel === channel)
+      .map(item => ({ keyId: item.keyId, key: fromHex(item.keyHex) }));
+    const opened = openChannelMessage(sodiumPrimitives, { envelope, keys, channel, sender });
+    for (const { key } of keys) sodium.memzero(key);
+    if (opened === 'key-needed')
+      return { state: 'key-needed', text: 'Encrypted message · its key is not in this browser' };
+    if (opened === 'invalid')
+      return { state: 'invalid', text: 'Encrypted message · authentication failed' };
+    const { content, signed, keyId, nonce } = opened;
+    const refused = this.#firstTime(`${keyId}:${nonce.slice(0, 32)}`, transportIdentity);
+    if (refused) return refused;
+    if (content.kind === 'unknown')
+      return { state: 'newer', text: 'Encrypted message · from a newer app' };
+    const proof = signed ? { signed } : {};
+    return content.kind === 'text'
+      ? { state: 'decrypted', text: content.text, writtenAt: content.writtenAt, ...proof }
+      : { state: 'control', text: '', content, ...proof };
   }
   #record(): VaultRecord {
     return {

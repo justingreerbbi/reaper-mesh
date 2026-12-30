@@ -55,3 +55,29 @@ d::CommitStatus NvsStorage::commit(const std::uint8_t* data, std::size_t size) n
     return d::CommitStatus::Indeterminate;
   return d::CommitStatus::Committed;
 }
+std::uint64_t NvsStorage::node_id(std::uint64_t chip, std::uint64_t random) noexcept {
+  if (!ready_)
+    return random;
+  std::uint64_t node = 0;
+  std::size_t stored = sizeof(node);
+  const auto status = nvs_get_blob(handle_, "node", &node, &stored);
+  if (status == ESP_OK && stored == sizeof(node) && node && node != ~std::uint64_t{0})
+    return node;
+  std::size_t settings = 0;
+  const bool existing = nvs_get_blob(handle_, "config", nullptr, &settings) == ESP_OK;
+  node = existing ? chip : random;
+  save_node_id(node);
+  return node;
+}
+bool NvsStorage::save_node_id(std::uint64_t node) noexcept {
+  return ready_ && node && node != ~std::uint64_t{0} &&
+         nvs_set_blob(handle_, "node", &node, sizeof(node)) == ESP_OK &&
+         nvs_commit(handle_) == ESP_OK;
+}
+bool NvsStorage::erase() noexcept {
+  if (ready_)
+    nvs_close(handle_);
+  ready_ = false;
+  nvs_flash_deinit_partition("reaper_nvs");
+  return nvs_flash_erase_partition("reaper_nvs") == ESP_OK;
+}

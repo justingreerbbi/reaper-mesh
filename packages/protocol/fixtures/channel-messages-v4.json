@@ -1,0 +1,126 @@
+{
+  "description": "Signatures, encrypted channel messages, a signed Public message and address keys that both apps must make byte for byte",
+  "people": [
+    {
+      "node": "node-00000000a1b2c3d4",
+      "secret": "1f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8",
+      "publicKey": "e57c695eb2c613c1be54eb615343e82b6a954f88409aa3ad1fa739d0041f1a26",
+      "keyId": "9efb91a6"
+    },
+    {
+      "node": "node-00000000bb01e7f2",
+      "secret": "3e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017",
+      "publicKey": "b99fe0f4c73a06edee98321e8753ab3e17d483a84b47b426f3d246fd0212920e",
+      "keyId": "ff5738c2"
+    }
+  ],
+  "channelKey": {
+    "channel": 2621563559,
+    "keyId": "ffb681f41375b6ab",
+    "key": "52779cc1e60b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cd"
+  },
+  "signatures": [
+    {
+      "secret": "1f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8",
+      "publicKey": "e57c695eb2c613c1be54eb615343e82b6a954f88409aa3ad1fa739d0041f1a26",
+      "noise": "e1062b50759abfe4092e53789dc2e70c31567ba0c5ea0f34597ea3c8ed12375c81a6cbf0153a5f84a9cef3183d6287acd1f61b40658aafd4f91e43688db2d7fc",
+      "message": "4f7499",
+      "signature": "9880316037fc075b09d94affb148eae916e92a3124a9105a546a41df149103a76bc780c5c4a81d79eb668c71a289218502502b2f9d90d2492d1ec8ac98d96d08"
+    },
+    {
+      "secret": "3e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017",
+      "publicKey": "b99fe0f4c73a06edee98321e8753ab3e17d483a84b47b426f3d246fd0212920e",
+      "noise": "ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc01264b7095badf04294e7398bde207",
+      "message": "5a7fa4c9ee13385d82a7ccf1163b6085aacff4193e6388add2f71c41668bb0d5fa1f44698eb3d8fd22476c",
+      "signature": "0495ee2e4889f161b71563712c39fe368bf85a3c8cf67939fb01447774f039f07c270bceb93d1ad55f21520cf1a69c701adc4c9b0c1e56513bfea3ceddd98504"
+    },
+    {
+      "secret": "1f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8",
+      "publicKey": "e57c695eb2c613c1be54eb615343e82b6a954f88409aa3ad1fa739d0041f1a26",
+      "noise": "f71c41668bb0d5fa1f44698eb3d8fd22476c91b6db00254a6f94b9de03284d7297bce1062b50759abfe4092e53789dc2e70c31567ba0c5ea0f34597ea3c8ed12",
+      "message": "658aafd4f91e43688db2d7fc21466b90b5daff24496e93b8dd02274c7196bbe0052a4f7499bee3082d52779cc1e60b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f",
+      "signature": "1a5b66955ba4240a72df4643a84007f2a198aebd2f941dcbc43158c4251fd20224a8a7d092f1a7ed46ec263312257270faa99434b56daf2bb873182dab39470d"
+    }
+  ],
+  "sealed": [
+    {
+      "content": {
+        "kind": "text",
+        "text": "Meet at the north gate 📻",
+        "writtenAt": 1800000000000
+      },
+      "sender": "node-00000000a1b2c3d4",
+      "nonce": "bde2072c51769bc0e50a2f54799ec3e80d32577ca1c6eb10",
+      "noise": "2b50759abfe4092e53789dc2e70c31567ba0c5ea0f34597ea3c8ed12375c81a6cbf0153a5f84a9cef3183d6287acd1f61b40658aafd4f91e43688db2d7fc2146",
+      "payload": "524d4504ffb681f4bde2072c51769bc0e50a2f54799ec3e80d32577ca1c6eb10711b8bc91098448fb594c6e1befc5686a196706a24072b00e89df311f7ec849e09d6dd499754b1c10023248617f0996ffef5a2c2d0e4db0e1a995842677e20e67854e6afb3d216ed6cd1cfa6f166757c496474fa0d194bf61750caf0a3fedc91d29917e5494449edce92c7f8759d6fe7"
+    },
+    {
+      "content": {
+        "kind": "text",
+        "text": "RMAP1:{\"v\":1}",
+        "writtenAt": 1800000000000
+      },
+      "sender": "node-00000000a1b2c3d4",
+      "nonce": "c8ed12375c81a6cbf0153a5f84a9cef3183d6287acd1f61b",
+      "noise": "365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc01264b7095badf04294e7398bde2072c51",
+      "payload": "524d4504ffb681f4c8ed12375c81a6cbf0153a5f84a9cef3183d6287acd1f61bfa37ece2dc94e2bd25724acb56ffe139df88d6fcbc36053b0adfa5f9fcccd5e03f4eebf398c9fe5c6e0c53e6af84d44aab6136b10968858670e19262e4d74b5b09e429bdfc7e6717c7f268b11a94de614d884a83462ee93de91a9c8e"
+    },
+    {
+      "content": {
+        "kind": "text",
+        "text": "RLOC1:AN6iVE1clLUsANJJazwA",
+        "writtenAt": 1800000000000
+      },
+      "sender": "node-00000000a1b2c3d4",
+      "nonce": "d3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc0126",
+      "noise": "41668bb0d5fa1f44698eb3d8fd22476c91b6db00254a6f94b9de03284d7297bce1062b50759abfe4092e53789dc2e70c31567ba0c5ea0f34597ea3c8ed12375c",
+      "payload": "524d4504ffb681f4d3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc0126afb5cba95c264eda22acd43ad9a4aae26be9afe93d7fc2cab128be02f0556ec2c787d0d57f6cc99574093721d07fbbecf74b498cc3ed74ca13e4b4a522042d4e9362300147a2cafbf473ba4905f5082171d9060104975312f32c801cb6d7139ee828d478"
+    },
+    {
+      "content": {
+        "kind": "keyWanted",
+        "node": "node-00000000bb01e7f2",
+        "writtenAt": 1800000000000
+      },
+      "sender": "node-00000000a1b2c3d4",
+      "nonce": "de03284d7297bce1062b50759abfe4092e53789dc2e70c31",
+      "noise": "4c7196bbe0052a4f7499bee3082d52779cc1e60b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d4267",
+      "payload": "524d4504ffb681f4de03284d7297bce1062b50759abfe4092e53789dc2e70c31c6af339365eb49b664709ad777f141b016779e9528bc29e3fe397bda2e05aa3e40e67415297aed8b37cdf577a0fa3768e7eef008ceb59faa901331277423207f6d2965c844acf597bda136c0caea0d9a8e25f3db5ac0b7bb80a3315a1d"
+    },
+    {
+      "content": {
+        "kind": "myKey",
+        "publicKey": "e57c695eb2c613c1be54eb615343e82b6a954f88409aa3ad1fa739d0041f1a26",
+        "writtenAt": 1800000000000
+      },
+      "sender": "node-00000000a1b2c3d4",
+      "nonce": "e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c",
+      "noise": "577ca1c6eb10355a7fa4c9ee13385d82a7ccf1163b6085aacff4193e6388add2f71c41668bb0d5fa1f44698eb3d8fd22476c91b6db00254a6f94b9de03284d72",
+      "payload": "524d4504ffb681f4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c76fb0fc65548ba6ea18335fe0f76359a539195960bdfc78d25f808c311a31dcc859bea6fc2ffbe135d04d65839a8264c95a96c4b1479b237f129c8634358386db61f58eb09eee765ecf61cefe6165e3cbf8a06716426b88a5486f327a841801fdd2d6f0d3770ae007d7d936cc85d5b56b23c221e3d"
+    },
+    {
+      "content": {
+        "kind": "text",
+        "text": "Meet at the north gate 📻",
+        "writtenAt": 1800000000000
+      },
+      "sender": "node-00000000a1b2c3d4",
+      "nonce": "f4193e6388add2f71c41668bb0d5fa1f44698eb3d8fd2247",
+      "payload": "524d4504ffb681f4f4193e6388add2f71c41668bb0d5fa1f44698eb3d8fd224780f2f6b85c25b956eae1a88ff9d7ddaa5f868a2b3f95f2dfd2b182ba60e87adae5afe2f0820ada4ffacdde15c311466e"
+    }
+  ],
+  "publicMessage": {
+    "sender": "node-00000000a1b2c3d4",
+    "content": {
+      "kind": "text",
+      "text": "Meet at the north gate 📻",
+      "writtenAt": 1800000000000
+    },
+    "noise": "99bee3082d52779cc1e60b30557a9fc4e90e33587da2c7ec11365b80a5caef14395e83a8cdf2173c6186abd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4",
+    "payload": "524d45058100d2496b4d65657420617420746865206e6f727468206761746520f09f93bb3fa495a12fe079feb3d3988c92572362bba951826ceb47ec0c6c73a74220e4363ee3ad1dcf8f9c9e99af6b76f563a6e2d66fe045967548a7f6791fce6f1a2a0a"
+  },
+  "addressKeys": {
+    "channel": "eaeb91d79ab0f56b13e0d6260441261cbdaef2f17df571cccd70e7b4b46f4c2b",
+    "person": "6d270a8b6bc6f00a84cfd007bbd933d89b46cb1d90fea376686e36e2e79d1eed"
+  }
+}

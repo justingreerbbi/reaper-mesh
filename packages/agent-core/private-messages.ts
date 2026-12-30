@@ -7,8 +7,11 @@
  * it, and other people then see that the key changed.
  */
 import type { PrivateStore } from './private-store.ts';
-import { newSecret, noiseOpen, noiseSeal, type NoisePrimitives } from './noise.ts';
+import { newSecret, noiseOpen, noiseSeal } from './noise.ts';
+import { decodeContent, encodeContent } from '../protocol/content.ts';
 import { isLocationText } from '../protocol/private-location.ts';
+import type { Signed, Signer } from './channel-messages.ts';
+import { sign, verifySignature, type SigningPrimitives } from './signing.ts';
 import {
   bytesToHex,
   hexToBytes,
@@ -37,6 +40,8 @@ type Contact = {
   at: number;
   verified?: true;
   used?: true;
+  /** They have this radio's key too: something sealed to it came from them. */
+  mutual?: true;
   /** A different key that was heard for them, waiting for the person to decide. Nothing uses it. */
   changed?: string;
   refused?: string[];
@@ -64,6 +69,8 @@ type SentMessage = {
   reference: string;
   keyId: string;
   result?: 'delivered' | 'unreadable';
+  /** Their key was asked for again after nobody confirmed this one. */
+  probed?: true;
 };
 type Messages = { v: 1; waiting: WaitingMessage[]; sent: Record<string, SentMessage> };
 type Reply = {
@@ -76,6 +83,18 @@ type Reply = {
   known?: true;
   at: number;
 };
+/** Who a signature is from, going by the key known here for the node the message names (D79). */
+export type SignatureState =
+  | 'verified'
+  | 'known'
+  /** By a key they used before the one known now. */
+  | 'earlier'
+  /** Nobody's key is known for that node yet, so it proves nothing. */
+  | 'unknown'
+  /** Not by the key known for that node. Someone else may have written it. */
+  | 'different'
+  | 'unsigned'
+  | 'locked';
 type Traffic = {
   v: 1;
   /** Messages already opened, by contact: ephemeral key and the radio message that carried it. */
@@ -103,7 +122,7 @@ export type OpenedState =
   | 'invalid'
   | 'replay'
   | 'unsupported';
-export type Opened = Readonly<{ state: OpenedState; text: string }>;
+export type Opened = Readonly<{ state: OpenedState; text: string; writtenAt?: number }>;
 export type ReceivedItem = Readonly<{
   device: string;
   origin: string;
@@ -119,7 +138,11 @@ export interface PrivateLink {
   device: string | undefined;
   /** Whether it can take a message right now. */
   readonly canSend: boolean;
-  send(payload: Uint8Array, destination: string, channel: number): string;
+  /**
+   * `open` lets the radio's header name both ends, which only what someone without this radio's key has
+   * to be able to receive needs (D77). What it carries is as private as ever.
+   */
+  send(payload: Uint8Array, destination: string, channel: number, open?: boolean): string;
   received: readonly ReceivedItem[];
   sent: readonly SentItem[];
   forgetReceived(item: ReceivedItem): void;
@@ -169,6 +192,11 @@ const RETRY_MS = 5000;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+const ADDRESS_LABEL = encoder.encode('Reaper Mesh direct address');
+/** People whose address keys a radio holds at once. */
+export const MAX_ADDRESSES = 64;
+/** A message nobody confirmed asks again for the person's key after this, in case it changed. */
+export const PROBE_WAIT_MS = 6 * HOUR;
 const NODE_PAIR = /^node-[0-9a-f]{16}\|node-[0-9a-f]{16}$/u;
 const KEY = /^[0-9a-f]{64}$/u;
 const pair = (me: string, them: string) => `${me}|${them}`;
@@ -187,6 +215,25 @@ function cleanText(bytes: Uint8Array) {
   )
     throw new Error('invalid message text');
   return text;
+}
+
+/** Whether a radio's header named both ends, which the message IDs from firmware v3 show. */
+const openCarrier = (messageId: string) => /^0[0-9a-f]{31}_/u.test(messageId);
+
+/** The words of an opened message. `text` is undefined for content only a newer app can read. */
+function readPlain(
+  frame: Sealed,
+  plain: Uint8Array,
+): { text?: string; writtenAt?: number } | undefined {
+  try {
+    if (frame.kind === 'message' && frame.bare) return { text: cleanText(plain) };
+  } catch {
+    return undefined;
+  }
+  const content = decodeContent(plain);
+  if (!content) return undefined;
+  const { writtenAt } = content;
+  return content.kind === 'text' ? { text: content.text, writtenAt } : { writtenAt };
 }
 
 function validKeys(value: unknown): value is Keys {
@@ -252,7 +299,7 @@ const EMPTY = {
 };
 
 export class PrivateMessages {
-  #crypto: NoisePrimitives;
+  #crypto: SigningPrimitives;
   #store: PrivateStore;
   #now: () => number;
   #loaded = false;
@@ -263,6 +310,10 @@ export class PrivateMessages {
   #cache = new Map<string, Opened>();
   /** Messages looked at since a key last changed, so they aren't read again on every pass. */
   #noticed = new Set<string>();
+  /** Signatures already checked, since a screen asks again each time it is drawn. */
+  #signatures = new Map<string, SignatureState>();
+  /** The address keys last worked out, and the revision they are for. */
+  #addresses: { me: string; revision: number; keys: { node: string; key: string }[] } | undefined;
   #retryAt = 0;
   /** Why the radio link last refused something. It is tried again shortly. */
   problem: string | undefined;
@@ -271,7 +322,7 @@ export class PrivateMessages {
   /** Why private messages can't be used at all. Nothing is sent or replaced while this is set. */
   error: string | undefined;
 
-  constructor(crypto: NoisePrimitives, store: PrivateStore, now: () => number = Date.now) {
+  constructor(crypto: SigningPrimitives, store: PrivateStore, now: () => number = Date.now) {
     this.#crypto = crypto;
     this.#store = store;
     this.#now = now;
@@ -316,6 +367,8 @@ export class PrivateMessages {
   #changed() {
     this.#cache.clear();
     this.#noticed.clear();
+    this.#signatures.clear();
+    this.#addresses = undefined;
     this.revision++;
   }
   /** Each change is saved before it counts, so a failed write leaves everything as it was. */
@@ -436,6 +489,111 @@ export class PrivateMessages {
     });
   }
 
+  // ---- Signatures and addresses ----
+
+  /** Signs as a radio, once its key is ready to use. */
+  signer(device: string | undefined): Signer | undefined {
+    if (this.identity(device) !== 'ready') return undefined;
+    const { identity } = this.#identityOf(device!);
+    return message => sign(this.#crypto, hexToBytes(identity.secret), message);
+  }
+  /** What a signature says about who wrote a message that names `node` as its sender. */
+  signature(device: string | undefined, node: string, signed: Signed | undefined): SignatureState {
+    if (!signed) return 'unsigned';
+    const me = privateNode(device),
+      them = privateNode(node);
+    if (!me || !them || !this.#load()) return 'locked';
+    const id = `${me}|${them}|${bytesToHex(signed.signature)}`;
+    const known = this.#signatures.get(id);
+    if (known) return known;
+    const by = (key: string) =>
+      verifySignature(this.#crypto, hexToBytes(key), signed.message, signed.signature);
+    let state: SignatureState;
+    if (me === them) {
+      const own = this.#keys.radios[me];
+      const mine = [own, ...(own?.old ?? [])].filter(row => !!row);
+      state = mine.some(row => by(row.publicKey)) ? 'verified' : 'different';
+    } else {
+      const contact = this.#contact(me, them);
+      state = !contact
+        ? 'unknown'
+        : by(contact.publicKey)
+          ? contact.verified
+            ? 'verified'
+            : 'known'
+          : contact.old?.some(by)
+            ? 'earlier'
+            : 'different';
+    }
+    this.#signatures.set(id, state);
+    if (this.#signatures.size > MAX_CACHE)
+      this.#signatures.delete(this.#signatures.keys().next().value!);
+    return state;
+  }
+  publicKey(device: string | undefined) {
+    return this.identity(device) === 'ready'
+      ? this.#identityOf(device!).identity.publicKey
+      : undefined;
+  }
+  /** Remembers a key someone gave on a channel after being asked there. */
+  learnOnChannel(device: string, node: string, publicKey: string) {
+    const me = privateNode(device),
+      them = privateNode(node);
+    if (me && them && this.identity(device) === 'ready') this.#learn(me, them, publicKey, true);
+  }
+  /**
+   * What the radio needs to recognize packets between it and each person without showing who they are
+   * between (D77). The key says nothing about the messages themselves. People this one has written
+   * with come first.
+   */
+  addressKeys(device: string | undefined): readonly { node: string; key: string }[] {
+    const me = privateNode(device);
+    if (!me || this.identity(device) !== 'ready') return [];
+    if (this.#addresses?.me === me && this.#addresses.revision === this.revision)
+      return this.#addresses.keys;
+    const { identity } = this.#identityOf(me);
+    const rank = (row: Contact) => (row.verified || row.used ? 1 : 0);
+    const keys = Object.entries(this.#keys.contacts)
+      .filter(([id]) => id.startsWith(`${me}|`))
+      .sort(([, a], [, b]) => rank(b) - rank(a) || b.at - a.at)
+      .slice(0, MAX_ADDRESSES)
+      .map(([id, contact]) => {
+        const node = id.split('|')[1];
+        const ends = [
+          { node: me, key: identity.publicKey },
+          { node, key: contact.publicKey },
+        ].sort((a, b) => (a.node < b.node ? -1 : 1));
+        const shared = this.#crypto.sharedKey(
+          hexToBytes(identity.secret),
+          hexToBytes(contact.publicKey),
+        );
+        const digest = this.#crypto.hash(
+          joinBytes(
+            ADDRESS_LABEL,
+            shared,
+            ...ends.map(row => hexToBytes(row.node.slice(5))),
+            ...ends.map(row => hexToBytes(row.key)),
+          ),
+        );
+        return { node, key: bytesToHex(digest.slice(0, 32)) };
+      });
+    this.#addresses = { me, revision: this.revision, keys };
+    return keys;
+  }
+  #markMutual(me: string, them: string) {
+    const contact = this.#contact(me, them);
+    if (!contact || contact.mutual) return;
+    this.#editKeys(next => {
+      next.contacts[pair(me, them)].mutual = true;
+    });
+  }
+  /** Whether someone may not have this radio's key, so only a packet that names it reaches them. */
+  needsOpen(device: string, node: string) {
+    const me = privateNode(device),
+      them = privateNode(node);
+    return !!me && !!them && me !== them && !this.#contact(me, them)?.mutual;
+  }
+
   // ---- Contacts ----
 
   #contact(me: string, them: string): Contact | undefined {
@@ -538,6 +696,7 @@ export class PrivateMessages {
         at: held?.at ?? this.#now(),
         ...(verified ? { verified: true } : {}),
         ...(verified || held?.used ? { used: true } : {}),
+        ...(held?.mutual && held.publicKey === publicKey ? { mutual: true } : {}),
         ...(old?.length ? { old: old.slice(0, MAX_OLD) } : {}),
         ...(refused.length ? { refused: refused.slice(0, MAX_OLD) } : {}),
       });
@@ -651,6 +810,16 @@ export class PrivateMessages {
       for (const row of next.waiting) if (row.id === id) delete row.held;
     });
   }
+  /** Asks someone for their key, to check a signature with, without writing to them. */
+  askForKey(device: string, node: string, channel = 0) {
+    this.#require();
+    const me = privateNode(device),
+      them = privateNode(node);
+    if (!me || !them || me === them || this.contact(device, node).state !== 'waiting') return;
+    if (this.#traffic.asked[pair(me, them)]) this.askAgain(device, node);
+    this.#wantKey(pair(me, them), them, channel);
+    this.revision++;
+  }
   /** Lets one more key request go out soon, for a person who asks or writes again. */
   askAgain(device: string, node: string) {
     const me = privateNode(device),
@@ -697,7 +866,7 @@ export class PrivateMessages {
       me,
       them,
       channel,
-      encoder.encode(text),
+      encodeContent({ kind: 'text', text, writtenAt: this.#now() }),
       this.#contact(me, them)!.publicKey,
     );
   }
@@ -749,28 +918,32 @@ export class PrivateMessages {
     if (!this.#keys.radios[me]) return fail('other-key');
     const opened = this.#unseal(frame, me, them, item.channel);
     if (typeof opened === 'string') return fail(opened);
-    let text: string;
-    try {
-      text = cleanText(opened.plain);
-    } catch {
-      return fail('invalid');
-    }
+    const read = readPlain(frame, opened.plain);
+    if (!read) return fail('invalid');
+    const { text, writtenAt } = read;
     const prior = this.#seenAs(me, them, frame);
     const carrier = this.#carrier(item);
-    if (prior && prior !== carrier) return fail('replay');
+    // A recording of a position is told by the time in it, so it goes to the map, which drops it.
+    const position = text !== undefined && isLocationText(text);
+    if (prior && prior !== carrier && !position) return fail('replay');
     if (!prior) {
       if (opened.retired) return fail('changed-key');
       if (!this.#keys.radios[me].settled) return fail('unsettled');
       try {
         // A position gets no receipt, since it is sent again anyway. Its own time shows a recording
-        // of one, so it doesn't push messages out of the record either.
-        if (isLocationText(text)) this.#markUsed(me, them);
+        // of one, so it doesn't push messages out of the record either. One whose header still names
+        // both ends gets a receipt, which tells the sender that this app has their key.
+        const settled = this.#contact(me, them)?.mutual && !openCarrier(item.messageId);
+        if (position && (settled || me === them)) this.#markUsed(me, them);
         else this.#record(me, them, frame, carrier, item);
+        this.#markMutual(me, them);
       } catch {
         return fail('unsaved');
       }
     }
-    return { state: 'decrypted', text };
+    // From a newer app. It arrived safely, and only a newer app can say what it is.
+    if (text === undefined) return { state: 'unsupported', text: '', writtenAt };
+    return { state: 'decrypted', text, ...(writtenAt === undefined ? {} : { writtenAt }) };
   }
   /**
    * Opens one this app accepted earlier and kept, such as a map item, when the radio message that
@@ -783,7 +956,7 @@ export class PrivateMessages {
     if (!this.#load() || frame?.kind !== 'message' || !me || !them || !this.#keys.radios[me])
       return undefined;
     const opened = this.#unseal(frame, me, them, item.channel);
-    return typeof opened === 'string' ? undefined : decoder.decode(opened.plain);
+    return typeof opened === 'string' ? undefined : readPlain(frame, opened.plain)?.text;
   }
   /** One radio message, whichever way its sender's ID is written. */
   #carrier(item: ReceivedItem) {
@@ -891,6 +1064,7 @@ export class PrivateMessages {
     this.prepare(link.device);
     const mine = link.sent.filter(row => row.device === link.device);
     this.#settleUploads(me, mine);
+    this.#probe(me, mine);
     if (this.#keys.radios[me]?.settled) {
       for (const item of link.received)
         if (item.device === link.device && item.payloadHex) this.#receive(me, item, link);
@@ -902,6 +1076,34 @@ export class PrivateMessages {
         isPrivateControl(row.payloadHex)
       )
         link.forgetSent(row.id);
+  }
+  /**
+   * Asks someone for their key again when their radio didn't confirm a message, now and then. If they
+   * have a new phone or browser, their radio can't recognize what the old key hides, so nothing else
+   * would ever tell this app. An answer with the same key changes nothing.
+   */
+  #probe(me: string, sent: readonly SentItem[]) {
+    const now = this.#now();
+    for (const row of sent) {
+      if (row.state !== 'failed' && row.state !== 'unknown') continue;
+      const kept = this.#messages.sent[row.id];
+      if (!kept || kept.me !== me || kept.result || kept.probed) continue;
+      this.#editMessages(next => {
+        next.sent[row.id].probed = true;
+      });
+      const id = pair(me, kept.to),
+        asked = this.#traffic.asked[id];
+      if (!this.#contact(me, kept.to) || (asked && since(asked.at, now) < PROBE_WAIT_MS)) continue;
+      this.#editTraffic(next => {
+        next.asked[id] = {
+          count: ASK_WAITS.length,
+          at: 0,
+          destination: kept.to,
+          channel: 0,
+        };
+      });
+      return;
+    }
   }
   /** Finishes a message whose upload was recorded by the radio link but not yet here. */
   #settleUploads(me: string, sent: readonly SentItem[]) {
@@ -1044,6 +1246,7 @@ export class PrivateMessages {
         new RegExp(`.{${2 * REFERENCE_BYTES}}`, 'g'),
       )!;
       this.#record(me, them, frame, carrier);
+      this.#markMutual(me, them);
       this.#editMessages(next => {
         for (const row of Object.values(next.sent))
           if (row.me === me && row.to === them && references.includes(row.reference))
@@ -1097,7 +1300,7 @@ export class PrivateMessages {
       me,
       row.to,
       row.channel,
-      encoder.encode(row.text),
+      encodeContent({ kind: 'text', text: row.text, writtenAt: row.at }),
       recipient,
     );
     const frame = parsePrivateFrame(payload) as Sealed;
@@ -1106,7 +1309,8 @@ export class PrivateMessages {
       next.waiting.find(item => item.id === row.id)!.reference = frame.reference;
     });
     this.#markUsed(me, row.to);
-    const id = link.send(payload, row.destination, row.channel);
+    const open = row.to !== me && this.needsOpen(me, row.to);
+    const id = link.send(payload, row.destination, row.channel, open);
     this.#editMessages(next => {
       this.#keepSent(next, id, row, frame);
       next.waiting = next.waiting.filter(item => item.id !== row.id);
@@ -1163,6 +1367,7 @@ export class PrivateMessages {
         keyFrame('keyAnswer', this.#keys.radios[me].publicKey),
         reply.destination,
         reply.channel,
+        true,
       );
     } else
       link.send(
@@ -1172,6 +1377,7 @@ export class PrivateMessages {
         ),
         reply.destination,
         reply.channel,
+        true,
       );
     return true;
   }
@@ -1201,6 +1407,7 @@ export class PrivateMessages {
       keyFrame('keyRequest', this.#keys.radios[me].publicKey),
       row.destination,
       row.channel,
+      true,
     );
     return true;
   }

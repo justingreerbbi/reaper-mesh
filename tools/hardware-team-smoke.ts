@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createHmac, randomBytes } from 'node:crypto';
 import { openBoard } from './hardware-port.ts';
 import type { Config } from '../packages/agent-core/sync.ts';
-import { proofAt, ratchetChain, type Hmac } from '../packages/agent-core/rotation.ts';
+import { coverKey, proofAt, ratchetChain, type Hmac } from '../packages/agent-core/rotation.ts';
 
 const [python, heltecPort, tbeamPort] = process.argv.slice(2);
 if (!python || !heltecPort || !tbeamPort || heltecPort === tbeamPort)
@@ -16,7 +16,7 @@ const hmac: Hmac = (secret, message) => createHmac('sha256', secret).update(mess
 const proofSeed = key();
 const fingerprint = (chain: string) =>
   createHmac('sha256', Buffer.from(chain, 'hex'))
-    .update('reaper-v2 fingerprint')
+    .update('reaper-v3 fingerprint')
     .digest('hex')
     .slice(0, 16);
 type Board = Awaited<ReturnType<typeof openBoard>>;
@@ -62,6 +62,7 @@ const fill = (board: Board, generation: number, relayChain: string, deviceKey = 
         relayChain,
         deviceKey,
         proof: proofAt(hmac, proofSeed, 0, 0),
+        cover: coverKey(hmac, proofSeed),
       }),
     b => b.connection.network?.networkMode === 2 && b.connection.network.generation === generation,
   );

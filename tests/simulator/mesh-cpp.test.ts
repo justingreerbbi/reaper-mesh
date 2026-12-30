@@ -30,6 +30,7 @@ execFileSync(
     'firmware/components/reaper_protocol/protocol.cpp',
     'firmware/components/reaper_mesh/radio_packet.cpp',
     'firmware/components/reaper_mesh/frame.cpp',
+    'firmware/components/reaper_mesh/address_book.cpp',
     'firmware/tests/crypto_host/crypto_host.cpp',
     'firmware/components/reaper_mesh/mesh.cpp',
     'firmware/components/reaper_mesh/regional.cpp',
@@ -50,7 +51,6 @@ for (const [scenario, description] of Object.entries({
   broadcast: 'bounds triangle flooding and never generates broadcast ACKs',
   hops: 'enforces hop budget and expires unreachable messages',
   races: 'retains early ACKs and gives exact expiry precedence',
-  encrypted: 'relays encrypted binary payloads unchanged and acknowledges device delivery',
   soak: 'survives 120 seeded long-lived loss/corruption/retry cycles with bounded traffic and no false ACKs',
   halfduplex:
     'delivers 1,024-byte messages across one and two relays with real airtime and half-duplex radios',

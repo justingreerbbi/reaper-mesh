@@ -8,26 +8,17 @@ import {
   type LocationLink,
 } from '../../packages/agent-core/private-location.ts';
 import { isPrivateMessage } from '../../packages/protocol/private-message.ts';
-import { channelList } from '../../packages/protocol/radio-config.ts';
-import {
-  current,
-  currentLocations,
-  currentPrivate,
-  encryption,
-  mode,
-  nodeCache,
-  recovery,
-} from './app-state.ts';
+import { current, currentLocations, currentPrivate, nodeCache, recovery } from './app-state.ts';
 import { saveConfig } from './config-save.ts';
 import { canonicalNode } from './conversations.ts';
 import { currentPlace, wantLocation } from './location.ts';
 import { withPlaces } from './location-words.ts';
-import { hexBytes } from './message-state.ts';
 import { followsBrowser, setFollowsBrowser } from './position-feed.ts';
 import { isDirect } from './send-rules.ts';
-import { writableConfig } from './settings-draft.ts';
+import { NO_POSITION, writableConfig } from './settings-draft.ts';
 import { lastDeviceId } from './messages-ui.ts';
-import { linkOf } from './private-ui.ts';
+import { openReceived } from './outgoing.ts';
+import { linkOf, sealForChannel } from './private-ui.ts';
 
 const same = (a: string, b: string) => canonicalNode(a) === canonicalNode(b);
 /** Every node heard, with the places people share with this radio privately. */
@@ -41,15 +32,17 @@ function read(item: LocationLink['received'][number]): string | undefined {
     const opened = currentPrivate().open(item);
     return opened.state === 'decrypted' ? opened.text : undefined;
   }
-  const opened = encryption?.decrypt(
-    hexBytes(item.payloadHex!),
-    item.channel,
-    item.origin,
-    'broadcast',
-    // The same name the message list gives it, so reading it twice isn't taken for a replay.
-    `${mode.value}:${item.device}:${canonicalNode(item.origin)}:${item.messageId}`,
-  );
+  const opened = openReceived(item);
   return opened?.state === 'decrypted' ? opened.text : undefined;
+}
+/** Another member of a channel can't move someone on the map: the place has to be signed by them. */
+function genuine(item: LocationLink['received'][number]) {
+  if (isDirect(item.destination)) return true;
+  const opened = openReceived(item);
+  if (opened?.state !== 'decrypted') return false;
+  // One from before messages were signed was never taken in twice, so it isn't here any more.
+  const by = currentPrivate().signature(item.device, item.origin, opened.signed);
+  return by === 'verified' || by === 'known' || by === 'unknown';
 }
 
 /** Runs before the messages are drawn, so a position is gone by the time they are read. */
@@ -66,8 +59,6 @@ export function tickPrivateLocation() {
   if (!device || !recovery.writable) return;
   const place = currentPlace();
   const { config } = connection.sync;
-  const channels = config?.radio ? channelList(config.radio) : [];
-  const onDevice = (channel: number) => channels.some(row => row.id === channel);
   // The person's own messages go first, unless they wait for a key.
   const writing = currentPrivate()
     .waiting(device)
@@ -85,12 +76,11 @@ export function tickPrivateLocation() {
     gapMs: config?.radio?.preset === 'US915_LONG1' ? LONG_RANGE_GAP_MS : FAST_GAP_MS,
     seal: (text: string, target: LocationTarget) => {
       if (target.kind === 'person') return currentPrivate().sealNow(device, target.node, 0, text);
-      const { channel } = target;
-      return encryption?.unlocked && encryption.hasKey(channel) && onDevice(channel)
-        ? encryption.encrypt(text, channel, device, 'broadcast')
-        : undefined;
+      // Unsigned, nobody would take it in.
+      return currentPrivate().signer(device) ? sealForChannel(target.channel, text) : undefined;
     },
     read,
+    genuine,
   });
 }
 
@@ -110,9 +100,7 @@ export async function stopAnnouncing(model: ConfigModel) {
   if (!device || !config.position) return;
   if (connection.writeBlockReason) throw new Error(connection.writeBlockReason);
   const followed = followsBrowser(localStorage, device);
-  const position = followed
-    ? { share: false, source: 0 as const, latitude: 90e7, longitude: 180e7 }
-    : { ...config.position, share: false };
+  const position = followed ? NO_POSITION : { ...config.position, share: false };
   if (followed) setFollowsBrowser(localStorage, device, false);
   const outcome = await saveConfig(model, { ...config, position });
   if (outcome !== 'committed')

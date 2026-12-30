@@ -1,12 +1,18 @@
 // Private messages on screen (D73): keeping the key swap going, the Private messages page, the
 // notices above a direct conversation, and the two codes. The rules are in agent-core.
+import type { ChannelReading } from '../../packages/agent-core/channel-keys.ts';
+import type { ReceivedItem } from '../../packages/agent-core/private-messages.ts';
 import type { SerialAdapter } from '../../packages/agent-core/serial.ts';
+import type { Content } from '../../packages/protocol/content.ts';
+import { channelList } from '../../packages/protocol/radio-config.ts';
 import {
   app,
   current,
+  currentChannelKeys,
   currentLocations,
   currentPrivate,
   demoPeople,
+  encryption,
   knownConfig,
   mode,
   nodeCache,
@@ -46,6 +52,7 @@ import {
   SETUP_TITLE,
   waitingText,
 } from './private-words.ts';
+import { openReceived } from './outgoing.ts';
 import { isDirect } from './send-rules.ts';
 import { confirmSheet, setNotice } from './ui.ts';
 import { qrSvg } from './qr.ts';
@@ -73,10 +80,18 @@ export const linkOf = (adapter: SerialAdapter) => {
     canSend:
       connection.sync.state === 'ready' &&
       !offline &&
+      connection.addressesReady &&
       !connection.messageBlockReason &&
       !connection.messaging.sendBlockReason,
-    send: (payload: Uint8Array, destination: string, channel: number) =>
-      adapter.sendMessagePayload(payload, destination, channel),
+    // Someone who may not have this radio's key can't recognize a packet that doesn't name them.
+    send: (payload: Uint8Array, destination: string, channel: number, open?: boolean) =>
+      adapter.sendMessagePayload(
+        payload,
+        destination,
+        channel,
+        open ??
+          (isDirect(destination) && currentPrivate().needsOpen(connection.device!, destination)),
+      ),
     received: connection.inbox.history,
     sent: connection.messaging.history,
     forgetReceived: (item: { device: string; origin: string; messageId: string }) =>
@@ -85,14 +100,46 @@ export const linkOf = (adapter: SerialAdapter) => {
   };
 };
 
+/** What an encrypted channel message holds, whether it is words or key traffic. */
+export function readChannel(item: ReceivedItem): ChannelReading | undefined {
+  if (isDirect(item.destination) || !item.payloadHex) return undefined;
+  const opened = openReceived(item);
+  if (opened?.state === 'control') return opened;
+  if (opened?.state === 'newer') return { content: { kind: 'unknown', writtenAt: 0 } };
+  return opened?.state === 'decrypted' && opened.writtenAt !== undefined
+    ? {
+        content: { kind: 'text', text: opened.text, writtenAt: opened.writtenAt },
+        signed: opened.signed,
+      }
+    : undefined;
+}
+/** Seals something for a private channel this radio is on, signed once its key is ready. */
+export function sealForChannel(channel: number, content: string | Content) {
+  const { device, sync } = current().adapter.connection;
+  const channels = sync.config?.radio ? channelList(sync.config.radio) : [];
+  return device &&
+    encryption?.unlocked &&
+    encryption.hasKey(channel) &&
+    channels.some(row => row.id === channel)
+    ? encryption.encrypt(content, channel, device, currentPrivate().signer(device))
+    : undefined;
+}
+
 /** Runs before the messages are drawn, so key traffic is gone by the time they are read. */
 export function tickPrivate() {
   const { adapter } = current();
   const device = adapter.connection.device;
   if (!device || !recovery.writable) return;
   const engine = currentPrivate();
+  const { connection } = adapter;
   try {
+    connection.setAddresses(
+      encryption?.unlocked
+        ? { channels: encryption.addressKeys(), people: engine.addressKeys(device) }
+        : undefined,
+    );
     engine.tick(linkOf(adapter));
+    currentChannelKeys().tick({ ...linkOf(adapter), read: readChannel, seal: sealForChannel });
     if (mode.value === 'demo') {
       if (engine.identity(device) === 'unsettled') engine.settle(device);
       demoPeople.tick();

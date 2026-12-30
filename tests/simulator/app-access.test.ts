@@ -129,8 +129,11 @@ test('PIN is optional and adding/removing it keeps every key and replay record',
   keys.generate(1);
   keys.generate(3);
   const bundle = keys.exportBundle(1);
-  const envelope = keys.encrypt('retained secret', 1, 'node-A', 'broadcast');
-  assert.equal(keys.decrypt(envelope, 1, 'node-A', 'broadcast', 'rx-1').state, 'decrypted');
+  const envelope = keys.encrypt('retained secret', 1, 'node-000000000000000a');
+  assert.equal(
+    keys.decrypt(envelope, 1, 'node-000000000000000a', 'broadcast', 'rx-1').state,
+    'decrypted',
+  );
   const restored = new EncryptionVault(storage);
   assert.equal(restored.unlocked, true);
   assert.equal(restored.exportBundle(1), bundle);
@@ -147,8 +150,14 @@ test('PIN is optional and adding/removing it keeps every key and replay record',
   const plain = new EncryptionVault(storage);
   assert.equal(plain.exportBundle(1), bundle);
   assert.equal(plain.hasKey(3), true);
-  assert.equal(plain.decrypt(envelope, 1, 'node-A', 'broadcast', 'rx-2').state, 'replay');
-  assert.equal(plain.decrypt(envelope, 1, 'node-A', 'broadcast', 'rx-1').text, 'retained secret');
+  assert.equal(
+    plain.decrypt(envelope, 1, 'node-000000000000000a', 'broadcast', 'rx-2').state,
+    'replay',
+  );
+  assert.equal(
+    plain.decrypt(envelope, 1, 'node-000000000000000a', 'broadcast', 'rx-1').text,
+    'retained secret',
+  );
 });
 test('failed protection changes retain the previous usable storage', () => {
   const storage = new MemoryStorage(),

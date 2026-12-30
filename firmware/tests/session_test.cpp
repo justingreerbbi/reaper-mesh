@@ -102,6 +102,7 @@ struct FakeNetwork final : d::NetworkControl {
   }
   const char* fill(std::uint32_t, std::uint32_t, std::uint32_t,
                    const std::array<std::uint8_t, 32>* relay, const std::array<std::uint8_t, 32>*,
+                   const std::array<std::uint8_t, 32>*,
                    const std::array<std::uint8_t, 32>*) override {
     ++fills;
     had_relay = relay && (*relay)[0] == 0xab;
@@ -295,6 +296,68 @@ int main(int argc, char** argv) {
     CHECK(network.advances == 1);
     // The welcome says this radio can rotate.
     CHECK(keyed.handle(hello(), reply) && (reply.fields[p::kWelcomeFeatures].number & 65536));
+  } else if (scenario == "addresses") {
+    // Address keys (D77): any admitted agent loads them, over any link, and gets counts back.
+    reaper::mesh::AddressBook book;
+    d::ResetRequest resets;
+    FakePairing pairing;
+    Store other;
+    d::Configuration other_authority(other, text<64>("boot-A"));
+    d::Session keyed(other_authority, text<64>("device-A"), text<64>("boot-A"), nullptr, nullptr,
+                     nullptr, nullptr, &pairing, nullptr, nullptr, &book, &resets);
+    keyed.set_physical(false);
+    CHECK(keyed.handle(hello(), reply));
+    CHECK((reply.fields[p::kWelcomeFeatures].number & 6291456) == 6291456);
+    const auto load = [&](std::uint32_t action, std::uint32_t channel, const char* node,
+                          const char* key) {
+      p::Message request{};
+      request.type = p::MessageType::AddressLoad;
+      set(request.fields[p::kAddressLoadLink], "link-A");
+      set(request.fields[p::kAddressLoadBoot], "boot-A");
+      num(request.fields[p::kAddressLoadRequest], 3);
+      num(request.fields[p::kAddressLoadAction], action);
+      if (channel)
+        num(request.fields[p::kAddressLoadChannel], channel);
+      if (node)
+        set(request.fields[p::kAddressLoadNode], node);
+      if (key)
+        set(request.fields[p::kAddressLoadKey], key);
+      return request;
+    };
+    CHECK(!keyed.handle(load(1, 77, nullptr, kKeyHex), reply));  // Not synchronized yet.
+    CHECK(keyed.handle(sync(), reply));
+    CHECK(keyed.handle(load(1, 77, nullptr, kKeyHex), reply) &&
+          reply.type == p::MessageType::AddressStatus &&
+          is(reply.fields[p::kAddressStatusState], "ok") &&
+          reply.fields[p::kAddressStatusChannels].number == 1);
+    CHECK(book.has_channel(77));
+    CHECK(keyed.handle(load(2, 0, "node-0000000000000009", kKeyHex), reply) &&
+          reply.fields[p::kAddressStatusPeople].number == 1 && book.has_peer(9));
+    for (const auto& bad : {load(1, 0, nullptr, kKeyHex), load(1, 78, nullptr, nullptr),
+                            load(1, 78, nullptr, "abcd"), load(2, 0, nullptr, kKeyHex),
+                            load(2, 0, "someone", kKeyHex), load(3, 78, nullptr, kKeyHex)})
+      CHECK(keyed.handle(bad, reply) && is(reply.fields[p::kAddressStatusState], "invalid"));
+    CHECK(keyed.handle(load(0, 0, nullptr, nullptr), reply) && !book.channels() && !book.peers());
+    // A phone can give the radio a new ID, but erasing it takes the cable or the button.
+    const auto reset = [&](std::uint32_t action) {
+      p::Message request{};
+      request.type = p::MessageType::DeviceReset;
+      set(request.fields[p::kDeviceResetLink], "link-A");
+      set(request.fields[p::kDeviceResetBoot], "boot-A");
+      num(request.fields[p::kDeviceResetRequest], 4);
+      num(request.fields[p::kDeviceResetAction], action);
+      return request;
+    };
+    keyed.tick(1000);
+    CHECK(keyed.handle(reset(2), reply) && is(reply.fields[p::kDeviceResetStatusState], "refused"));
+    CHECK(keyed.handle(reset(3), reply) && is(reply.fields[p::kDeviceResetStatusState], "invalid"));
+    CHECK(resets.action == d::ResetRequest::Action::None && !resets.due(5000));
+    CHECK(keyed.handle(reset(1), reply) && is(reply.fields[p::kDeviceResetStatusState], "ok"));
+    CHECK(resets.action == d::ResetRequest::Action::NewId && !resets.due(1100) && resets.due(1750));
+    resets = {};
+    pairing.window = true;
+    CHECK(keyed.handle(reset(2), reply) && is(reply.fields[p::kDeviceResetStatusState], "ok") &&
+          resets.action == d::ResetRequest::Action::Erase);
   } else if (scenario == "sync") {
     CHECK(session.handle(configure(), reply) && is(reply.fields[p::kResultOutcome], "rejected"));
     CHECK(store.writes == 0);

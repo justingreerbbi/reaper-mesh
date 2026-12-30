@@ -10,7 +10,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import { EncryptionVault } from '../agents/web/encryption.ts';
 import { Connection } from '../packages/agent-core/connection.ts';
-import { proofAt, type Hmac } from '../packages/agent-core/rotation.ts';
+import { coverKey, proofAt, type Hmac } from '../packages/agent-core/rotation.ts';
 import { FrameDecoder, encodeFrame } from '../packages/protocol/framing.ts';
 import { decodeMessage, type Message } from '../packages/protocol/messages.ts';
 import type { RadioConfig } from '../packages/protocol/radio-config.ts';
@@ -231,24 +231,27 @@ const memory = () => {
 const hmac: Hmac = (secret, message) => createHmac('sha256', secret).update(message).digest();
 const vaults = [new EncryptionVault(memory()), new EncryptionVault(memory())];
 const plaintexts: string[] = [];
-/** The private channel everything here is sent on, since Public never has a key. */
+/**
+ * The private channel whose key seals everything here. It is sent to one board and not on the channel,
+ * because only that has an acknowledgment to check.
+ */
 let channel: TemporaryChannel;
 const settled = ['acknowledged', 'failed', 'rejected', 'unknown'];
 
 /** A new message. Plaintext stays here, and everything on the wire is scanned for it afterward. */
-function seal(sender: number, to: Rig, bytes: number) {
+function seal(sender: number, bytes: number) {
   const body = `secret ${crypto.randomUUID()} `.padEnd(bytes, 'x');
   plaintexts.push(body);
   const envelope = vaults[sender].encrypt(
     body,
     channel.id,
     rigs[sender].agent.device!,
-    to.agent.device!,
+    () => new Uint8Array(randomBytes(64)),
   );
   return { body, envelope, payloadHex: hex(envelope) };
 }
 function send(from: Rig, to: Rig, envelope: Uint8Array) {
-  const id = from.agent.sendOpenForTest(envelope, to.agent.device!, channel.id, now());
+  const id = from.agent.sendOpenForTest(envelope, to.agent.device!, 0, now());
   from.flush();
   return id;
 }
@@ -261,15 +264,16 @@ async function delivered(to: Rig, sender: Rig, receiver: number, sealed: ReturnT
   assert.equal(to.copies(sealed.payloadHex), 1, 'more than one copy arrived');
   const item = to.agent.inbox.history.find(entry => entry.payloadHex === sealed.payloadHex)!;
   assert.equal(item.text, '');
-  assert.equal(item.channel, channel.id);
+  assert.equal(item.channel, 0);
   const opened = vaults[receiver].decrypt(
     sealed.envelope,
     channel.id,
     item.origin,
-    item.destination ?? 'broadcast',
+    'broadcast',
     `${item.device}:${item.origin}:${item.messageId}`,
   );
-  assert.deepEqual(opened, { state: 'decrypted', text: sealed.body });
+  assert.equal(opened.state, 'decrypted');
+  assert.equal(opened.text, sealed.body);
 }
 async function neverArrives(to: Rig, payloadHex: string, ms = 8000) {
   await sleep(ms);
@@ -307,7 +311,7 @@ async function scenarios(a: number, label: string) {
 
   // A lost chunk on a working link is sent again, byte for byte.
   {
-    const sealed = seal(a, to, 200);
+    const sealed = seal(a, 200);
     let dropped = false;
     from.onTx = message => {
       if (message.type === 'submit' && (message as Submit).part === 2 && !dropped) {
@@ -333,7 +337,7 @@ async function scenarios(a: number, label: string) {
 
   // A lost reply: the board already has the chunk, and the repeat changes nothing.
   {
-    const sealed = seal(a, to, 200);
+    const sealed = seal(a, 200);
     let dropped = false;
     from.onRx = message => {
       if (
@@ -358,7 +362,7 @@ async function scenarios(a: number, label: string) {
 
   // The link is cut partway. Nothing is sent again on the new link, and nothing is delivered.
   {
-    const sealed = seal(a, to, 200);
+    const sealed = seal(a, 200);
     const reached = loseAfter(from, 3);
     const id = send(from, to, sealed.envelope);
     await from.until(reached, 'upload to reach part 3');
@@ -387,7 +391,7 @@ async function scenarios(a: number, label: string) {
 
   // The agent reloads partway, keeping the ciphertext and never the plaintext.
   {
-    const sealed = seal(a, to, 200);
+    const sealed = seal(a, 200);
     const reached = loseAfter(from, 3);
     const id = send(from, to, sealed.envelope);
     await from.until(reached, 'upload to reach part 3');
@@ -413,7 +417,7 @@ async function scenarios(a: number, label: string) {
 
   // The board restarts partway. The old boot's outcome can't be known, so it stays unknown.
   {
-    const sealed = seal(a, to, 200);
+    const sealed = seal(a, 200);
     const reached = loseAfter(from, 3);
     const id = send(from, to, sealed.envelope);
     await from.until(reached, 'upload to reach part 3');
@@ -434,7 +438,7 @@ async function scenarios(a: number, label: string) {
 
   // Taking the port away partway and coming back.
   {
-    const sealed = seal(a, to, 200);
+    const sealed = seal(a, 200);
     const reached = loseAfter(from, 3);
     const id = send(from, to, sealed.envelope);
     await from.until(reached, 'upload to reach part 3');
@@ -455,7 +459,7 @@ async function scenarios(a: number, label: string) {
 
   // The whole upload lands but the acceptance is lost. Asking settles it, with no second send.
   {
-    const sealed = seal(a, to, 200);
+    const sealed = seal(a, 200);
     from.onRx = message => message.type !== 'messageStatus' || message.state === 'receiving';
     const id = send(from, to, sealed.envelope);
     await from.until(
@@ -484,7 +488,7 @@ async function scenarios(a: number, label: string) {
 
   // The board restarts just after accepting. The message may or may not have gone, once at most.
   {
-    const sealed = seal(a, to, 200);
+    const sealed = seal(a, 200);
     let accepted = false;
     from.onRx = message => {
       if (message.type === 'messageStatus' && message.state === 'queued') accepted = true;
@@ -507,7 +511,7 @@ async function scenarios(a: number, label: string) {
 
   // The receiver loses its link while reading an inbox item, and reads it again afterward.
   {
-    const sealed = seal(a, to, 200);
+    const sealed = seal(a, 200);
     let lost = 0;
     to.onRx = message => {
       if (message.type !== 'inboxItem') return true;
@@ -534,7 +538,7 @@ async function scenarios(a: number, label: string) {
 
   // The receiver restarts before reading: the message is gone from its memory, and nothing is made up.
   {
-    const sealed = seal(a, to, 200);
+    const sealed = seal(a, 200);
     let lost = 0;
     to.onRx = message => {
       if (message.type !== 'inboxItem') return true;
@@ -561,7 +565,7 @@ async function scenarios(a: number, label: string) {
 
   // Everything still works afterward, at the largest size.
   {
-    const sealed = seal(a, to, 947);
+    const sealed = seal(a, 907);
     assert.equal(sealed.envelope.length, 1024);
     const id = send(from, to, sealed.envelope);
     await outcome(from, id);
@@ -601,6 +605,7 @@ async function chooseNetwork(rig: Rig, mode: 'open' | 'team') {
           relayChain: keys.relay,
           deviceKey: randomBytes(32).toString('hex'),
           proof: proofAt(hmac, keys.seed, 0, 0),
+          cover: coverKey(hmac, keys.seed),
         },
         now(),
       ),
@@ -651,7 +656,7 @@ try {
       await from.restartBoard();
       await from.open();
       await from.until(() => from.agent.radioInfo?.reason === 'team-key-needed', 'team key lost');
-      const sealed = seal(0, to, 200);
+      const sealed = seal(0, 200);
       const id = send(from, to, sealed.envelope);
       await outcome(from, id);
       assert.equal(from.entry(id).state, 'failed');

@@ -65,6 +65,16 @@ export class TrackStore {
   constructor(store: Store, writable: () => boolean = () => true) {
     this.#store = store;
     this.#writable = writable;
+    this.#load();
+  }
+  /** Reads the track again, after the app was unlocked. One being recorded is newer than the saved one. */
+  reload() {
+    if (this.#meta.recording || this.#points.length) return;
+    this.#load();
+    this.revision++;
+  }
+  #load() {
+    const store = this.#store;
     try {
       const meta = JSON.parse(store.getItem(TRACK_KEY) ?? 'null') as Meta | null;
       if (!meta || meta.version !== 1) return;

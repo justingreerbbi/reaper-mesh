@@ -6,9 +6,12 @@ import {
   channelList as deviceChannels,
 } from '../../packages/protocol/radio-config.ts';
 import {
-  ENCRYPTED_HEADER_BYTES,
-  ENCRYPTED_TAG_BYTES,
-} from '../../packages/protocol/encrypted-message.ts';
+  isSignedPublic,
+  MAX_CHANNEL_TEXT_BYTES,
+  MAX_SIGNED_TEXT_BYTES,
+} from '../../packages/protocol/channel-message.ts';
+import { readPublicMessage, type Signed } from '../../packages/agent-core/channel-messages.ts';
+import { writtenNote } from '../../packages/protocol/content.ts';
 import {
   isPrivateControl,
   isOpenDirect,
@@ -18,7 +21,6 @@ import {
 import type { SerialAdapter } from '../../packages/agent-core/serial.ts';
 import {
   channelIdentities,
-  hasEncryptedTraffic,
   hexBytes,
   receivedKey,
   sentKey,
@@ -47,7 +49,6 @@ import {
 import {
   app,
   clearError,
-  clearText,
   current,
   currentError,
   currentPrivate,
@@ -70,12 +71,7 @@ import {
 } from './app-state.ts';
 import { element, text } from './dom.ts';
 import { accessDialog, onLocalAppStop } from './access-ui.ts';
-import {
-  askSendUnencrypted,
-  channelBlockReason,
-  openChannel,
-  removeChannelFromDevice,
-} from './channels-ui.ts';
+import { channelBlockReason, openChannel, removeChannelFromDevice } from './channels-ui.ts';
 import { teamOnAir } from './network-ui.ts';
 import { mapWorkspace, selectNode, setSelectedNode } from './map-ui.ts';
 import { currentView, openPage, setView } from './nav.ts';
@@ -83,15 +79,23 @@ import type { OpenConversation } from './place.ts';
 import {
   canSendAgain,
   channelSendBlock,
-  clearTextBlock,
   encrypts,
   isDirect,
   looksEncrypted,
+  needsKey,
+  openReceived,
   sendOver,
+  signsPublic,
 } from './outgoing.ts';
 import { PRIVATE_NOTES, privateText } from './private-words.ts';
 import { personName, renderThreadPrivate, scanContact } from './private-ui.ts';
 import { isPublic } from './public-open.ts';
+import {
+  notFromText,
+  SIGNATURE_HELP,
+  SIGNATURE_LABELS,
+  SIGNED_NOT_BRIDGED,
+} from './signature-words.ts';
 import {
   OTHER_NETWORKS_REMINDER,
   otherMessage,
@@ -163,6 +167,7 @@ const CRYPTO_NOTES: Record<string, string> = {
   'plaintext-rejected':
     'Sent without encryption, so it could be from anyone. Hidden because this channel is encrypted.',
   locked: 'Encrypted message. Unlock the app to read it.',
+  newer: 'From a newer version of Reaper Mesh. Update this app to see it.',
 };
 /** What a message not on show is called, in the list and in notifications. */
 const UNREADABLE_TEXT = 'Private message';
@@ -346,6 +351,10 @@ function readSent<T extends Outgoing>(m: T, device: string): T {
   }
   if (isOpenDirect(m.device, m.destination, m.payloadHex)) return openDirect(m);
   if (!m.payloadHex) return shown(m.text);
+  if (isSignedPublic(m.payloadHex)) {
+    const read = readPublicMessage(hexBytes(m.payloadHex), device)?.content;
+    return read?.kind === 'text' ? shown(read.text) : { ...m, encryptionState: 'unsupported' };
+  }
   const result = encryption?.decrypt(hexBytes(m.payloadHex), m.channel, device, m.destination);
   return result?.state === 'decrypted'
     ? shown(result.text, { encryptionState: result.state })
@@ -368,20 +377,21 @@ function readReceived<T extends Incoming>(m: T): T {
   });
   if (isOpenDirect(m.origin, m.destination, m.payloadHex)) return openDirect(m);
   if (isDirect(m.destination) && isPrivateMessage(m.payloadHex)) {
-    const { state, text: body } = currentPrivate().open(m);
+    const { state, text: body, writtenAt } = currentPrivate().open(m);
     return state === 'decrypted'
-      ? shown(body, { isPrivate: true, encryptionState: state })
+      ? shown(body, { isPrivate: true, encryptionState: state, writtenAt })
       : { ...m, text: UNREADABLE_TEXT, encryptionState: `private-${state}` };
   }
-  const result = m.payloadHex
-    ? encryption?.decrypt(
-        hexBytes(m.payloadHex),
-        m.channel,
-        m.origin,
-        m.destination ?? 'broadcast',
-        `${mode.value}:${m.device}:${canonicalNode(m.origin)}:${m.messageId}`,
-      )
-    : undefined;
+  const signedBy = (signed: Signed | undefined) =>
+    currentPrivate().signature(m.device, m.origin, signed);
+  if (isPublic(m.destination, m.channel) && isSignedPublic(m.payloadHex)) {
+    const read = readPublicMessage(hexBytes(m.payloadHex!), m.origin);
+    if (!read || read.content.kind !== 'text')
+      return { ...m, encryptionState: read ? 'newer' : 'unsupported' };
+    const { text: body, writtenAt } = read.content;
+    return shown(body, { signature: signedBy(read.signed), writtenAt });
+  }
+  const result = m.payloadHex ? openReceived(m) : undefined;
   if (m.payloadHex && result?.state !== 'decrypted')
     return {
       ...m,
@@ -405,7 +415,13 @@ function readReceived<T extends Incoming>(m: T): T {
       rejectedText: body.startsWith(MAP_PREFIX) ? 'Shared map item' : body,
       encryptionState: 'plaintext-rejected',
     };
-  return shown(body, result ? { encryptionState: result.state } : {});
+  if (result?.state !== 'decrypted') return shown(body);
+  const { writtenAt } = result;
+  return shown(body, {
+    encryptionState: result.state,
+    // Messages from before there were signatures have neither.
+    ...(writtenAt === undefined ? {} : { writtenAt, signature: signedBy(result.signed) }),
+  });
 }
 function forgetMessages(
   connection: SerialAdapter['connection'],
@@ -518,9 +534,6 @@ export function privacyOf(destination: string, channel: number) {
   const hasKey = !!encryption?.hasKey(channel);
   return privacyText({
     self: canonicalNode(destination) === canonicalNode(lastDevice ?? ''),
-    encrypted: encrypts(destination, channel),
-    others: clearText.encryptedByOthers(channel),
-    allowed: clearTextBlock(destination, channel) !== 'encrypted',
     hasKey,
     open: isPublic(destination, channel),
     team: teamOnAir(),
@@ -638,7 +651,7 @@ export function renderMessages() {
     ),
   }));
   const inbox = sources.find(source => source.source === mode.value)!.messages,
-    sentNow = connection.messaging.history.filter(
+    sentNow: Outgoing[] = connection.messaging.history.filter(
       m => !isPrivateControl(m.payloadHex) && !privateLocations[mode.value].isSent(m.id),
     );
   try {
@@ -661,13 +674,14 @@ export function renderMessages() {
   const history: Outgoing[] = [
     ...sentNow
       .filter(m => !messageState?.deleted(sentKey(mode.value, m.device, m.id)))
-      .map(m => readSent(m, connection.device ?? m.device)),
+      .map((m): Outgoing => readSent(m, connection.device ?? m.device))
+      .filter(m => m.encryptionState !== 'control'),
     ...waitingEntries(),
   ];
   const received = inbox.filter(m => !messageState?.deleted(receivedKey(mode.value, m)));
-  for (const id of new Set(received.map(m => m.channel)))
-    if (!encryption?.hasKey(id) && hasEncryptedTraffic(received, id)) clearText.sawEncrypted(id);
-  const incoming = received.map(readReceived);
+  const incoming = received
+    .map((m): Incoming => readReceived(m))
+    .filter(m => m.encryptionState !== 'control');
   for (const id of new Set(received.map(m => m.channel)))
     otherKeys.set(id, otherKeySenders(incoming, id));
   const knownRadio = knownConfig()?.radio;
@@ -709,15 +723,21 @@ export function renderMessages() {
   // Set by the connected board, so a saved conversation without one shows no reminder.
   const onOtherNetworks =
     ready && isPublic(destination.value, selectedChannel) && usesOtherNetworks(connection);
-  text('message-other-networks', onOtherNetworks ? OTHER_NETWORKS_REMINDER : '');
+  const signs = signsPublic(destination.value, selectedChannel);
+  text(
+    'message-other-networks',
+    onOtherNetworks ? (signs ? SIGNED_NOT_BRIDGED : OTHER_NETWORKS_REMINDER) : '',
+  );
   element('message-other-networks').hidden = !onOtherNetworks;
   const maxBytes = direct
     ? MAX_PRIVATE_TEXT_BYTES
     : encryptedRequired
-      ? 1024 - ENCRYPTED_HEADER_BYTES - ENCRYPTED_TAG_BYTES
-      : onOtherNetworks
-        ? otherNetworksLimit(connection.sync.config?.label ?? '')
-        : 1024;
+      ? MAX_CHANNEL_TEXT_BYTES
+      : signs
+        ? MAX_SIGNED_TEXT_BYTES
+        : onOtherNetworks
+          ? otherNetworksLimit(connection.sync.config?.label ?? '')
+          : 1024;
   const count = element('message-bytes');
   count.hidden = bytes <= maxBytes - Math.min(200, maxBytes / 2);
   count.toggleAttribute('data-over', bytes > maxBytes);
@@ -767,9 +787,7 @@ export function renderMessages() {
                   : 'Radio unavailable. Check Device, Radio.'
                 : ''))),
   );
-  const clearBlock = clearTextBlock(destination.value, selectedChannel);
-  element('message-scan').hidden = !clearBlock;
-  element('message-allow-clear').hidden = !clearBlock || encryptedRequired || !encryption?.unlocked;
+  element('message-scan').hidden = !needsKey(destination.value, selectedChannel);
   element('message-network').hidden = !!channelBlock || !ready || !offNetwork;
   const otherKey = otherKeyNotice(destination.value, selectedChannel);
   setNotice('thread-other-key', otherKey, 'warn');
@@ -1000,7 +1018,8 @@ export function renderMessages() {
     mapWorkspace.messageVersion +
     [...openDelivery].join() +
     [...shownRejected].join() +
-    [...checkResults].join();
+    [...checkResults].join() +
+    currentPrivate().revision;
   element('conversation-empty').hidden = messages.length > 0;
   if (signature === messageSignature) return;
   messageSignature = signature;
@@ -1057,6 +1076,12 @@ export function renderMessages() {
     const bubble = document.createElement(entry && !mapCard ? 'button' : 'div');
     bubble.className = 'message-bubble';
     if (bubble instanceof HTMLButtonElement) bubble.type = 'button';
+    if (!note && m.received?.signature === 'different') {
+      const line = document.createElement('p');
+      line.className = 'message-note message-doubt';
+      line.append(icon('circle-alert'), notFromText(personName(m.origin)));
+      bubble.append(line);
+    }
     if (note) {
       const line = document.createElement('p');
       line.className = 'message-note';
@@ -1076,6 +1101,7 @@ export function renderMessages() {
       meta.append(icon('lock', { className: 'meta-lock' }), 'Private ·');
     else if (state === 'decrypted')
       meta.append(icon('lock', { label: 'Encrypted', className: 'meta-lock' }));
+    meta.append(...signatureParts(m.received));
     const waiting = m.entry?.state === 'waiting';
     const at =
       m.entry?.at ??
@@ -1092,6 +1118,13 @@ export function renderMessages() {
       time.title = new Date(at).toLocaleString();
       meta.append(time);
     }
+    const written = m.received && writtenNote(m.received.writtenAt, at);
+    if (written)
+      meta.append(
+        written === 'earlier'
+          ? `· Written ${messageTime(m.received!.writtenAt!)}`
+          : '· Their clock is ahead',
+      );
     if (entry) {
       meta.append(deliveryIcon(entry));
       (bubble instanceof HTMLButtonElement ? bubble : meta).addEventListener('click', () => {
@@ -1163,6 +1196,38 @@ export function renderMessages() {
     requestAnimationFrame(() => {
       scroller.scrollTop = scroller.scrollHeight;
     });
+}
+
+/** What a message's signature shows, and a way to get the key it needs. */
+function signatureParts(m: Incoming | undefined) {
+  const state = m?.signature;
+  if (!m || !state || state === 'different' || state === 'locked') return [];
+  const label = document.createElement('span');
+  label.textContent = SIGNATURE_LABELS[state];
+  label.title = SIGNATURE_HELP[state];
+  const signed = state === 'verified' || state === 'known';
+  const parts: (Node | string)[] = [
+    ...(signed ? [icon('shield-check', { className: 'meta-lock' })] : []),
+    label,
+    ' ·',
+  ];
+  // On a private channel the app asks for it by itself.
+  if (state !== 'unknown' || m.channel !== 0) return parts;
+  const contact = currentPrivate().contact(m.device, m.origin);
+  if (contact.asked && !contact.canAsk) return parts;
+  if (contact.state === 'waiting')
+    parts.unshift(
+      smallButton('Get their key', () => {
+        try {
+          currentPrivate().askForKey(m.device, m.origin);
+          clearError();
+        } catch (e) {
+          showError(e);
+        }
+        render();
+      }),
+    );
+  return parts;
 }
 
 function smallButton(label: string, action: () => void, disabled = false) {
@@ -1305,7 +1370,12 @@ function announce(
     .filter(m => fresh.has(keyOf(m)) && m.encryptionState !== OPEN_REJECTED)
     .map(m =>
       alertFor(
-        { ...m, text: m.mapWire ? 'Shared a map item' : m.text },
+        {
+          ...m,
+          text:
+            (m.signature === 'different' ? 'May not be from them. ' : '') +
+            (m.mapWire ? 'Shared a map item' : m.text),
+        },
         { channels, nodes: nodeCache.nodes },
         preferences.notifications,
       ),
@@ -1391,14 +1461,6 @@ export function initMessages() {
   for (const id of ['message-scan', 'thread-other-key-scan'])
     element(id).addEventListener('click', () => openPage('channel-scan'));
   element('message-network').addEventListener('click', () => openPage('network'));
-  element('message-allow-clear').addEventListener(
-    'click',
-    () =>
-      void askSendUnencrypted(
-        element<HTMLInputElement>('message-destination').value,
-        Number(element<HTMLSelectElement>('message-channel').value),
-      ),
-  );
   element('conversation-search').addEventListener('input', renderMessages);
   document.addEventListener('map-message-change', renderMessages);
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-conversation-filter]')) {

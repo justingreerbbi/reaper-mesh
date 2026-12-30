@@ -59,11 +59,13 @@ m::MessageKey key(const d::Text<64>& id, std::uint64_t node, std::uint32_t boot)
   k.sequence = number;
   return k;
 }
-d::Text<64> message_id(const m::MessageKey& key) {
+// A hidden message's ID starts with 1, so an open one that copies its numbers can't be mistaken for
+// it, and agents that drop repeats by ID never drop the real one.
+d::Text<64> message_id(const m::MessageKey& key, bool hidden) {
   char id[64]{};
   // USB keeps its 32-digit form, so agents see the same message ID shape as before.
-  std::snprintf(id, sizeof(id), "%032lx_%lu", static_cast<unsigned long>(key.boot),
-                static_cast<unsigned long>(key.sequence));
+  std::snprintf(id, sizeof(id), "%c%031lx_%lu", hidden ? '1' : '0',
+                static_cast<unsigned long>(key.boot), static_cast<unsigned long>(key.sequence));
   d::Text<64> value{};
   literal(value, id);
   return value;
@@ -86,6 +88,23 @@ void increment(std::uint32_t& n) {
     ++n;
 }
 }  // namespace
+#ifdef REAPER_OTHER_NETWORKS
+namespace {
+// The number this radio uses on Meshtastic. It isn't the node ID, or the chip's number that
+// Meshtastic itself uses, so what a person does there can't be matched to them here by number.
+std::uint32_t other_network_id(std::uint64_t node) {
+  static constexpr char kLabel[] = "reaper other networks";
+  const reaper::crypto::Slice part{reinterpret_cast<const std::uint8_t*>(&node), sizeof(node)};
+  reaper::crypto::Key digest{};
+  std::uint32_t id = 0;
+  if (reaper::crypto::hmac_sha256(reinterpret_cast<const std::uint8_t*>(kLabel), sizeof(kLabel) - 1,
+                                  &part, 1, digest))
+    std::memcpy(&id, digest.data(), sizeof(id));
+  // Low numbers and all ones are reserved there.
+  return id < 4 || id == 0xffffffff ? 4 : id;
+}
+}  // namespace
+#endif
 MeshService::MeshService(d::MessageQueue& messages, d::Inbox& inbox, d::RadioInfo& info,
                          d::Network& network, d::Text<64> device, std::uint32_t boot,
                          const reaper::crypto::Key& seed, std::uint64_t node, bool verified)
@@ -108,7 +127,7 @@ MeshService::MeshService(d::MessageQueue& messages, d::Inbox& inbox, d::RadioInf
       link_test_(node, boot)
 #ifdef REAPER_OTHER_NETWORKS
       ,
-      other_(static_cast<std::uint32_t>(node), seed)
+      other_(other_network_id(node), seed)
 #endif
 {
   literal(info_.state, "off");
@@ -301,7 +320,10 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
        radio_.wait_ms(now, m::kLinkReplyFrameBytes,
                       spare + m::airtime_us(m::kLinkReplyFrameBytes,
                                             m::radio_profile(settings_.radio.profile)))},
-      now);
+      now,
+      // On a team only teammates can ask. In Open mode anyone could, to learn that this radio is
+      // near.
+      mesh_.link().sealed() || settings_.discovery.respond);
   settings_.position = snapshot->settings.position;
   settings_.discovery = snapshot->settings.discovery;
   settings_.label = snapshot->settings.label;
@@ -335,10 +357,10 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
       else
         discovery_.receive(control, now, mesh_.link().sealed());
     } else if (result == m::Received::Proof) {
-      m::FrameRoute route{};
       // Forwarded only when it was news, so each radio sends each proof at most once.
-      if (m::parse_route(event.bytes.data(), event.size, route) &&
-          network_.hear_proof(route.epoch, m::frame_proof(event.bytes.data()), mesh_.link(), now))
+      std::uint16_t epoch = 0;
+      if (mesh_.link().epoch_of(event.bytes.data(), epoch) &&
+          network_.hear_proof(epoch, m::frame_proof(event.bytes.data()), mesh_.link(), now))
         mesh_.forward(event.bytes.data(), event.size, now);
     }
     network_.sync(mesh_.link());
@@ -370,7 +392,7 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
     if (!item.used || !item.complete)
       continue;
     inbox_.append(
-        origin(item.key.origin), message_id(item.key),
+        origin(item.key.origin), message_id(item.key, item.hidden),
         item.destination == m::kBroadcast ? broadcast_destination() : origin(item.destination),
         item.channel, item.bytes.data(), item.size);
     mesh_.release(i);
@@ -406,8 +428,13 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
         break;
       }
     if (!known) {
-      if (!mesh_.enqueue(identity, target, message.channel, message.bytes.data(), message.size,
-                         now))
+      // Fails closed: without its address key, a message would show who it is from and for.
+      const auto& known_by = mesh_.link().addresses();
+      if (message.channel ? !known_by.has_channel(message.channel)
+                          : target != m::kBroadcast && !message.open && !known_by.has_peer(target))
+        messages_.fail(message.message_id, "address-needed");
+      else if (!mesh_.enqueue(identity, target, message.channel, message.bytes.data(), message.size,
+                              now, message.open))
         messages_.fail(message.message_id, "mesh-capacity");
 #ifdef REAPER_OTHER_NETWORKS
       else if (target == m::kBroadcast)
@@ -429,7 +456,8 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
       if (mesh_.next_tx(now, frame_)) {
         pending_ = true;
         pending_at_ = now;
-      } else if (link_test_.next_tx(now, report) || discovery_.next_tx(now, report)) {
+      } else if (link_test_.next_tx(now, report, &mesh_.link().addresses()) ||
+                 discovery_.next_tx(now, report)) {
         sender_ =
             report.kind == m::PacketKind::LinkTest || report.kind == m::PacketKind::LinkTestReply
                 ? Sender::LinkTest

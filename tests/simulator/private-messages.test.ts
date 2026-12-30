@@ -159,7 +159,7 @@ test('a replayed message is refused, after a restart too, and gets no receipt', 
   const { air, alice, bob } = meet();
   alice.say(BOB, 'Go');
   air.run();
-  const sealed = air.log.find(row => row.from === ALICE && row.hex.startsWith('524d450301'))!.hex;
+  const sealed = air.log.find(row => row.from === ALICE && row.hex.startsWith('524d450306'))!.hex;
   const receipts = () => air.kinds(BOB).filter(kind => kind === 'receipt').length;
   assert.equal(receipts(), 1);
   air.deliver(ALICE, BOB, sealed);
@@ -184,7 +184,7 @@ test('a contact sending a great deal only pushes out records of their own', () =
   const carol = new Person(air, MALLORY);
   carol.say(BOB, 'Only once');
   air.run();
-  const kept = air.log.find(row => row.from === MALLORY && row.hex.startsWith('524d450301'))!.hex;
+  const kept = air.log.find(row => row.from === MALLORY && row.hex.startsWith('524d450306'))!.hex;
   // Straight to storage: thousands of real messages would take minutes.
   const traffic = bob.store.read('traffic') as { seen: Record<string, [string, string][]> };
   traffic.seen[`${BOB}|${ALICE}`] = Array.from({ length: MAX_SEEN }, (_, i) => [
@@ -209,7 +209,7 @@ test('a message for someone else, from someone else or changed on the way is not
   mallory.say(BOB, 'Hello');
   mallory.say(ALICE, 'Hello');
   air.run();
-  const sealed = air.log.find(row => row.from === ALICE && row.hex.startsWith('524d450301'))!.hex;
+  const sealed = air.log.find(row => row.from === ALICE && row.hex.startsWith('524d450306'))!.hex;
   air.deliver(ALICE, MALLORY, sealed);
   air.deliver(MALLORY, BOB, sealed);
   air.deliver(ALICE, BOB, sealed.slice(0, -2) + (sealed.endsWith('00') ? '01' : '00'));
@@ -365,7 +365,7 @@ test('a "can\'t read" hint is only a hint: a forged one changes no key and no de
   const { air, alice, bob } = meet();
   alice.say(BOB, 'Hello');
   air.run();
-  const sealed = air.log.find(row => row.from === ALICE && row.hex.startsWith('524d450301'))!.hex;
+  const sealed = air.log.find(row => row.from === ALICE && row.hex.startsWith('524d450306'))!.hex;
   const forged = unreadableFrame(sealed.slice(18, 26), sealed.slice(26, 42));
   air.deliver(BOB, ALICE, bytesToHex(forged));
   air.run();
@@ -530,7 +530,7 @@ test('a crash between saving and sending neither repeats nor loses a message', (
 test('messages have the size limits the format leaves', () => {
   const { air, alice, bob } = meet();
   alice.say(BOB, 'x'.repeat(MAX_PRIVATE_TEXT_BYTES));
-  assert.throws(() => alice.say(BOB, 'x'.repeat(MAX_PRIVATE_TEXT_BYTES + 1)), /963 bytes/);
+  assert.throws(() => alice.say(BOB, 'x'.repeat(MAX_PRIVATE_TEXT_BYTES + 1)), /958 bytes/);
   for (const bad of ['', '\u0000', '\ud800']) assert.throws(() => alice.say(BOB, bad));
   air.run();
   assert.equal(bob.texts()[0].length, MAX_PRIVATE_TEXT_BYTES);

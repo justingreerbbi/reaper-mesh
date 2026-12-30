@@ -15,7 +15,7 @@ struct Outbound {
   std::size_t size = 0;
   std::uint8_t part = 0, rounds = 0, failures = 0;
   std::uint64_t due = 0, deadline = 0;
-  bool early_ack = false;
+  bool early_ack = false, hidden = false;
   SendState state = SendState::Queued;
 };
 // How long an origin waits after sending one fragment before the next, so relays can forward it.
@@ -31,7 +31,7 @@ constexpr std::uint64_t fragment_gap_ms(std::uint32_t airtime_us, std::uint8_t h
   return relays ? (relays + 1) * t + relays * timing.jitter_ms + timing.gap_slack_ms : 0;
 }
 struct Inbound {
-  bool used = false, complete = false, poisoned = false;
+  bool used = false, complete = false, poisoned = false, hidden = false;
   MessageKey key{};
   std::uint64_t destination = 0, deadline = 0;
   std::uint64_t progress = 0;  // When its last new fragment arrived.
@@ -43,7 +43,7 @@ struct Inbound {
 // A message this node has received in full, without its text: enough to recognize a repeat, and to
 // acknowledge it again if the sender missed the first ACK.
 struct Finished {
-  bool used = false;
+  bool used = false, hidden = false;
   MessageKey key{};
   std::uint64_t destination = 0, until = 0, next_ack = 0;
   std::uint32_t channel = 0;
@@ -55,9 +55,13 @@ class Mesh {
  public:
   explicit Mesh(std::uint64_t node, bool relay = false, ChannelSet channels = {},
                 std::uint8_t hops = 3)
-      : node_(node), relay_(relay), channels_(channels), hops_(hops <= 7 ? hops : 0) {}
+      : node_(node), relay_(relay), channels_(channels), hops_(hops <= 7 ? hops : 0) {
+    link_.self(node);
+  }
+  // A channel's message needs its address key. One to a node needs that node's, unless the app
+  // sends it `open`, for someone who has no address key for this node yet (D77).
   bool enqueue(const MessageKey&, std::uint64_t destination, std::uint32_t channel,
-               const std::uint8_t*, std::size_t, std::uint64_t now);
+               const std::uint8_t*, std::size_t, std::uint64_t now, bool open = true);
   Received receive(const std::uint8_t*, std::size_t, std::uint64_t now, Packet& control);
   bool receive(const std::uint8_t* bytes, std::size_t size, std::uint64_t now) {
     Packet ignored{};
@@ -96,11 +100,13 @@ class Mesh {
     Frame frame{};
     std::uint64_t due = 0;
   };
-  // The newest messages heard from one sender, on a team. Boot counters and sequences only go up,
-  // so an older one is a recording. Bit n of done is the message n before highest.
+  // The newest messages heard from one sender, where only people with a key can write as them. Kept
+  // apart for each channel, so a member of one can't shut a sender out anywhere else. Boot counters
+  // and sequences only go up, so an older one is a recording. Bit n of done is the message n before
+  // highest.
   struct Sender {
     std::uint64_t node = 0, heard = 0, done = 0;
-    std::uint32_t boot = 0, highest = 0;
+    std::uint32_t boot = 0, highest = 0, scope = 0;
   };
   FrameLink link_{};
   std::uint64_t node_;
@@ -130,11 +136,11 @@ class Mesh {
   bool relay_frame(const std::uint8_t*, std::size_t, std::uint64_t now);
   bool known(const std::uint8_t* frame) const;
   bool seen(const std::uint8_t* frame);  // Also remembers it.
-  Sender* sender(std::uint64_t node);
-  bool old_boot(const MessageKey&);
-  bool old_message(const MessageKey&);
-  bool done(const MessageKey&);
-  void hear(const MessageKey&, std::uint64_t now);
+  Sender* sender(const Packet&);
+  bool old_boot(const Packet&);
+  bool old_message(const Packet&);
+  bool done(const Packet&);
+  void hear(const Packet&, std::uint64_t now);
   Inbound* place(const Packet&, std::uint64_t now);
   Finished& finish(const Inbound&, std::uint64_t now);
   void ack(Finished&, std::uint64_t now);

@@ -144,7 +144,14 @@ int main(int argc, char** argv) {
     m::ChannelSet members{};
     CHECK(members.add(channel));
     Node a(1, false, members), b(2, true), c(3, false, members);
-    CHECK(a.enqueue(key(), 3, channel, body.data(), 2, 0));
+    // The relay in the middle has no key for the channel, so it learns nothing but passes it on.
+    const auto address = filled(0x44);
+    CHECK(!a.enqueue(key(), m::kBroadcast, channel, body.data(), 2, 0));
+    CHECK(a.link().addresses().set_channel(channel, address) &&
+          c.link().addresses().set_channel(channel, address) &&
+          air().addresses().set_channel(channel, address));
+    CHECK(!a.enqueue(key(), 3, channel, body.data(), 2, 0));
+    CHECK(a.enqueue(key(), m::kBroadcast, channel, body.data(), 2, 0));
     m::Packet p{};
     std::vector<std::uint8_t> bytes;
     CHECK(pull(a, 0, p, bytes));
@@ -157,7 +164,7 @@ int main(int argc, char** argv) {
     CHECK(c.receive(bytes.data(), bytes.size(), 201));
     CHECK(completed(c) == 1);
     // A duplicate is not relayed twice.
-    CHECK(!b.receive(bytes.data(), bytes.size(), 202));
+    b.receive(bytes.data(), bytes.size(), 202);
     CHECK(!pull(b, 400, p, bytes));
   } else if (scenario == "line" || scenario == "loss" || scenario == "asymmetric" ||
              scenario == "broadcast" || scenario == "hops") {
@@ -225,36 +232,6 @@ int main(int argc, char** argv) {
       else
         CHECK(a.outgoing()[0].state == m::SendState::Acknowledged);
     }
-  } else if (scenario == "encrypted") {
-    // RME2 on a random-style channel ID (D45): the ID is carried in the header and envelope.
-    const std::uint32_t channel = 0x1a2b3c4d;
-    std::array<std::uint8_t, 77> envelope{};
-    envelope[0] = 'R';
-    envelope[1] = 'M';
-    envelope[2] = 'E';
-    envelope[3] = 2;
-    envelope[4] = 1;
-    for (unsigned i = 0; i < 4; ++i)
-      envelope[5 + i] = static_cast<std::uint8_t>(channel >> (8 * i));
-    envelope[9] = 0x42;
-    envelope[17] = 1;
-    m::ChannelSet members{};
-    CHECK(members.add(channel));
-    Node sender(1, false, members), receiver(2, false, members), outsider(3, false);
-    auto identity = key();
-    CHECK(!sender.enqueue(identity, 2, 0x1a2b3c4e, envelope.data(), envelope.size(), 0));
-    CHECK(sender.enqueue(identity, 2, channel, envelope.data(), envelope.size(), 0));
-    m::Packet packet{};
-    std::vector<std::uint8_t> bytes;
-    CHECK(pull(sender, 0, packet, bytes));
-    CHECK(packet.channel == channel && packet.bytes[0] == 'R' && packet.bytes[2] == 'E');
-    CHECK(!outsider.receive(bytes.data(), bytes.size(), 1));
-    CHECK(receiver.receive(bytes.data(), bytes.size(), 1));
-    sender.complete_tx(true, 2);
-    const auto& received = receiver.incoming()[0];
-    CHECK(received.complete && received.size == envelope.size());
-    CHECK(std::memcmp(received.bytes.data(), envelope.data(), envelope.size()) == 0);
-    CHECK(pull(receiver, 200, packet, bytes) && packet.kind == m::PacketKind::Ack);
   } else if (scenario == "opaque") {
     // Bytes that are neither text nor a known envelope cross the mesh unchanged.
     Node a(1), b(2);

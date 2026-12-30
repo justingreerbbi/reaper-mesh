@@ -1,6 +1,7 @@
 // Shared web agent state: device models, the recovery journal, local message and
 // encryption stores, preferences, the current error message and the render hook.
 import type { BleBluetooth } from '../../packages/agent-core/ble.ts';
+import { ChannelKeys } from '../../packages/agent-core/channel-keys.ts';
 import { SerialAdapter } from '../../packages/agent-core/serial.ts';
 import type { Config } from '../../packages/agent-core/sync.ts';
 import { PrivateLocations } from '../../packages/agent-core/private-location.ts';
@@ -12,10 +13,10 @@ import { BrowserRecovery } from './recovery.ts';
 import { MessageState } from './message-state.ts';
 import { AppAccess } from './app-access.ts';
 import { EncryptionVault } from './encryption.ts';
-import { ClearTextGuard } from './clear-text.ts';
 import { KeyTimes } from './key-times.ts';
 import { MemoryPrivateStore, PrivateVault, sodiumPrimitives } from './private-crypto.ts';
 import { NodeCache } from './node-cache.ts';
+import { SealedStorage } from './sealed-storage.ts';
 import { TrackStore } from './track-store.ts';
 import { readPreferences, writePreferences, type Preferences } from './preferences.ts';
 
@@ -64,11 +65,11 @@ try {
 } catch (e) {
   encryptionError = `Encryption state unavailable: ${String(e)}`;
 }
-/** Channels other people encrypt, which must not be sent to in the clear by accident. */
-export const clearText = new ClearTextGuard(localStorage, () => recovery.writable);
 export const keyTimes = new KeyTimes(localStorage, () => recovery.writable);
 /** Private message keys (D73). They follow the app PIN, in storage of their own. */
 export const privateVault = new PrivateVault(localStorage, () => recovery.writable);
+/** Places are kept behind the app PIN as well, when there is one (D82). */
+export const placeStorage = new SealedStorage(localStorage, privateVault);
 /** The demo's keys are made up again each time, and never mix with real ones. */
 const privateMessages = {
   demo: new PrivateMessages(
@@ -85,12 +86,20 @@ export const privateLocations = {
 export const access = encryption
   ? new AppAccess(encryption, localStorage, Date.now, privateVault)
   : undefined;
+/** Getting the keys that signatures on private channels are checked with (D79). */
+const channelKeys = {
+  demo: new ChannelKeys(sodiumPrimitives, privateMessages.demo),
+  usb: new ChannelKeys(sodiumPrimitives, privateMessages.usb),
+};
 export const current = () => models[mode.value];
 export const currentPrivate = () => privateMessages[mode.value];
+export const currentChannelKeys = () => channelKeys[mode.value];
 export const currentLocations = () => privateLocations[mode.value];
-export const nodeCache = new NodeCache(localStorage, () => recovery.writable);
+export const nodeCache = new NodeCache(placeStorage, () => recovery.writable);
+placeStorage.onOpen(() => nodeCache.reload());
 /** This browser's recorded track (map breadcrumbs). */
-export const track = new TrackStore(localStorage, () => recovery.writable);
+export const track = new TrackStore(placeStorage, () => recovery.writable);
+placeStorage.onOpen(() => track.reload());
 
 export const preferences: Preferences = readPreferences(localStorage);
 export function setPreference<K extends keyof Preferences>(key: K, value: Preferences[K]) {

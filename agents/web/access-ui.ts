@@ -11,6 +11,7 @@ import {
   encryption,
   encryptionError,
   models,
+  placeStorage,
   privateVault,
   recovery,
   render,
@@ -69,7 +70,7 @@ export function renderPinSettings() {
     'pin-setting-status',
     protectedKeys
       ? 'PIN protection is on'
-      : 'PIN protection is off · keys are saved without a password',
+      : 'PIN protection is off. Anyone who can use this browser can read your keys, messages and saved places.',
   );
   element('pin-current-field').hidden = !protectedKeys;
   element('pin-new-fields').hidden = protectedKeys;
@@ -155,6 +156,7 @@ export function initAccess() {
         element<HTMLInputElement>('app-pin').value,
         element<HTMLInputElement>('app-pin-confirm').value,
       );
+      placeStorage.settle();
       for (const id of ['app-pin', 'app-pin-confirm']) element<HTMLInputElement>(id).value = '';
       text('access-error', '');
       render();
@@ -186,6 +188,7 @@ export function initAccess() {
         element<HTMLInputElement>('pin-new').value,
         element<HTMLInputElement>('pin-new-confirm').value,
       );
+      placeStorage.settle();
       clearPinFields();
       text('pin-settings-result', 'PIN protection enabled.');
       render();
@@ -200,6 +203,7 @@ export function initAccess() {
     try {
       if (!access) throw Error('PIN settings are unavailable.');
       access.removeProtection(element<HTMLInputElement>('pin-current').value);
+      placeStorage.settle();
       clearPinFields();
       text('pin-settings-result', 'PIN protection removed. Your keys are kept.');
       render();

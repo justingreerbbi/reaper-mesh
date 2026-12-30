@@ -2,7 +2,7 @@
 #include <psa/crypto.h>
 // The Zephyr boards' backend (T1000-E). Zephyr's mbedTLS offers only the PSA Crypto API, so this
 // computes what crypto_mbedtls.cpp does through it. Both must match
-// packages/protocol/fixtures/frame-v2.json; keys are volatile and destroyed after each call.
+// packages/protocol/fixtures/frame-v3.json; keys are volatile and destroyed after each call.
 namespace reaper::crypto {
 namespace {
 constexpr psa_algorithm_t kCcm =

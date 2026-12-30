@@ -4,6 +4,7 @@
 #include "reaper/inbox.hpp"
 #include "reaper/discovery.hpp"
 #include "reaper/link_test.hpp"
+#include "reaper/address_book.hpp"
 
 namespace reaper::device {
 // Bluetooth pairing as seen over the host protocol (D47).
@@ -37,7 +38,8 @@ class NetworkControl {
   virtual const char* fill(std::uint32_t mode, std::uint32_t generation, std::uint32_t epoch,
                            const std::array<std::uint8_t, 32>* relay_chain,
                            const std::array<std::uint8_t, 32>* device_key,
-                           const std::array<std::uint8_t, 32>* proof) = 0;
+                           const std::array<std::uint8_t, 32>* proof,
+                           const std::array<std::uint8_t, 32>* cover) = 0;
   virtual const char* load_team(std::uint32_t generation, std::uint32_t epoch,
                                 const std::array<std::uint8_t, 32>& team_chain) = 0;
   // An agent has started this epoch, and this proves it. Also announces it over the radio.
@@ -47,13 +49,22 @@ class NetworkControl {
  protected:
   ~NetworkControl() = default;
 };
+// What an agent asked to have reset. The board does it a moment later, once the reply has left, and
+// then restarts.
+struct ResetRequest {
+  enum class Action : std::uint8_t { None = 0, NewId = 1, Erase = 2 } action = Action::None;
+  std::uint64_t at = 0;
+  static constexpr std::uint64_t kDelayMs = 750;
+  bool due(std::uint64_t now) const { return action != Action::None && now - at >= kDelayMs; }
+};
 // One physical USB/UART peer. Retains authority across logical reconnects.
 class Session {
  public:
   Session(Configuration& authority, Text<64> device, Text<64> boot,
           MessageQueue* messages = nullptr, RadioInfo* radio = nullptr, Inbox* inbox = nullptr,
           Discovery* discovery = nullptr, PairingControl* pairing = nullptr,
-          NetworkControl* network = nullptr, LinkTest* link_test = nullptr);
+          NetworkControl* network = nullptr, LinkTest* link_test = nullptr,
+          mesh::AddressBook* addresses = nullptr, ResetRequest* resets = nullptr);
   void tick(std::uint64_t now) {
     now_ = now;
     if (messages_)
@@ -80,6 +91,8 @@ class Session {
   PairingControl* pairing_ = nullptr;
   NetworkControl* network_ = nullptr;
   LinkTest* link_test_ = nullptr;
+  mesh::AddressBook* addresses_ = nullptr;
+  ResetRequest* resets_ = nullptr;
   std::uint32_t agent_features_ = 0, alerted_ = 0;
   bool physical_ = false;
   struct NodeView {

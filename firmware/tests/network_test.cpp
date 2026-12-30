@@ -84,6 +84,7 @@ int main(int argc, char** argv) {
   if (argc != 2)
     return 2;
   const std::string scenario = argv[1];
+  const auto cover1 = filled(0x77);
   const auto relay1 = filled(0x11), device1 = filled(0x12), relay2 = filled(0x21),
              device2 = filled(0x22), team = filled(0x33), proof1 = filled(0x13),
              proof2 = filled(0x23);
@@ -96,15 +97,15 @@ int main(int argc, char** argv) {
     m::FrameLink link;
     link.seed(filled(1));
     CHECK(!network.apply(link) && !link.can_originate());
-    CHECK(!std::strcmp(network.fill(kTeam, 1, 5, &relay1, &device1, &proof1), "ok"));
+    CHECK(!std::strcmp(network.fill(kTeam, 1, 5, &relay1, &device1, &proof1, &cover1), "ok"));
     CHECK(flash.contains(relay1) && flash.contains(device1));
     // The team key reaches flash at no point, and is gone after a reboot.
     CHECK(!std::strcmp(network.load_team(1, 5, team), "ok") && network.team_loaded());
     CHECK(network.apply(link) && link.can_originate());
     CHECK(!flash.contains(team));
     // The same values the portal computes, so the two can compare keys without sending them.
-    CHECK(!std::strcmp(network.view().relay_fingerprint, "53bb84e9427aeb94"));
-    CHECK(!std::strcmp(network.view().team_fingerprint, "992f5023c1997e44"));
+    CHECK(!std::strcmp(network.view().relay_fingerprint, "0944b6204f509d34"));
+    CHECK(!std::strcmp(network.view().team_fingerprint, "7b57cef4a19a0295"));
     d::Network rebooted(flash);
     rebooted.begin();
     CHECK(rebooted.mode() == d::NetworkMode::Team && !rebooted.team_loaded());
@@ -112,11 +113,11 @@ int main(int argc, char** argv) {
     CHECK(rebooted.apply(link) && !link.can_originate());  // A relay until its agent returns.
     CHECK(*rebooted.view().relay_fingerprint && !*rebooted.view().team_fingerprint);
     // Replacing the keys leaves no copy of the old ones, and needs the team key loaded again.
-    CHECK(!std::strcmp(rebooted.fill(kTeam, 2, 0, &relay2, &device2, &proof2), "ok"));
+    CHECK(!std::strcmp(rebooted.fill(kTeam, 2, 0, &relay2, &device2, &proof2, &cover1), "ok"));
     CHECK(!flash.contains(relay1) && !flash.contains(device1) && flash.contains(relay2));
     CHECK(!rebooted.team_loaded());
     // Moving to Open mode stores no secrets.
-    CHECK(!std::strcmp(rebooted.fill(kOpen, 0, 0, nullptr, nullptr, nullptr), "ok"));
+    CHECK(!std::strcmp(rebooted.fill(kOpen, 0, 0, nullptr, nullptr, nullptr, nullptr), "ok"));
     CHECK(!flash.contains(relay2) && !flash.contains(device2));
     CHECK(rebooted.mode() == d::NetworkMode::Open);
     CHECK(rebooted.apply(link) && link.can_originate());
@@ -130,9 +131,9 @@ int main(int argc, char** argv) {
       Flash test;
       d::Network before(test);
       before.begin();
-      CHECK(!std::strcmp(before.fill(kTeam, 1, 0, &relay1, &device1, &proof1), "ok"));
+      CHECK(!std::strcmp(before.fill(kTeam, 1, 0, &relay1, &device1, &proof1, &cover1), "ok"));
       test.steps_left = cut;
-      before.fill(kTeam, 2, 0, &relay2, &device2, &proof2);
+      before.fill(kTeam, 2, 0, &relay2, &device2, &proof2, &cover1);
       test.steps_left = -1;
       d::Network after(test);
       after.begin();
@@ -147,25 +148,25 @@ int main(int argc, char** argv) {
   } else if (scenario == "rules") {
     const auto zero = filled(0);
     for (const auto* state :
-         {network.fill(0, 0, 0, nullptr, nullptr, nullptr),   // Erase is its own command.
-          network.fill(3, 1, 0, &relay1, &device1, &proof1),  // Unknown mode.
-          network.fill(kOpen, 1, 0, nullptr, nullptr, nullptr),
-          network.fill(kOpen, 0, 0, &relay1, nullptr, nullptr),
-          network.fill(kTeam, 0, 0, &relay1, &device1, &proof1),  // Generation 0.
-          network.fill(kTeam, 1, 0, nullptr, &device1, &proof1),
-          network.fill(kTeam, 1, 0, &relay1, nullptr, &proof1),
-          network.fill(kTeam, 1, 0, &relay1, &device1, nullptr),
-          network.fill(kTeam, 1, 0, &zero, &device1, &proof1),
-          network.fill(kTeam, 1, 0, &relay1, &zero, &proof1),
-          network.fill(kTeam, 1, 0, &relay1, &device1, &zero),
-          network.fill(kTeam, 0x10000, 0, &relay1, &device1, &proof1),
-          network.fill(kTeam, 1, 0x10000, &relay1, &device1, &proof1)})
+         {network.fill(0, 0, 0, nullptr, nullptr, nullptr, nullptr),   // Erase is its own command.
+          network.fill(3, 1, 0, &relay1, &device1, &proof1, &cover1),  // Unknown mode.
+          network.fill(kOpen, 1, 0, nullptr, nullptr, nullptr, nullptr),
+          network.fill(kOpen, 0, 0, &relay1, nullptr, nullptr, nullptr),
+          network.fill(kTeam, 0, 0, &relay1, &device1, &proof1, &cover1),  // Generation 0.
+          network.fill(kTeam, 1, 0, nullptr, &device1, &proof1, &cover1),
+          network.fill(kTeam, 1, 0, &relay1, nullptr, &proof1, &cover1),
+          network.fill(kTeam, 1, 0, &relay1, &device1, nullptr, &cover1),
+          network.fill(kTeam, 1, 0, &zero, &device1, &proof1, &cover1),
+          network.fill(kTeam, 1, 0, &relay1, &zero, &proof1, &cover1),
+          network.fill(kTeam, 1, 0, &relay1, &device1, &zero, &cover1),
+          network.fill(kTeam, 0x10000, 0, &relay1, &device1, &proof1, &cover1),
+          network.fill(kTeam, 1, 0x10000, &relay1, &device1, &proof1, &cover1)})
       CHECK(!std::strcmp(state, "invalid"));
     CHECK(flash.writes == 0 && network.mode() == d::NetworkMode::Unset);
     CHECK(!std::strcmp(network.load_team(1, 0, team), "not-team"));
-    CHECK(!std::strcmp(network.fill(kOpen, 0, 0, nullptr, nullptr, nullptr), "ok"));
+    CHECK(!std::strcmp(network.fill(kOpen, 0, 0, nullptr, nullptr, nullptr, nullptr), "ok"));
     CHECK(!std::strcmp(network.load_team(1, 0, team), "not-team"));
-    CHECK(!std::strcmp(network.fill(kTeam, 3, 7, &relay1, &device1, &proof1), "ok"));
+    CHECK(!std::strcmp(network.fill(kTeam, 3, 7, &relay1, &device1, &proof1, &cover1), "ok"));
     CHECK(!std::strcmp(network.load_team(2, 7, team), "mismatch"));
     CHECK(!std::strcmp(network.load_team(3, 6, team), "mismatch"));         // Below the floor.
     CHECK(!std::strcmp(network.load_team(3, 7 + 1025, team), "mismatch"));  // Past the look-ahead.
@@ -174,15 +175,16 @@ int main(int argc, char** argv) {
     // A retried fill after a lost reply changes nothing: no flash wear, and the team key stays.
     const auto writes = flash.writes;
     const auto revision = network.revision();
-    CHECK(!std::strcmp(network.fill(kTeam, 3, 7, &relay1, &device1, &proof1), "ok"));
+    CHECK(!std::strcmp(network.fill(kTeam, 3, 7, &relay1, &device1, &proof1, &cover1), "ok"));
     CHECK(flash.writes == writes && network.team_loaded() && network.revision() == revision);
     // A failed save keeps the current network.
     flash.steps_left = 0;
-    CHECK(!std::strcmp(network.fill(kTeam, 4, 0, &relay2, &device2, &proof2), "storage-failed"));
+    CHECK(!std::strcmp(network.fill(kTeam, 4, 0, &relay2, &device2, &proof2, &cover1),
+                       "storage-failed"));
     flash.steps_left = -1;
     CHECK(network.view().generation == 3 && network.team_loaded());
   } else if (scenario == "erase") {
-    CHECK(!std::strcmp(network.fill(kTeam, 1, 0, &relay1, &device1, &proof1), "ok"));
+    CHECK(!std::strcmp(network.fill(kTeam, 1, 0, &relay1, &device1, &proof1, &cover1), "ok"));
     CHECK(!std::strcmp(network.load_team(1, 0, team), "ok"));
     const auto revision = network.revision();
     CHECK(!std::strcmp(network.erase(), "ok"));
@@ -198,7 +200,7 @@ int main(int argc, char** argv) {
     CHECK(rebooted.mode() == d::NetworkMode::Unset);
   } else if (scenario == "rotate") {
     const auto start = proof_at(5);
-    CHECK(!std::strcmp(network.fill(kTeam, 1, 5, &relay1, &device1, &start), "ok"));
+    CHECK(!std::strcmp(network.fill(kTeam, 1, 5, &relay1, &device1, &start, &cover1), "ok"));
     CHECK(network.view().epoch == 5 && network.view().proven_epoch == 5);
     CHECK(!std::strcmp(network.load_team(1, 5, team), "ok"));
     m::FrameLink link;
@@ -283,12 +285,12 @@ int main(int argc, char** argv) {
     CHECK(!follower.hear_proof(25, proof_at(25), heard, 0));  // Old news, so not forwarded again.
     CHECK(!follower.hear_proof(24, proof_at(24), heard, 0));
     // Open mode has no epochs.
-    CHECK(!std::strcmp(follower.fill(kOpen, 0, 0, nullptr, nullptr, nullptr), "ok"));
+    CHECK(!std::strcmp(follower.fill(kOpen, 0, 0, nullptr, nullptr, nullptr, nullptr), "ok"));
     CHECK(!std::strcmp(follower.advance(1, proof_at(1)), "not-team"));
   } else if (scenario == "thief") {
     // The relay-only radio is left with what a thief of one relay key could push at it.
     const auto start = proof_at(0);
-    CHECK(!std::strcmp(network.fill(kTeam, 1, 0, &relay1, &device1, &start), "ok"));
+    CHECK(!std::strcmp(network.fill(kTeam, 1, 0, &relay1, &device1, &start, &cover1), "ok"));
     m::FrameLink link;
     link.seed(filled(1));
     CHECK(network.apply(link));
@@ -298,7 +300,8 @@ int main(int argc, char** argv) {
       const auto chain = chain_at(0x11, epoch), other_team = filled(0x77);
       m::FrameLink stolen;
       stolen.seed(filled(static_cast<std::uint8_t>(3 + epoch % 200)));
-      stolen.set_chains(chain, &other_team, static_cast<std::uint16_t>(epoch));
+      stolen.set_chains(chain, static_cast<std::uint16_t>(epoch), &other_team,
+                        static_cast<std::uint16_t>(epoch), cover1);
       m::Frame frame{};
       stolen.seal({}, frame);
       m::Packet p{};
@@ -329,7 +332,7 @@ int main(int argc, char** argv) {
     m::FrameLink thief;
     thief.seed(filled(0x79));
     const auto far_chain = chain_at(0x11, 500);
-    CHECK(thief.set_chains(far_chain, nullptr, 500));
+    CHECK(thief.set_chains(far_chain, 500, nullptr, 500, cover1));
     m::Frame junk{};
     CHECK(thief.seal_proof(500, relay1, 3, junk));
     CHECK(link.receive(junk.bytes.data(), junk.size, now, out) == m::FrameResult::Proof);
@@ -353,7 +356,7 @@ int main(int argc, char** argv) {
       d::Network before(test);
       before.begin();
       const auto start = proof_at(5);
-      CHECK(!std::strcmp(before.fill(kTeam, 1, 5, &relay1, &device1, &start), "ok"));
+      CHECK(!std::strcmp(before.fill(kTeam, 1, 5, &relay1, &device1, &start, &cover1), "ok"));
       CHECK(!std::strcmp(before.advance(6, proof_at(6)), "ok"));
       test.steps_left = cut;
       before.advance(8, proof_at(8));
@@ -375,7 +378,7 @@ int main(int argc, char** argv) {
     }
     // A failed save reports storage, keeps the old epoch and announces nothing.
     const auto start = proof_at(0);
-    CHECK(!std::strcmp(network.fill(kTeam, 1, 0, &relay1, &device1, &start), "ok"));
+    CHECK(!std::strcmp(network.fill(kTeam, 1, 0, &relay1, &device1, &start, &cover1), "ok"));
     flash.steps_left = 0;
     CHECK(!std::strcmp(network.advance(1, proof_at(1)), "storage-failed"));
     flash.steps_left = -1;
@@ -392,10 +395,26 @@ int main(int argc, char** argv) {
     d::Network booted(flash);
     booted.begin();
     CHECK(booted.mode() == d::NetworkMode::Unset && booted.view().healthy);
-    CHECK(!std::strcmp(booted.fill(kOpen, 0, 0, nullptr, nullptr, nullptr), "ok"));
+    CHECK(!std::strcmp(booted.fill(kOpen, 0, 0, nullptr, nullptr, nullptr, nullptr), "ok"));
     CHECK(std::all_of(old.begin(), old.end(), [](auto b) { return b == 0xff; }));
+    // One from version 2 keeps Open mode, which holds no keys. A team has to be added again.
+    for (const std::uint8_t mode : {kOpen, kTeam}) {
+      for (auto& sector : flash.sectors)
+        std::fill(sector.begin(), sector.end(), std::uint8_t(0xff));
+      std::array<std::uint8_t, 110> v2{'R', 'K', 2, mode, 7};
+      std::copy(v2.begin(), v2.end(), old.begin());
+      const auto crc = reaper::protocol::crc32(v2.data(), v2.size());
+      for (unsigned i = 0; i < 4; ++i)
+        old[110 + i] = static_cast<std::uint8_t>(crc >> (8 * i));
+      d::Network updated(flash);
+      updated.begin();
+      CHECK(updated.mode() == (mode == kOpen ? d::NetworkMode::Open : d::NetworkMode::Unset));
+      old[20] ^= 1;
+      updated.begin();
+      CHECK(updated.mode() == d::NetworkMode::Unset);
+    }
   } else if (scenario == "corrupt") {
-    CHECK(!std::strcmp(network.fill(kTeam, 1, 0, &relay1, &device1, &proof1), "ok"));
+    CHECK(!std::strcmp(network.fill(kTeam, 1, 0, &relay1, &device1, &proof1, &cover1), "ok"));
     // Damage to the only record leaves no network, and never an invented one.
     for (auto& sector : flash.sectors)
       sector[20] ^= 1;
@@ -407,7 +426,8 @@ int main(int argc, char** argv) {
     d::Network unreadable(flash);
     unreadable.begin();
     CHECK(unreadable.mode() == d::NetworkMode::Unset && !unreadable.view().healthy);
-    CHECK(!std::strcmp(unreadable.fill(kOpen, 0, 0, nullptr, nullptr, nullptr), "storage-failed"));
+    CHECK(!std::strcmp(unreadable.fill(kOpen, 0, 0, nullptr, nullptr, nullptr, nullptr),
+                       "storage-failed"));
   } else {
     return 3;
   }

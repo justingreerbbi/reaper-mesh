@@ -128,8 +128,8 @@ std::vector<std::uint8_t> packet() {
   // The driver carries bytes without reading them, so this only needs a frame's size.
   std::vector<std::uint8_t> bytes(m::kFragmentBytes + m::kMinPacketBytes);
   std::memcpy(bytes.data(), p.bytes.data(), p.size);
-  bytes[0] = 2;
-  bytes[5] = 0x33;
+  bytes[0] = m::kFrameByte;
+  bytes[m::kFrameHopsAt] = 0x33;
   return bytes;
 }
 int main(int argc, char** argv) {
@@ -158,7 +158,7 @@ int main(int argc, char** argv) {
     bus.packet_status = {200, std::uint8_t(-40), 236};  // -10 dB, -118 dBm
     event = radio.poll(2);
     CHECK(event.received && event.signal.rssi == 82 && event.signal.snr == 88);
-    bus.incoming[0] ^= 1;  // Not a version 2 frame. Authentication happens above the driver.
+    bus.incoming[0] ^= 1;  // Not a version 3 frame. Authentication happens above the driver.
     bus.irq = SX126X_IRQ_RX_DONE;
     CHECK(!radio.poll(3).received);
   } else if (scenario == "tx") {

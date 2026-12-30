@@ -101,6 +101,14 @@ export function encodeLocation(location: SharedLocation) {
   return LOCATION_PREFIX + toText(bytes);
 }
 
+/** The bytes behind the text form, which is how a sealed message carries one (D79). */
+export function locationBytes(text: string) {
+  if (text.length !== LOCATION_PREFIX.length + (BYTES / 3) * 4) return undefined;
+  return toBytes(text.slice(LOCATION_PREFIX.length));
+}
+export const locationText = (bytes: Uint8Array) =>
+  bytes.length === BYTES ? LOCATION_PREFIX + toText(bytes) : undefined;
+
 /** Whether this app should take the text as a position and never show it as a message. */
 export const isLocationText = (text: string) => text.startsWith(LOCATION_PREFIX);
 

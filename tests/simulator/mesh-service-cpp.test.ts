@@ -63,6 +63,7 @@ for (const [output, flags] of [
       'firmware/components/reaper_radio/hal.cpp',
       'firmware/app/mesh_service.cpp',
       'firmware/components/reaper_mesh/frame.cpp',
+      'firmware/components/reaper_mesh/address_book.cpp',
       'firmware/tests/crypto_host/crypto_host.cpp',
       'firmware/components/reaper_mesh/mesh.cpp',
       'firmware/components/reaper_device/discovery.cpp',

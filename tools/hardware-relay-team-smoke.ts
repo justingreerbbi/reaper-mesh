@@ -18,7 +18,7 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes } from 'node:crypto';
 import { Bench, type Board } from './hardware-relay.ts';
-import { proofAt, type Hmac } from '../packages/agent-core/rotation.ts';
+import { coverKey, proofAt, type Hmac } from '../packages/agent-core/rotation.ts';
 
 const [python, ...ports] = process.argv.slice(2);
 if (!python || ports.length !== 3)
@@ -66,6 +66,7 @@ const fill = (board: Board) =>
         relayChain,
         deviceKey: key(),
         proof: proofAt(hmac, proofSeed, 0, 0),
+        cover: coverKey(hmac, proofSeed),
       }),
     b => b.connection.network?.networkMode === 2 && b.connection.network.generation === 1,
   );

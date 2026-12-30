@@ -87,7 +87,7 @@ test('no send path puts an open direct message on the radio', async () => {
   const vault = new EncryptionVault(memoryStore());
   vault.generate(5);
   assert.throws(
-    () => adapter.sendMessagePayload(vault.encrypt('hello', 5, ME, ALPHA), ALPHA, 5),
+    () => adapter.sendMessagePayload(vault.encrypt('hello', 5, ME), ALPHA, 5),
     /must be private/,
   );
   const key = keyFrame('keyRequest', 'ab'.repeat(32));

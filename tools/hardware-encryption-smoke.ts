@@ -1,6 +1,6 @@
 /**
- * Two-board opaque-ciphertext, shared-key, direct-ACK check. Runs on a temporary private channel, since
- * Public never has a key, and puts back each board's own settings.
+ * Two-board ciphertext and shared-key check, over the hidden channel headers (D77). Runs on a temporary
+ * private channel, since Public never has a key, and puts back each board's own settings.
  */
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
@@ -89,6 +89,11 @@ try {
   assert.equal(created.epoch, 1);
   assert.ok(!JSON.stringify(opened[0].connection.exportJournal()).includes(bundle));
 
+  for (const [index, vault] of [heltec, tbeam].entries()) {
+    const { connection } = opened[index];
+    connection.setAddresses({ channels: vault.addressKeys(), people: [] });
+    await waitFor(() => connection.addressesReady, 10000);
+  }
   for (const sourceIndex of [0, 1]) {
     const sender = opened[sourceIndex],
       receiver = opened[1 - sourceIndex];
@@ -96,14 +101,9 @@ try {
     const receiverVault = sourceIndex === 0 ? tbeam : heltec;
     const recipient = receiver.connection.device!;
     const plaintext = `RME hardware ciphertext ${sourceIndex} ${crypto.randomUUID()}`;
-    const envelope = senderVault.encrypt(
-      plaintext,
-      channel.id,
-      sender.connection.device!,
-      recipient,
-    );
+    const envelope = senderVault.encrypt(plaintext, channel.id, sender.connection.device!);
     assert.ok(!new TextDecoder().decode(envelope).includes(plaintext));
-    const uploadId = sender.adapter.sendOpenForTest(envelope, recipient, channel.id);
+    const uploadId = sender.adapter.sendMessagePayload(envelope, 'broadcast', channel.id);
     assert.equal(
       sender.connection.messaging.history.find(entry => entry.id === uploadId)?.text,
       '',
@@ -113,12 +113,12 @@ try {
       bytesHex(envelope),
     );
     await waitFor(() =>
-      ['acknowledged', 'failed', 'rejected', 'unknown'].includes(
+      ['transmitted', 'failed', 'rejected', 'unknown'].includes(
         sender.connection.messaging.history.find(entry => entry.id === uploadId)?.state ?? '',
       ),
     );
     const status = sender.connection.messaging.history.find(entry => entry.id === uploadId)!;
-    assert.equal(status.state, 'acknowledged', status.reason);
+    assert.equal(status.state, 'transmitted', status.reason);
     assert.ok(status.messageId);
     await waitFor(() =>
       receiver.connection.inbox.history.some(entry => entry.messageId === status.messageId),
@@ -136,7 +136,8 @@ try {
       received.destination ?? 'broadcast',
       `${received.device}:${received.origin}:${received.messageId}`,
     );
-    assert.deepEqual(openedMessage, { state: 'decrypted', text: plaintext });
+    assert.equal(openedMessage.state, 'decrypted');
+    assert.equal(openedMessage.text, plaintext);
     const unrelatedAgent = agent();
     unrelatedAgent.setPin('5678', '5678');
     unrelatedAgent.generate(channel.id);
@@ -152,10 +153,10 @@ try {
     results.push({
       source: sender.connection.device!,
       destination: recipient,
-      transport: 'ciphertext delivered; one device ACK',
+      transport: 'ciphertext delivered on the channel',
       decryption: 'matching key decrypted; unrelated key rejected',
     });
-    console.log('Encrypted direct-message hardware check passed:', results.at(-1));
+    console.log('Encrypted channel hardware check passed:', results.at(-1));
   }
   await writeFile(
     'build/tbeam-v12/encryption-smoke.json',

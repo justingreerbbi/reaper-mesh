@@ -1,7 +1,7 @@
 /**
  * Automatic key rotation (D50, D52): the chains and epoch proofs an agent keeps. Shared with mobile
  * agents, so it takes HMAC-SHA-256 as an argument rather than depending on a crypto library, and
- * packages/protocol/fixtures/frame-v2.json pins the results. All of it is pure.
+ * packages/protocol/fixtures/frame-v3.json pins the results. All of it is pure.
  *
  * Both chains move forward one way: today's key gives every later one and no earlier one. The proof
  * chain runs the other way: a later proof gives every earlier one, so revealing a proof shows that
@@ -18,8 +18,9 @@ export const MAX_ROTATION_HOURS = 168;
 const HOUR_MS = 3_600_000;
 
 const encoder = new TextEncoder();
-const RATCHET = encoder.encode('reaper-v2 ratchet');
-const PROOF = encoder.encode('reaper-v2 epoch proof');
+const RATCHET = encoder.encode('reaper-v3 ratchet');
+const COVER = encoder.encode('reaper-v3 cover');
+const PROOF = encoder.encode('reaper-v3 epoch proof');
 const fromHex = (hex: string) =>
   Uint8Array.from(hex.match(/../g) ?? [], byte => parseInt(byte, 16));
 const toHex = (bytes: Uint8Array) =>
@@ -42,6 +43,9 @@ export function proofAt(hmac: Hmac, seed: string, start: number, epoch: number) 
   for (let at = lastProofEpoch(start); at > epoch; at--) proof = hmac(proof, PROOF);
   return toHex(proof);
 }
+
+/** The key that hides the epoch on the air (D77). It stays the same however often the keys rotate. */
+export const coverKey = (hmac: Hmac, seed: string) => toHex(hmac(fromHex(seed), COVER));
 
 export type RotationKeys = Readonly<{
   epoch: number;

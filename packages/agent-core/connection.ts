@@ -10,6 +10,7 @@ import {
 } from '../protocol/screen-config.ts';
 import { Discovery } from './discovery.ts';
 import { LinkTests } from './link-test.ts';
+import { AddressSync, type AddressKeys } from './addresses.ts';
 import { discoveryFields, validDiscovery } from '../protocol/discovery-config.ts';
 import * as recovery from './recovery-data.ts';
 import { FrameDecoder, encodeFrame } from '../protocol/framing.ts';
@@ -21,6 +22,7 @@ import {
   isRadioPreset,
   legacyChannelIds,
   radioFields,
+  channelList,
   validRadio,
 } from '../protocol/radio-config.ts';
 import { InboxReader } from './inbox.ts';
@@ -36,6 +38,10 @@ export class Connection {
   readonly discovery: Discovery;
   readonly linkTests: LinkTests;
   readonly inbox = new InboxReader();
+  readonly #addresses = new AddressSync();
+  /** What the radio said to the last request to change its ID or erase itself. */
+  resetState: string | undefined;
+  #resetPending = 0;
   radioInfo: Extract<Message, { type: 'radioStatus' }> | undefined;
   /** Held in memory only: it can carry a live passkey, so it is never journaled. */
   pairing: Extract<Message, { type: 'pairingStatus' }> | undefined;
@@ -199,6 +205,7 @@ export class Connection {
       relayChain: string;
       deviceKey: string;
       proof: string;
+      cover: string;
     },
     now: number,
   ) {
@@ -234,6 +241,52 @@ export class Connection {
     this.network = undefined;
     this.inboxAlerts = 0;
     this.#networkRequest = this.#networkPending = this.#nextNetwork = 0;
+  }
+  /** Packets between people and on private channels don't say who they are for (D77). */
+  get supportsAddresses() {
+    return !!((this.capabilities?.features ?? 0) & 2097152);
+  }
+  /**
+   * Keeps the radio's address keys the same as the app's, for the channels it is on. The app also keeps
+   * the keys of channels that were removed. Undefined while the app is locked.
+   */
+  setAddresses(keys: AddressKeys | undefined) {
+    const { radio } = this.sync.config ?? {};
+    const on = new Set(radio ? channelList(radio).map(row => row.id) : []);
+    this.#addresses.want(
+      keys && { ...keys, channels: keys.channels.filter(row => on.has(row.channel)) },
+    );
+  }
+  /** Whether the radio has every address key, so nothing fails or is missed for want of one. */
+  get addressesReady() {
+    return !this.supportsAddresses || this.#addresses.ready;
+  }
+  /** Why a message to a private channel has to wait a moment. */
+  addressBlock(destination: string, channel: number) {
+    return this.sync.state !== 'ready' ||
+      !channel ||
+      !this.supportsAddresses ||
+      this.#addresses.holds(destination, channel)
+      ? undefined
+      : 'Getting the radio ready for this channel…';
+  }
+  /** The radio can take a new random ID, or erase itself (D78). It restarts afterwards. */
+  get supportsReset() {
+    return !!((this.capabilities?.features ?? 0) & 4194304);
+  }
+  resetDevice(action: 'new-id' | 'erase', now: number) {
+    this.#time(now);
+    this.sync.mutationContext();
+    if (this.#expired(now) || !this.supportsReset)
+      throw new Error('Update the radio firmware to do this.');
+    this.resetState = undefined;
+    this.#send({
+      type: 'deviceReset',
+      link: this.#link,
+      boot: this.sync.boot!,
+      request: ++this.#resetPending,
+      action: action === 'new-id' ? 1 : 2,
+    });
   }
   /** Opens the device's pairing window. The device accepts this over USB only (D47). */
   openPairing(now: number) {
@@ -355,11 +408,24 @@ export class Connection {
     this.#send({ ...packet, link: this.#link });
     return packet.id;
   }
-  sendMessagePayload(payload: Uint8Array, destination: string, channel: number, now: number) {
+  sendMessagePayload(
+    payload: Uint8Array,
+    destination: string,
+    channel: number,
+    now: number,
+    open = false,
+  ) {
     this.#time(now);
     if (this.#expired(now)) throw new Error('connection timed out');
     if (this.messageBlockReason) throw new Error(this.messageBlockReason);
-    const packet = this.messaging.sendPayload(payload, destination, channel, this.device!, now);
+    const packet = this.messaging.sendPayload(
+      payload,
+      destination,
+      channel,
+      this.device!,
+      now,
+      open && this.supportsAddresses,
+    );
     this.#checkpoint(true);
     this.#send({ ...packet, link: this.#link });
     return packet.id;
@@ -497,6 +563,9 @@ export class Connection {
     this.radioInfo = undefined;
     this.radioError = undefined;
     this.#clearPairing();
+    this.#addresses.reset();
+    this.resetState = undefined;
+    this.#resetPending = 0;
     this.#request = 0;
     this.#ping = 0;
     this.#awaitingPong = false;
@@ -618,6 +687,10 @@ export class Connection {
         }
       }
     }
+    if (this.supportsAddresses) {
+      const load = this.#addresses.tick(now);
+      if (load) this.#send({ ...load, link: this.#link, boot: this.sync.boot! });
+    }
     if (this.supportsNetwork) {
       if (this.#networkPending && now >= this.#networkDeadline) this.#networkPending = 0;
       if (!this.#networkPending && now >= this.#nextNetwork) {
@@ -681,6 +754,19 @@ export class Connection {
         this.inboxAlerts++;
         this.inbox.wake(this.#now);
       }
+      return;
+    }
+    if (message.type === 'addressStatus') {
+      if (message.boot !== this.sync.boot) return;
+      this.#addresses.receive(message, this.#now);
+      // The next one goes at once, or a full list would take several seconds.
+      const load = this.sync.state === 'ready' ? this.#addresses.tick(this.#now) : undefined;
+      if (load) this.#send({ ...load, link: this.#link, boot: this.sync.boot! });
+      return;
+    }
+    if (message.type === 'deviceResetStatus') {
+      if (message.boot === this.sync.boot && message.request === this.#resetPending)
+        this.resetState = message.state;
       return;
     }
     if (message.type === 'networkStatus') {

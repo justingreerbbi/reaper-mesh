@@ -29,37 +29,35 @@ int main(int argc, char** argv) {
   const std::string scenario = argv[1];
   auto p = sample();
   if (scenario == "encrypted") {
-    // RME2 carries the 32-bit channel ID at bytes 5-8 (D45).
+    // Only plain text is readable by any agent. An envelope of any version is not.
     const std::uint32_t channel = 0x9c41e2a7;
     std::array<std::uint8_t, 77> envelope{};
-    envelope[0] = 'R';
-    envelope[1] = 'M';
-    envelope[2] = 'E';
-    envelope[3] = 2;
-    envelope[4] = 1;
-    for (unsigned i = 0; i < 4; ++i)
-      envelope[5 + i] = static_cast<std::uint8_t>(channel >> (8 * i));
-    envelope[9] = 0x42;
-    envelope[17] = 1;
-    CHECK(m::readable_by_any_agent(envelope.data(), envelope.size(), channel));
-    CHECK(!m::readable_by_any_agent(envelope.data(), envelope.size(), channel ^ 1));
-    CHECK(!m::readable_by_any_agent(envelope.data(), envelope.size() - 1, channel));
-    for (std::uint8_t version : {1, 3}) {  // the old RME1 and unknown versions are refused
+    envelope.fill('x');
+    std::memcpy(envelope.data(), "RME", 3);
+    for (std::uint8_t version : {1, 2, 3, 4}) {
       envelope[3] = version;
-      CHECK(!m::readable_by_any_agent(envelope.data(), envelope.size(), channel));
+      CHECK(!m::readable_by_any_agent(envelope.data(), envelope.size()));
     }
-    CHECK(m::readable_by_any_agent(reinterpret_cast<const std::uint8_t*>("plain"), 5, 1));
+    CHECK(m::readable_by_any_agent(reinterpret_cast<const std::uint8_t*>("plain"), 5));
     // Firmware carries anything of a legal size, and only agents decide what it means.
     const std::array<std::uint8_t, 3> binary{0xff, 0x00, 0xfe};
     CHECK(m::valid_message_payload(binary.data(), binary.size()));
-    CHECK(!m::readable_by_any_agent(binary.data(), binary.size(), 1));
+    CHECK(!m::readable_by_any_agent(binary.data(), binary.size()));
     CHECK(m::valid_message_payload(envelope.data(), envelope.size()));
     CHECK(!m::valid_message_payload(envelope.data(), 0));
     CHECK(!m::valid_message_payload(nullptr, 1));
     CHECK(!m::valid_message_payload(envelope.data(), m::kMaxMessageBytes + 1));
-    // Header channels are full 32-bit IDs now; only the reserved all-ones value is invalid.
+    // A private channel's packet is hidden and for everyone on it, or it isn't valid (D77).
     p.channel = channel;
+    CHECK(!m::valid_packet(p));
+    p.hidden = true;
     CHECK(m::valid_packet(p));
+    p.destination = 42;
+    CHECK(!m::valid_packet(p));
+    p.channel = 0;
+    CHECK(m::valid_packet(p));
+    p.destination = m::kBroadcast;
+    CHECK(!m::valid_packet(p));  // Public is never hidden.
     p.channel = 0xffffffff;
     CHECK(!m::valid_packet(p));
   } else if (scenario == "validation") {

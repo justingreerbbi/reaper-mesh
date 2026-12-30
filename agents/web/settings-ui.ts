@@ -26,6 +26,7 @@ import { LINK_LOST_MESSAGE, saveDraft, settledMessage, type SaveOutcome } from '
 import { element, text } from './dom.ts';
 import { teamOnAir } from './network-ui.ts';
 import { invalidateThread } from './messages-ui.ts';
+import type { Precision } from '../../packages/protocol/private-location.ts';
 import { formatAgo } from './geo.ts';
 import { currentFix, wantLocation } from './location.ts';
 import { isShowing, onPageChange, openPage } from './nav.ts';
@@ -187,6 +188,7 @@ function readForm(): SettingsDraft {
             share: input('position-share').checked,
             latitude: input('position-latitude').value,
             longitude: input('position-longitude').value,
+            precision: Number(select('position-precision').value) as Precision,
           },
         }
       : {}),
@@ -311,6 +313,7 @@ export function renderGeneral() {
   if (position) {
     select('position-mode').value = position.choice;
     input('position-share').checked = position.share;
+    select('position-precision').value = String(position.precision ?? 0);
     showText('position-latitude', position.latitude);
     showText('position-longitude', position.longitude);
   }
@@ -325,6 +328,10 @@ export function renderGeneral() {
   element('position-browser').hidden = choice !== 'browser';
   element('fixed-position-fields').hidden = choice !== 'fixed';
   element('position-warning').hidden = choice === 'off';
+  element('position-precision-field').hidden = !(
+    choice === 'browser' ||
+    (choice === 'fixed' && position?.share)
+  );
   const team = teamOnAir();
   text(
     'position-warning-text',
@@ -345,11 +352,30 @@ export function renderGeneral() {
       : '',
   );
   enable(
-    ['position-mode', 'position-share', 'position-latitude', 'position-longitude', 'position-fill'],
+    [
+      'position-mode',
+      'position-precision',
+      'position-share',
+      'position-latitude',
+      'position-longitude',
+      'position-fill',
+    ],
     positionEditable,
   );
 
   // Discovery.
+  text(
+    'discovery-beacon-help',
+    team
+      ? `Sends its name and any position on a timer. Everyone on ${team} can read them, and nobody outside it.`
+      : 'Sends its name and any position on a timer. Anyone in range can read them.',
+  );
+  text(
+    'discovery-respond-help',
+    team
+      ? `Answers when someone on ${team} asks who is in range.`
+      : 'Answers anyone who asks who is in range, and range tests from strangers. People you have written with can always test the range.',
+  );
   if (discovery) {
     input('beacon-enabled').checked = discovery.beacon;
     input('respond-enabled').checked = discovery.respond;

@@ -116,6 +116,9 @@ const sampleValues: Record<string, unknown> = {
   teamChain: 'ef'.repeat(32),
   provenEpoch: 3,
   proof: '12'.repeat(32),
+  cover: '34'.repeat(32),
+  key: '78'.repeat(32),
+  people: 2,
   passkey: 42,
   sequence: 0xffffffff,
   revision: 0xffffffff,
@@ -167,7 +170,11 @@ const messages = Object.entries(schema).map(
   ([type, message]) =>
     Object.fromEntries([
       ['type', type],
-      ...Object.keys(message.fields).map(name => [name, sampleValues[name]]),
+      ...Object.entries(message.fields).map(([name, kind]) => [
+        name,
+        // `channels` is the channel names in one message and a count in another.
+        name === 'channels' && kind === 'u32' ? 2 : sampleValues[name],
+      ]),
     ]) as Message,
 );
 const frame = (message: Message) => encodeFrame(encodeMessage(message));

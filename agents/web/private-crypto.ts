@@ -1,12 +1,13 @@
 // Private messages in the browser: libsodium behind the shared Noise code, and storage for its keys
 // that follows the app PIN (D73).
 import sodium from 'libsodium-wrappers-sumo';
-import type { NoisePrimitives } from '../../packages/agent-core/noise.ts';
+import type { SealPrimitives } from '../../packages/agent-core/channel-messages.ts';
+import type { SigningPrimitives } from '../../packages/agent-core/signing.ts';
 import type { PrivateStore, StoreSection } from '../../packages/agent-core/private-store.ts';
 
 await sodium.ready;
 
-export const sodiumPrimitives: NoisePrimitives = {
+export const sodiumPrimitives: SigningPrimitives & SealPrimitives = {
   random: length => sodium.randombytes_buf(length),
   publicKey: secret => sodium.crypto_scalarmult_base(secret),
   sharedKey: (secret, publicKey) => sodium.crypto_scalarmult(secret, publicKey),
@@ -15,6 +16,23 @@ export const sodiumPrimitives: NoisePrimitives = {
     sodium.crypto_aead_chacha20poly1305_ietf_encrypt(plain, data, null, nonce, key),
   open: (key, nonce, data, sealed) =>
     sodium.crypto_aead_chacha20poly1305_ietf_decrypt(null, sealed, data, nonce, key),
+  longSeal: (key, nonce, data, plain) =>
+    sodium.crypto_aead_xchacha20poly1305_ietf_encrypt(plain, data, null, nonce, key),
+  longOpen: (key, nonce, data, sealed) =>
+    sodium.crypto_aead_xchacha20poly1305_ietf_decrypt(null, sealed, data, nonce, key),
+  sha512: data => sodium.crypto_hash_sha512(data),
+  scalarReduce: value => sodium.crypto_core_ed25519_scalar_reduce(value),
+  scalarNegate: value => sodium.crypto_core_ed25519_scalar_negate(value),
+  scalarMultiplyAdd: (a, b, c) =>
+    sodium.crypto_core_ed25519_scalar_add(sodium.crypto_core_ed25519_scalar_mul(a, b), c),
+  scalarBase: value => sodium.crypto_scalarmult_ed25519_base_noclamp(value),
+  verify: (publicKey, message, signature) => {
+    try {
+      return sodium.crypto_sign_verify_detached(signature, message, publicKey);
+    } catch {
+      return false;
+    }
+  },
 };
 
 /** For the demo, whose keys are never saved. */
@@ -211,6 +229,17 @@ export class PrivateVault implements PrivateStore {
     if (!this.#key) throw new Error('Unlock the app to use private messages.');
     if (!this.#writable())
       throw new Error('This tab is read-only; open the device-owning tab to use private messages.');
+  }
+  /** Seals text that belongs behind the PIN too, bound to its own storage key. */
+  sealText(name: string, text: string) {
+    this.#assert();
+    const { nonce, sealed } = seal(encoder.encode(text), `Reaper Mesh ${name}`, this.#key!);
+    return `${nonce}.${sealed}`;
+  }
+  openText(name: string, value: string) {
+    if (!this.#key) throw new Error('Unlock the app first.');
+    const [nonce, sealed] = value.split('.');
+    return decoder.decode(unseal({ nonce, sealed }, `Reaper Mesh ${name}`, this.#key));
   }
   read(section: StoreSection) {
     if (!this.#key) throw new Error('Unlock the app to use private messages.');

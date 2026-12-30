@@ -163,7 +163,7 @@ test('encrypted map sharing uses existing text encryption and persists only ciph
   right.setPin('5678', '5678');
   right.importBundle(left.exportBundle(2), 2);
   const wire = encodeMap(operation(), 950),
-    bytes = left.encrypt(wire, 2, 'node-0000000000000001', 'broadcast');
+    bytes = left.encrypt(wire, 2, 'node-0000000000000001');
   const decrypted = right.decrypt(bytes, 2, 'node-0000000000000001', 'broadcast', 'rx-1');
   assert.equal(decrypted.state, 'decrypted');
   const op = decodeMap(decrypted.text!)!,

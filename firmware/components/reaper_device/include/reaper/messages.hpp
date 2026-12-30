@@ -16,6 +16,8 @@ struct MessageRecord {
   Text<75> request{};
   Text<64> destination{}, message_id{};
   std::uint32_t channel = 0, count = 0, received = 0;
+  // Whether its agent allows it to go without a hidden header, for someone whose key isn't known.
+  bool open = false;
   std::array<std::uint8_t, 1024> bytes{};
   std::size_t size = 0;
   std::uint64_t deadline = 0;
@@ -38,7 +40,8 @@ class MessageQueue {
   explicit MessageQueue(Text<64> boot) : boot_(boot) {}
   MessageReceipt submit(const Text<64>& owner, const Text<75>& id, std::uint32_t channel,
                         const Text<64>& destination, std::uint32_t part, std::uint32_t count,
-                        const std::uint8_t* bytes, std::size_t size, std::uint64_t now);
+                        const std::uint8_t* bytes, std::size_t size, std::uint64_t now,
+                        bool open = false);
   MessageReceipt query(const Text<75>& id) const;
   void tick(std::uint64_t now);
   void channels(const mesh::ChannelSet& enabled) { channels_ = enabled; }

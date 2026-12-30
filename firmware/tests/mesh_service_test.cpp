@@ -143,7 +143,7 @@ int main(int argc, char** argv) {
   d::Network network(key_sectors);
   network.begin();
   if (scenario != "unset" && scenario != "teamrelay" && scenario != "rotation")
-    network.fill(1, 0, 0, nullptr, nullptr, nullptr);  // Open mode.
+    network.fill(1, 0, 0, nullptr, nullptr, nullptr, nullptr);  // Open mode.
   MeshService service(messages, inbox, info, network, device,
                       scenario == "noboot" ? 0 : boot_counter, nonce_seed, 1,
                       scenario == "tx" || scenario == "policy" || scenario == "discovery" ||
@@ -194,7 +194,7 @@ int main(int argc, char** argv) {
       const auto id = "agent:" + std::to_string(++submitted);
       return messages
                  .submit(text<64>("agent"), text<75>(id.c_str()), 0, text<64>(to), 0, 1,
-                         reinterpret_cast<const std::uint8_t*>(body), std::strlen(body), now)
+                         reinterpret_cast<const std::uint8_t*>(body), std::strlen(body), now, true)
                  .state == d::MessageState::Queued;
     };
     // Runs the radio until everything is sent, and counts the frames on each network.
@@ -287,7 +287,7 @@ int main(int argc, char** argv) {
     const std::uint8_t body[] = {'h', 'i'};
     CHECK(messages
               .submit(text<64>("agent"), text<75>("agent:1"), 0, text<64>("node-0000000000000009"),
-                      0, 1, body, sizeof(body), 1)
+                      0, 1, body, sizeof(body), 1, true)
               .state == d::MessageState::Queued);
     service.tick(&config, 1);
     CHECK(transmitted);
@@ -337,29 +337,53 @@ int main(int argc, char** argv) {
     test.destination = 1;
     test.count = 1;
     test.size = test.total = test.bytes[0] = 1;
+    // Unless this radio lets others find it, it answers only people it knows (D77).
     inject(test);
-    service.tick(&config, 10, false);
+    service.tick(&config, 5, false);
+    CHECK(!transmitted);
+    reaper::crypto::Key between{};
+    between.fill(0x31);
+    CHECK(service.addresses().set_peer(2, between) && air().addresses().set_peer(1, between));
+    air().self(2);
+    test.hidden = true;
+    ++test.key.sequence;
+    inject(test);
+    service.tick(&config, 8, false);
+    m::Packet known{};
+    CHECK(transmitted && opened(known) && known.hidden && sent.size() == m::kLinkTestFrameBytes &&
+          known.kind == m::PacketKind::LinkTestReply && known.bytes[5] == 10);
+    irq = 1;
+    service.tick(&config, 700, false);
+    service.addresses().clear();
+    config.settings.discovery.respond = true;
+    ++config.revision;
+    service.tick(&config, 5900, false);
+    transmitted = false;
+    test.hidden = false;
+    test.key.sequence = 11;
+    inject(test);
+    service.tick(&config, 6000, false);
     m::Packet answer{};
     CHECK(transmitted && opened(answer) && answer.kind == m::PacketKind::LinkTestReply);
     CHECK(sent.size() == m::kLinkReplyFrameBytes && answer.destination == 2 &&
-          answer.bytes[1] == 7 && answer.bytes[5] == 9 && answer.bytes[9] == 82 &&
+          answer.bytes[1] == 7 && answer.bytes[5] == 11 && answer.bytes[9] == 82 &&
           answer.bytes[10] == 88 && answer.bytes[11] == 5);
     CHECK(info.heard && info.signal.rssi == 82 && info.signal.snr == 88);
     irq = 1;
-    service.tick(&config, 400, false);
+    service.tick(&config, 6400, false);
     // And runs one of its own, which goes to no inbox and no message record.
     transmitted = false;
-    CHECK(!std::strcmp(service.link_test().request(text<75>("agent:1"), true, 2, 500).state,
+    CHECK(!std::strcmp(service.link_test().request(text<75>("agent:1"), true, 2, 11500).state,
                        "queued"));
-    service.tick(&config, 501);
+    service.tick(&config, 11501);
     m::Packet own{};
     CHECK(transmitted && opened(own) && own.kind == m::PacketKind::LinkTest &&
-          sent.size() == m::kLinkTestFrameBytes);
+          sent.size() == m::kMinPacketBytes + m::kLinkTestBytes);
     irq = 1;
-    service.tick(&config, 810);
+    service.tick(&config, 11810);
     m::Packet reply{};
     reply.kind = m::PacketKind::LinkTestReply;
-    reply.key = {2, 7, 10};
+    reply.key = {2, 7, 12};
     reply.destination = 1;
     reply.count = 1;
     reply.size = reply.total = 12;
@@ -369,8 +393,8 @@ int main(int argc, char** argv) {
     reply.bytes[9] = 90;
     reply.bytes[10] = 100;
     inject(reply);
-    service.tick(&config, 1200);
-    const auto result = service.link_test().request(text<75>("agent:1"), false, 0, 1200);
+    service.tick(&config, 12200);
+    const auto result = service.link_test().request(text<75>("agent:1"), false, 0, 12200);
     CHECK(!std::strcmp(result.state, "answered") && result.heard.rssi == 90 &&
           result.reply.rssi == 82 && result.round_trip_ms == 390);
     CHECK(inbox.latest() == 0);
@@ -381,7 +405,12 @@ int main(int argc, char** argv) {
     config.settings.radio.profile = m::kFastProfile;
     // A member radio with a message on air when the epoch moves under it.
     using Key = reaper::crypto::Key;
-    Key relay_chain{}, device_key{}, team_chain{}, start{};
+    Key relay_chain{}, device_key{}, team_chain{}, start{}, cover{};
+    cover.fill(0x15);
+    const auto epoch_of = [&](const std::vector<std::uint8_t>& bytes) {
+      std::uint16_t epoch = 0;
+      return m::read_epoch(cover, bytes.data(), epoch) ? int(epoch) : -1;
+    };
     relay_chain.fill(0x11);
     device_key.fill(0x12);
     team_chain.fill(0x13);
@@ -389,7 +418,7 @@ int main(int argc, char** argv) {
     proofs[3].fill(0x14);
     for (std::size_t i = 3; i > 0; --i)
       CHECK(m::previous_proof(proofs[i], proofs[i - 1]));
-    CHECK(!std::strcmp(network.fill(2, 1, 0, &relay_chain, &device_key, &proofs[0]), "ok"));
+    CHECK(!std::strcmp(network.fill(2, 1, 0, &relay_chain, &device_key, &proofs[0], &cover), "ok"));
     CHECK(!std::strcmp(network.load_team(1, 0, team_chain), "ok"));
     config.settings.radio.relay = true;
     ++config.revision;
@@ -398,7 +427,7 @@ int main(int argc, char** argv) {
     const std::uint8_t body[] = {'h', 'i'};
     CHECK(messages
               .submit(text<64>("agent"), text<75>("agent:2"), 0, text<64>("node-0000000000000009"),
-                      0, 1, body, sizeof(body), 3)
+                      0, 1, body, sizeof(body), 3, true)
               .state == d::MessageState::Queued);
     transmitted = false;
     service.tick(&config, 3);
@@ -414,7 +443,7 @@ int main(int argc, char** argv) {
     service.tick(&config, 202);
     service.tick(&config, 400);
     CHECK(transmitted && sent.size() == m::kProofFrameBytes && sent[0] == m::kNetworkFrameByte);
-    CHECK(sent[3] == 1 && sent[5] == 0x33);  // Epoch 1 with three hops to go.
+    CHECK(epoch_of(sent) == 1 && sent[1] == 0x33);  // Epoch 1 with three hops to go.
     CHECK(messages.query(text<75>("agent:2")).state == d::MessageState::Transmitted);
     irq = 1;
     service.tick(&config, 401);
@@ -422,7 +451,7 @@ int main(int argc, char** argv) {
     sent.clear();
     transmitted = false;
     service.tick(&config, 4300);
-    CHECK(transmitted && sent[0] == 2 && sent[3] == 1);
+    CHECK(transmitted && sent[0] == m::kFrameByte && epoch_of(sent) == 1);
     irq = 1;
     service.tick(&config, 4301);
     // A proof from another radio: forwarded once when new, and never when it is old news.
@@ -432,7 +461,7 @@ int main(int argc, char** argv) {
     other.seed(seed);
     Key chain_2 = relay_chain;
     CHECK(m::ratchet_chain(chain_2) && m::ratchet_chain(chain_2));
-    CHECK(other.set_chains(chain_2, nullptr, 2));
+    CHECK(other.set_chains(chain_2, 2, nullptr, 2, cover));
     m::Frame proof{};
     CHECK(other.seal_proof(2, proofs[2], 3, proof));
     received.assign(proof.bytes.begin(), proof.bytes.begin() + proof.size);
@@ -442,8 +471,8 @@ int main(int argc, char** argv) {
     service.tick(&config, 4302);
     CHECK(network.view().proven_epoch == 2 && network.view().epoch == 2);
     service.tick(&config, 4500);
-    CHECK(transmitted && sent.size() == m::kProofFrameBytes && sent[5] == 0x32);
-    CHECK(std::equal(sent.begin() + 6, sent.end(), proof.bytes.begin() + 6));
+    CHECK(transmitted && sent.size() == m::kProofFrameBytes && sent[1] == 0x32);
+    CHECK(std::equal(sent.begin() + 2, sent.end(), proof.bytes.begin() + 2));
     irq = 1;
     service.tick(&config, 4501);
     received.assign(proof.bytes.begin(), proof.bytes.begin() + proof.size);
@@ -459,7 +488,7 @@ int main(int argc, char** argv) {
     CHECK(other.seal_proof(2, bogus, 3, proof));
     Key chain_3 = chain_2;
     CHECK(m::ratchet_chain(chain_3));
-    CHECK(other.set_chains(chain_3, nullptr, 3));
+    CHECK(other.set_chains(chain_3, 3, nullptr, 3, cover));
     CHECK(other.seal_proof(3, bogus, 3, proof));
     received.assign(proof.bytes.begin(), proof.bytes.begin() + proof.size);
     irq = 2;
@@ -528,7 +557,7 @@ int main(int argc, char** argv) {
   const auto destination = scenario == "local" ? device : text<64>("heltec-000000000002");
   const std::uint8_t body[] = {'h', 'i'};
   auto result = messages.submit(text<64>("agent"), text<75>("agent:1"), 0, destination, 0, 1, body,
-                                sizeof(body), 1);
+                                sizeof(body), 1, scenario != "sealed");
   CHECK(result.state == d::MessageState::Queued);
   service.tick(&config, 1);
   if (scenario == "local") {
@@ -596,17 +625,18 @@ int main(int argc, char** argv) {
     service.tick(&config, 200);
     CHECK(!transmitted);
     // Choosing Open mode brings it up.
-    CHECK(!std::strcmp(network.fill(1, 0, 0, nullptr, nullptr, nullptr), "ok"));
+    CHECK(!std::strcmp(network.fill(1, 0, 0, nullptr, nullptr, nullptr, nullptr), "ok"));
     service.tick(&config, 201);
     CHECK(info.reason.length == 5);  // ready
   } else if (scenario == "teamrelay") {
     // With relay keys but no team key: it relays, and sends nothing of its own.
-    reaper::crypto::Key relay_chain{}, device_key{}, team_chain{}, proof{};
+    reaper::crypto::Key relay_chain{}, device_key{}, team_chain{}, proof{}, cover{};
+    cover.fill(0x15);
     relay_chain.fill(0x11);
     device_key.fill(0x12);
     team_chain.fill(0x13);
     proof.fill(0x14);
-    CHECK(!std::strcmp(network.fill(2, 1, 0, &relay_chain, &device_key, &proof), "ok"));
+    CHECK(!std::strcmp(network.fill(2, 1, 0, &relay_chain, &device_key, &proof, &cover), "ok"));
     config.settings.radio.relay = true;
     ++config.revision;
     service.tick(&config, 2);
@@ -617,7 +647,7 @@ int main(int argc, char** argv) {
     reaper::crypto::Key seed{};
     seed.fill(3);
     member.seed(seed);
-    CHECK(member.set_chains(relay_chain, &team_chain, 0));
+    CHECK(member.set_chains(relay_chain, 0, &team_chain, 0, cover));
     m::Packet heard{};
     heard.key.origin = 2;
     heard.key.boot = 2;
@@ -637,8 +667,9 @@ int main(int argc, char** argv) {
     service.tick(&config, 200);
     CHECK(transmitted);
     // Everything but the hop count is the original frame.
-    CHECK(sent.size() == frame.size && sent[5] == 0x21);
-    CHECK(std::equal(sent.begin() + 6, sent.end(), frame.bytes.begin() + 6));
+    CHECK(sent.size() == frame.size && sent[1] == 0x21);
+    CHECK(sent[0] == frame.bytes[0] &&
+          std::equal(sent.begin() + 2, sent.end(), frame.bytes.begin() + 2));
     // Loading the team key lets it read and send.
     irq = 1;
     service.tick(&config, 201);

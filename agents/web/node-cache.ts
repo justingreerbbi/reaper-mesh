@@ -67,6 +67,12 @@ export class NodeCache {
   get nodes() {
     return this.#nodes;
   }
+  /** Reads the list again, after the app was unlocked. */
+  reload() {
+    const device = this.#device;
+    this.use(undefined);
+    this.use(device);
+  }
   /** Loads the saved list when the device changes. A damaged list starts empty rather than fails. */
   use(device: string | undefined) {
     if (device === this.#device) return;

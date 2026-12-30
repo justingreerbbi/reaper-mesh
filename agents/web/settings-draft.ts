@@ -6,6 +6,11 @@ import type { Config } from '../../packages/agent-core/sync.ts';
 import { validDiscovery, type DiscoveryConfig } from '../../packages/protocol/discovery-config.ts';
 import { coordinate, degrees } from '../../packages/protocol/position-config.ts';
 import {
+  roundPoint,
+  type Point,
+  type Precision,
+} from '../../packages/protocol/private-location.ts';
+import {
   validRadio,
   type RadioConfig,
   type RadioPreset,
@@ -34,6 +39,8 @@ export type PositionDraft = Readonly<{
   /** Decimal degrees as typed, so a half-typed value is kept and checked on save. */
   latitude: string;
   longitude: string;
+  /** How exact a position the radio announces is. Kept in this browser for each board (D83). */
+  precision?: Precision;
 }>;
 /** A section the device doesn't report is absent, and a save leaves it alone. */
 export type SettingsDraft = Readonly<{
@@ -61,7 +68,11 @@ export function writableConfig(connection: Connection): Config {
   };
 }
 
-export function draftFrom(config: Config, followsBrowser: boolean): SettingsDraft {
+export function draftFrom(
+  config: Config,
+  followsBrowser: boolean,
+  precision: Precision = 0,
+): SettingsDraft {
   const { radio, position } = config;
   return {
     label: config.label,
@@ -84,6 +95,7 @@ export function draftFrom(config: Config, followsBrowser: boolean): SettingsDraf
             share: position.share,
             latitude: degrees(position.latitude, 90),
             longitude: degrees(position.longitude, 180),
+            precision,
           },
         }
       : {}),
@@ -112,9 +124,11 @@ function sameCoordinate(a: string, b: string, limit: 90 | 180) {
 
 function positionChanged(draft: PositionDraft, saved: PositionDraft) {
   if (draft.choice !== saved.choice) return true;
-  // Off keeps the saved point and shares nothing, so the other fields don't count.
+  // Off shares nothing and clears the point, so the other fields don't count.
   if (draft.choice === 'off') return false;
   return (
+    ((draft.choice === 'browser' || draft.share) &&
+      (draft.precision ?? 0) !== (saved.precision ?? 0)) ||
     (draft.choice === 'fixed' && draft.share !== saved.share) ||
     !sameCoordinate(draft.latitude, saved.latitude, 90) ||
     !sameCoordinate(draft.longitude, saved.longitude, 180)
@@ -196,6 +210,26 @@ export function draftProblem(draft: SettingsDraft, maxLabelBytes: number): strin
   return undefined;
 }
 
+/** What a radio holds when it has no position. Turning sharing off leaves nothing on it to find. */
+export const NO_POSITION = { source: 0, share: false, latitude: 90e7, longitude: 180e7 } as const;
+
+/** The radio is only ever given what it may announce, so a rounded position is rounded before it. */
+export const announced = (at: Point, precision: Precision) => {
+  const { latitude, longitude } = roundPoint(at, precision);
+  return {
+    latitude: Math.round((latitude + 90) * 1e7),
+    longitude: Math.round((longitude + 180) * 1e7),
+  };
+};
+function placed(draft: PositionDraft) {
+  const share = draft.choice === 'browser' || draft.share;
+  const latitude = coordinate(draft.latitude, 90),
+    longitude = coordinate(draft.longitude, 180);
+  if (!share || !draft.precision) return { source: 1, share, latitude, longitude } as const;
+  const at = { latitude: latitude / 1e7 - 90, longitude: longitude / 1e7 - 180 };
+  return { source: 1, share, ...announced(at, draft.precision) } as const;
+}
+
 /**
  * The whole configuration one save writes: every drafted section over what the device can accept.
  * The channel table is edited on its own page and always comes from the device. Throws on a draft
@@ -225,15 +259,7 @@ export function configFrom(
 
   let position = writable.position;
   if (position && draft.position)
-    position =
-      draft.position.choice === 'off'
-        ? { ...position, source: 0, share: false }
-        : {
-            source: 1,
-            share: draft.position.choice === 'browser' || draft.position.share,
-            latitude: coordinate(draft.position.latitude, 90),
-            longitude: coordinate(draft.position.longitude, 180),
-          };
+    position = draft.position.choice === 'off' ? NO_POSITION : placed(draft.position);
 
   const discovery = writable.discovery && draft.discovery ? draft.discovery : writable.discovery;
   if (discovery && !validDiscovery(discovery))

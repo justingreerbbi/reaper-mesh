@@ -21,7 +21,10 @@ export const LOCATION_OPEN_WARNING =
 export const LOCATION_STILL_OPEN =
   'Your radio is still announcing its position to other nodes, without this protection. Turn that off to share only with the people you chose.';
 export const LOCATION_LIMITS =
-  'Others can still see that your radio is sending, just not what. Anyone you share with can keep what they receive after you stop, and everyone with a channel’s key can read what is shared there.';
+  'Others can still see that a radio is sending, but not what, whose it is or who it is for. Anyone you share with can keep what they receive after you stop, and everyone with a channel’s key can read what is shared there.';
+/** Shown where places are kept, while no app PIN is set. */
+export const NO_PIN_HINT =
+  'Places on your map are saved in this app. Set an app PIN in This app to lock them.';
 export const NOBODY_YET =
   'Nobody to share with yet. Create or join a private channel, or write to someone first. Public can’t be used, because anyone can read it.';
 

@@ -165,12 +165,9 @@ test('nodes that show the same name also show their IDs, whatever the name hides
 });
 
 test('a conversation says who can read it', () => {
-  const open = { self: false, encrypted: false, others: false, allowed: true, hasKey: false };
-  assert.match(privacyText(open), /^Not private: anyone in range/);
-  assert.equal(privacyText({ ...open, team: 'Ridge' }), 'Everyone on Ridge can read this');
-  assert.equal(privacyText({ ...open, encrypted: true, hasKey: true, team: 'Ridge' }), 'Encrypted');
-  assert.match(privacyText({ ...open, others: true, allowed: false }), /no key in this browser/);
-  assert.match(privacyText({ ...open, others: true, team: 'Ridge' }), /aren't private/);
+  const open = { self: false, hasKey: false };
+  assert.equal(privacyText({ ...open, hasKey: true, team: 'Ridge' }), 'Encrypted');
+  assert.match(privacyText({ ...open, team: 'Ridge' }), /[Nn]o key in this browser/);
   assert.equal(privacyText({ ...open, self: true }), 'This device');
 });
 test('someone using a different key is named until their messages open again', () => {

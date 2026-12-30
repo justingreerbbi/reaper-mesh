@@ -40,23 +40,21 @@ export function parseChannelCode(text: string): ChannelCode {
 
 type Vault = {
   hasKey(channel: number): boolean;
-  isRequired(channel: number): boolean;
   exportBundle(channel: number): string;
 };
 
 /**
  * The code to share for a channel. Returns null if there's nothing to share: Public, which every
- * device already has, and an encrypted channel whose key isn't available, since an invite without it
- * would send people in unencrypted.
+ * device already has, and a channel whose key isn't available, since an invite without it leads to a
+ * channel nobody could use.
  */
 export function shareCodeFor(channel: { id: number; name: string }, vault?: Vault) {
   if (channel.id === 0) return null;
-  const hasKey = !!vault?.hasKey(channel.id);
-  if (!hasKey && vault?.isRequired(channel.id)) return null;
+  if (!vault?.hasKey(channel.id)) return null;
   return formatInvite({
     id: channel.id,
     name: channel.name,
-    ...(hasKey ? { key: vault!.exportBundle(channel.id) } : {}),
+    key: vault.exportBundle(channel.id),
   });
 }
 

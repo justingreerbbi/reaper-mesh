@@ -28,6 +28,7 @@ import {
   joinNames,
   LOCATION_INTRO,
   LOCATION_LIMITS,
+  NO_PIN_HINT,
   LOCATION_OPEN_WARNING,
   LOCATION_STILL_OPEN,
   NOBODY_YET,
@@ -201,6 +202,7 @@ async function act(action: () => void | Promise<void>) {
 export function initLocation() {
   text('location-intro', LOCATION_INTRO);
   text('location-limits', LOCATION_LIMITS);
+  text('location-no-pin', NO_PIN_HINT);
   const precision = element<HTMLSelectElement>('location-precision'),
     time = element<HTMLSelectElement>('location-time');
   for (const row of PRECISION_CHOICES) precision.add(new Option(row.label, String(row.value)));

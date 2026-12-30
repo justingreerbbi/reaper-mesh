@@ -7,7 +7,7 @@
  * The position comes from the app, not the radio, so it is only shared while an app is open and
  * connected.
  */
-import { isEncryptedPayload } from '../protocol/encrypted-message.ts';
+import { isChannelPayload } from '../protocol/encrypted-message.ts';
 import {
   decodeLocation,
   encodeLocation,
@@ -39,7 +39,7 @@ export type SharedPlace = Readonly<{
   precision: Precision;
   /** When they sent it. */
   at: number;
-  /** Sent to this radio alone, so it is surely from them. Any member can sign a channel's as another. */
+  /** Sent to this radio alone, rather than to a channel. */
   direct: boolean;
   until?: number;
 }>;
@@ -69,6 +69,11 @@ export interface LocationLink {
   received: readonly ReceivedItem[];
   /** The text of an encrypted message that opened here, and undefined for any other. */
   read(item: ReceivedItem): string | undefined;
+  /**
+   * Whether a position that opened can be from who it says. On a channel everyone has the key, so only
+   * its signature shows that it isn't another member's (D79).
+   */
+  genuine(item: ReceivedItem): boolean;
   sent: readonly Readonly<{ id: string; device: string; state: string; destination: string }>[];
   forgetReceived(item: ReceivedItem): void;
   forgetSent(id: string): void;
@@ -377,7 +382,9 @@ export class PrivateLocations {
     const text = link.read(item);
     // It may open later, once its key is here.
     if (text === undefined) return;
-    if (!this.accept(item, text)) {
+    if (isLocationText(text) && !link.genuine(item)) {
+      this.#hidden.add(key);
+    } else if (!this.accept(item, text)) {
       this.#ordinary.add(key);
       if (this.#ordinary.size > 2048) this.#ordinary.delete(this.#ordinary.values().next().value!);
       return;
@@ -510,7 +517,7 @@ export class PrivateLocations {
     const channel = target.kind === 'channel' ? target.channel : 0;
     if (
       target.kind === 'channel'
-        ? !isEncryptedPayload(payload, channel)
+        ? !isChannelPayload(payload, channel)
         : !isPrivateMessage(bytesToHex(payload))
     )
       throw new Error('A position is never sent without encryption.');

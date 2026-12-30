@@ -3,7 +3,7 @@ import type { Message } from '../protocol/messages.ts';
 import * as recovery from './recovery-data.ts';
 import { encodeMessage, validateField } from '../protocol/messages.ts';
 import { MESSAGE_FOLLOW_MS } from '../protocol/radio-config.ts';
-import { isMessagePayload, MAX_MESSAGE_BYTES } from '../protocol/encrypted-message.ts';
+import { MAX_MESSAGE_BYTES } from '../protocol/encrypted-message.ts';
 import { hasPrivateMagic, isPrivateFrame } from '../protocol/private-message.ts';
 type Status = Extract<Message, { type: 'messageStatus' }>;
 export type Upload = Omit<Extract<Message, { type: 'submit' }>, 'link'>;
@@ -17,6 +17,8 @@ type Entry = {
   destination: string;
   channel: number;
   payloadHex?: string;
+  /** The radio's header may name both ends, for someone without this radio's key (D77). */
+  open?: true;
   chunks: readonly string[];
   part: number;
   attempts: number;
@@ -149,6 +151,7 @@ export class Messaging {
         channel,
         text,
         ...(payloadHex ? { payloadHex } : {}),
+        ...(item.open === true ? { open: true as const } : {}),
         chunks,
         session: this.sync.session,
         part: 0,
@@ -180,13 +183,14 @@ export class Messaging {
     channel: number,
     device: string,
     now: number,
+    open = false,
   ): Upload {
     if (!payload.length || payload.length > MAX_MESSAGE_BYTES)
       throw new Error('message payload is empty or too large');
     if (destination === 'broadcast' ? hasPrivateMagic(payload) : !isPrivateFrame(payload))
       throw new Error('direct messages must be private, and private messages direct');
     const hex = Array.from(payload, value => value.toString(16).padStart(2, '0')).join('');
-    return this.#send('', hex, destination, channel, device, now);
+    return this.#send('', hex, destination, channel, device, now, open);
   }
   /** For the hardware test tools, which check what a radio carries. No app may use it. */
   sendOpenForTest(
@@ -197,9 +201,9 @@ export class Messaging {
     now: number,
   ): Upload {
     if (typeof body === 'string')
-      return this.#send(body, undefined, destination, channel, device, now);
+      return this.#send(body, undefined, destination, channel, device, now, true);
     const hex = Array.from(body, value => value.toString(16).padStart(2, '0')).join('');
-    return this.#send('', hex, destination, channel, device, now);
+    return this.#send('', hex, destination, channel, device, now, true);
   }
   #send(
     text: string,
@@ -208,6 +212,7 @@ export class Messaging {
     channel: number,
     device: string,
     now: number,
+    open = false,
   ): Upload {
     this.#time(now);
     const context = this.sync.mutationContext();
@@ -225,6 +230,7 @@ export class Messaging {
       destination,
       channel,
       ...(payloadHex ? { payloadHex } : {}),
+      ...(open && destination !== 'broadcast' ? { open: true as const } : {}),
       chunks,
       part: 0,
       attempts: 1,
@@ -346,6 +352,7 @@ export class Messaging {
       part: entry.part,
       count: entry.chunks.length,
       data: entry.chunks[entry.part],
+      ...(entry.open ? { open: 1 } : {}),
     };
   }
   #get(id: string) {

@@ -35,6 +35,7 @@ class MeshService {
               bool antenna_verified = false);
   reaper::device::Discovery& discovery() { return discovery_; }
   reaper::device::LinkTest& link_test() { return link_test_; }
+  reaper::mesh::AddressBook& addresses() { return mesh_.link().addresses(); }
   Driver& radio() { return radio_; }
   void begin();
   // `attached` means an agent is connected. Without one, the radio relays and sends nothing of its

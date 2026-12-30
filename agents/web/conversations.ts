@@ -1,3 +1,4 @@
+import type { SignatureState } from '../../packages/agent-core/private-messages.ts';
 import { heldText, RESULT_TEXT } from './private-words.ts';
 
 /** UI projections only. No transport state, message replay, or fabricated timestamps. */
@@ -37,6 +38,10 @@ export type Incoming = Readonly<{
   rejectedText?: string;
   /** Sealed with a private key. */
   isPrivate?: boolean;
+  /** Who its signature is from. Absent where nothing is signed, or where the seal shows it already. */
+  signature?: SignatureState;
+  /** When its sender says it was written, in milliseconds. */
+  writtenAt?: number;
 }>;
 export type Conversation = Readonly<{
   key: string;
@@ -260,27 +265,16 @@ export function deliveryOf(
 /** Who can read a conversation, in the same words as the mobile app. */
 export function privacyText(input: {
   self: boolean;
-  /** This browser encrypts it. */
-  encrypted: boolean;
-  /** Others encrypt it, and this browser has no key. */
-  others: boolean;
-  /** The person chose to send there unencrypted anyway. */
-  allowed: boolean;
   hasKey: boolean;
   /** Public itself, which is always open. */
   open?: boolean;
   /** The radio's team, which can read everything its radios send. */
   team?: string;
 }) {
-  const { self, encrypted, others, allowed, hasKey, open, team } = input;
+  const { self, hasKey, open, team } = input;
   if (self) return 'This device';
   if (open) return `Open: ${team ? `everyone on ${team}` : 'anyone nearby'} can read this`;
-  if ((encrypted || others) && !hasKey)
-    return allowed
-      ? "Others encrypt this. Your messages aren't private"
-      : 'Encrypted, no key in this browser';
-  if (encrypted) return 'Encrypted';
-  return team ? `Everyone on ${team} can read this` : 'Not private: anyone in range can read this';
+  return hasKey ? 'Encrypted' : 'No key in this browser';
 }
 
 /**

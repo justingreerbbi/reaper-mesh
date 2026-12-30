@@ -1,4 +1,4 @@
-import { isEncryptedPayload } from '../../packages/protocol/encrypted-message.ts';
+import { isChannelPayload } from '../../packages/protocol/encrypted-message.ts';
 import { canonicalNode, conversationKey, type Incoming, type Outgoing } from './conversations.ts';
 export const MESSAGE_UI_KEY = 'reaper-mesh.message-ui.v1';
 /** Records kept, and how many are left after making room, so pruning is rare. */
@@ -65,9 +65,7 @@ export function hasEncryptedTraffic(
 ) {
   return incoming.some(
     m =>
-      m.channel === channel &&
-      !!m.payloadHex &&
-      isEncryptedPayload(hexBytes(m.payloadHex), channel),
+      m.channel === channel && !!m.payloadHex && isChannelPayload(hexBytes(m.payloadHex), channel),
   );
 }
 /** Everything a device holds on one channel, including direct messages sent over it. */

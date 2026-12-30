@@ -1,4 +1,7 @@
-/** Stable binary envelope framing; cryptographic operations live in the agent. */
+/**
+ * RME2, the first format for encrypted channel messages. It has no signature and no time, so apps only
+ * read it, for messages they saved before `channel-message.ts` replaced it (D79).
+ */
 export const ENCRYPTED_MAGIC = new Uint8Array([0x52, 0x4d, 0x45, 0x02]); // RME2
 export const ENCRYPTED_SUITE_XCHACHA20_POLY1305 = 1;
 /** RME2 layout (D45): magic, suite, channel ID (LE32), key ID, epoch (LE32), nonce, message ID. */
@@ -50,22 +53,13 @@ export function isEncryptedPayload(bytes: Uint8Array, channel?: number): boolean
   return !!header && (channel === undefined || header.channel === channel);
 }
 
-/** Plain text or a well-framed encrypted envelope; devices can validate framing without keys. */
-export function isMessagePayload(bytes: Uint8Array, channel: number): boolean {
-  // Any envelope version is checked as an envelope, so an older RME1 is rejected, not taken as text.
-  if (
-    bytes.length >= 4 &&
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x4d &&
-    bytes[2] === 0x45 &&
-    bytes[3] < 32
-  )
-    return isEncryptedPayload(bytes, channel);
-  if (!bytes.length || bytes.length > MAX_MESSAGE_BYTES) return false;
-  try {
-    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-    return text.length > 0 && !/[\u0000-\u0008\u000b-\u001f\u007f]/u.test(text);
-  } catch {
-    return false;
-  }
-}
+/** Whether bytes are one of the app formats that start "RME" and a version, known here or not. */
+export const isEnvelope = (bytes: Uint8Array) =>
+  bytes.length >= 4 && bytes[0] === 0x52 && bytes[1] === 0x4d && bytes[2] === 0x45 && bytes[3] < 32;
+
+/**
+ * Whether bytes are an encrypted channel message, in this format (D79) or the one before it, which
+ * apps still read in their saved history. Devices check nothing of it.
+ */
+export const isChannelPayload = (bytes: Uint8Array, channel: number) =>
+  isEnvelope(bytes) && (bytes[3] === 4 || isEncryptedPayload(bytes, channel));

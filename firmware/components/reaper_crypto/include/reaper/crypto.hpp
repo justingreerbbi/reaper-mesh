@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 // Boards use mbedTLS (crypto_mbedtls.cpp). Host tests link firmware/tests/crypto_host instead, and
-// both must match the vectors in packages/protocol/fixtures/frame-v2.json. Every function fails
+// both must match the vectors in packages/protocol/fixtures/frame-v3.json. Every function fails
 // closed: on false, output must not be used.
 namespace reaper::crypto {
 inline constexpr std::size_t kKeyBytes = 32, kCcmNonceBytes = 13, kCcmTagBytes = 8;

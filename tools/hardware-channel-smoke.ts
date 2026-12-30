@@ -1,14 +1,13 @@
 /**
  * Two-board channel ID check (D45): existing channels after upgrade, membership, joining by
- * invite in a different slot, plaintext and encrypted delivery, persistence. Requires confirmed
- * US antennas on both boards. Restores each board's original channel table.
+ * invite in a different slot, encrypted delivery over hidden headers (D77), persistence. Requires
+ * confirmed US antennas on both boards. Restores each board's original channel table.
  */
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { formatInvite, parseInvite } from '../agents/web/channel-invite.ts';
 import { EncryptionVault } from '../agents/web/encryption.ts';
 import type { Config } from '../packages/agent-core/sync.ts';
-import { parseEncryptedHeader } from '../packages/protocol/encrypted-message.ts';
 import { newChannelId, channelList, withChannel } from '../packages/protocol/radio-config.ts';
 import { openBoard } from './hardware-port.ts';
 
@@ -32,8 +31,6 @@ let reopening: Board | undefined; // Deliberately closed, so its state is not a 
 const SLOTS = [4, 7]; // Deliberately different: a joined channel is not tied to a slot.
 const NAME = 'QaRidge';
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-const hexBytes = (value: string) =>
-  Uint8Array.from(value.match(/../g)!, byte => Number.parseInt(byte, 16));
 const bytesHex = (bytes: Uint8Array) =>
   Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
 function note(result: Record<string, unknown>) {
@@ -83,6 +80,29 @@ async function outcome(sender: Board, id: string) {
   );
   return sender.connection.messaging.history.find(item => item.id === id)!;
 }
+/** Gives a board what it needs to recognize the channel, as each app does when it connects. */
+async function address(board: Board, vault: EncryptionVault) {
+  board.connection.setAddresses({ channels: vault.addressKeys(), people: [] });
+  await waitFor(() => board.connection.addressesReady, 'address keys', 10000);
+}
+/** Encrypted on the private channel, from one board to the other. */
+async function onChannel(from: number, vaults: EncryptionVault[], channel: number, label: string) {
+  const sender = opened[from],
+    receiver = opened[1 - from];
+  const text = `Reaper encrypted ${crypto.randomUUID()}`;
+  const payload = vaults[from].encrypt(text, channel, sender.connection.device!);
+  const id = sender.adapter.sendMessagePayload(payload, 'broadcast', channel);
+  const status = await outcome(sender, id);
+  assert.equal(status.state, 'transmitted', status.reason);
+  const heard = () =>
+    receiver.connection.inbox.history.find(item => item.payloadHex === bytesHex(payload));
+  await waitFor(() => !!heard(), 'inbox');
+  const item = heard()!;
+  assert.equal(item.channel, channel);
+  const read = vaults[1 - from].decrypt(payload, item.channel, item.origin, 'broadcast');
+  assert.equal(read.text, text);
+  note({ check: label, from: sender.connection.device, decrypted: true });
+}
 async function direct(sender: Board, receiver: Board, channel: number, label: string) {
   const text = `Reaper ${label} ${crypto.randomUUID()}`;
   const id = sender.adapter.sendOpenForTest(text, receiver.connection.device!, channel);
@@ -110,13 +130,7 @@ try {
     originals[index] = board.connection.sync.config!;
     assert.equal(originals[index].radio?.mode, 'mesh');
   }
-  // Existing channels still connect the boards after the upgrade.
-  const shared = channelList(originals[0].radio!).filter(a =>
-    channelList(originals[1].radio!).some(b => b.id === a.id),
-  );
-  for (const channel of shared.slice(0, 2))
-    for (const source of [0, 1])
-      await direct(opened[source], opened[1 - source], channel.id, `existing ${channel.name}`);
+  for (const source of [0, 1]) await direct(opened[source], opened[1 - source], 0, 'Public');
 
   // A new channel exists only on the Heltec: the T-Beam must ignore it.
   const taken = originals.flatMap(config => channelList(config.radio!).map(c => c.id));
@@ -126,14 +140,28 @@ try {
     ...opened[0].connection.sync.config!,
     radio: withChannel(opened[0].connection.sync.config!.radio!, SLOTS[0], NAME, channel),
   });
-  const outsider = `Reaper outsider ${crypto.randomUUID()}`;
+  const vaults = [
+    new EncryptionVault(new MemoryStorage()),
+    new EncryptionVault(new MemoryStorage()),
+  ];
+  vaults[0].generate(channel);
+  // Without the channel's address key a board refuses, rather than name the channel on the air.
+  const early = await outcome(
+    opened[0],
+    opened[0].adapter.sendMessage('Reaper early', 'broadcast', channel),
+  );
+  assert.equal(early.state, 'rejected');
+  note({ check: 'no address key', outcome: early.state, reason: early.reason });
+  await address(opened[0], vaults[0]);
+  const count = opened[1].connection.inbox.history.length;
+  const outsider = vaults[0].encrypt('outsider', channel, opened[0].connection.device!);
   const unseen = await outcome(
     opened[0],
-    opened[0].adapter.sendMessage(outsider, 'broadcast', channel),
+    opened[0].adapter.sendMessagePayload(outsider, 'broadcast', channel),
   );
   assert.equal(unseen.state, 'transmitted');
   await sleep(8000);
-  assert.ok(!opened[1].connection.inbox.history.some(item => item.text === outsider));
+  assert.equal(opened[1].connection.inbox.history.length, count);
   note({ check: 'non-member ignores channel', channel: channel.toString(16), heardBy: 'nobody' });
   // A device refuses to send on a channel it has not joined.
   const refused = await outcome(
@@ -144,11 +172,6 @@ try {
   note({ check: 'non-member cannot send', outcome: refused.state, reason: refused.reason });
 
   // Join by invite, with a key, in a different slot.
-  const vaults = [
-    new EncryptionVault(new MemoryStorage()),
-    new EncryptionVault(new MemoryStorage()),
-  ];
-  vaults[0].generate(channel);
   const invite = parseInvite(
     formatInvite({ id: channel, name: NAME, key: vaults[0].exportBundle(channel) }),
   );
@@ -159,55 +182,8 @@ try {
   });
   note({ check: 'joined by invite', channel: channel.toString(16), slots: SLOTS });
 
-  for (const source of [0, 1])
-    await direct(opened[source], opened[1 - source], channel, 'joined plaintext direct');
-  const broadcast = `Reaper joined broadcast ${crypto.randomUUID()}`;
-  await outcome(opened[0], opened[0].adapter.sendMessage(broadcast, 'broadcast', channel));
-  await waitFor(
-    () =>
-      opened[1].connection.inbox.history.some(
-        item => item.text === broadcast && item.channel === channel,
-      ),
-    'broadcast inbox',
-  );
-  note({ check: 'joined plaintext broadcast', outcome: 'inbox' });
-
-  for (const source of [0, 1]) {
-    const sender = opened[source],
-      receiver = opened[1 - source];
-    const text = `Reaper encrypted ${crypto.randomUUID()}`;
-    const payload = vaults[source].encrypt(
-      text,
-      channel,
-      sender.connection.device!,
-      receiver.connection.device!,
-    );
-    assert.equal(parseEncryptedHeader(payload)?.channel, channel);
-    const id = sender.adapter.sendOpenForTest(payload, receiver.connection.device!, channel);
-    await outcome(sender, id);
-    await waitFor(
-      () =>
-        sender.connection.messaging.history.find(item => item.id === id)?.state !== 'transmitted',
-      'ack',
-    );
-    const final = sender.connection.messaging.history.find(item => item.id === id)!;
-    assert.equal(final.state, 'acknowledged', final.reason);
-    await waitFor(
-      () => receiver.connection.inbox.history.some(item => item.messageId === final.messageId),
-      'inbox',
-    );
-    const item = receiver.connection.inbox.history.find(m => m.messageId === final.messageId)!;
-    assert.equal(item.payloadHex, bytesHex(payload));
-    assert.ok(!Buffer.from(hexBytes(item.payloadHex!)).includes(text));
-    const opened_ = vaults[1 - source].decrypt(
-      hexBytes(item.payloadHex!),
-      item.channel,
-      item.origin,
-      item.destination ?? 'broadcast',
-    );
-    assert.equal(opened_.text, text);
-    note({ check: 'joined encrypted direct', from: sender.connection.device, decrypted: true });
-  }
+  await address(opened[1], vaults[1]);
+  for (const source of [0, 1]) await onChannel(source, vaults, channel, 'joined');
 
   // The table survives a reset: opening the port reboots the board and reloads record 6.
   for (const [index, port] of [heltecPort, tbeamPort].entries()) {
@@ -224,7 +200,9 @@ try {
     );
   }
   note({ check: 'channel survives reset', slots: SLOTS });
-  await direct(opened[0], opened[1], channel, 'after reset plaintext direct');
+  // The keys were only in memory, so both boards need them again.
+  for (const index of [0, 1]) await address(opened[index], vaults[index]);
+  await onChannel(0, vaults, channel, 'after reset');
   // Removing the channel from the T-Beam makes it a non-member again, without touching the others.
   await save(opened[1], {
     ...opened[1].connection.sync.config!,
@@ -236,10 +214,11 @@ try {
     opened[1].adapter.sendMessage('Reaper after removal', 'broadcast', channel),
   );
   assert.equal(removed.state, 'rejected');
-  const afterRemoval = `Reaper after removal ${crypto.randomUUID()}`;
-  await outcome(opened[0], opened[0].adapter.sendMessage(afterRemoval, 'broadcast', channel));
+  const before = opened[1].connection.inbox.history.length;
+  const late = vaults[0].encrypt('after removal', channel, opened[0].connection.device!);
+  await outcome(opened[0], opened[0].adapter.sendMessagePayload(late, 'broadcast', channel));
   await sleep(8000);
-  assert.ok(!opened[1].connection.inbox.history.some(item => item.text === afterRemoval));
+  assert.equal(opened[1].connection.inbox.history.length, before);
   await direct(opened[0], opened[1], 0, 'Public after removal');
   note({ check: 'removed channel', sends: removed.state, heardBy: 'nobody', others: 'unchanged' });
   await writeFile(

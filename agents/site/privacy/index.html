@@ -96,7 +96,13 @@
               messages with, and to any app that asks for it. The public key cannot be used to read
               your messages. When your app opens a direct message, it also tells the sender's app
               that it was delivered. Unless your radio is on a team network, anyone in range can see
-              which radios send each other direct messages, and when.
+              which two radios are involved in the first messages between them. After that, only the
+              two apps can tell. Anyone in range can always notice that a radio is sending.
+            </p>
+            <p>
+              Messages on private channels are signed with that same key, so members can check who
+              wrote them. Signing what you send on Public is off unless you turn it on. Your radio
+              identifies itself with a random number, which you can replace at any time.
             </p>
             <p>
               Some radios have a switch, off by default, that also sends your
@@ -123,7 +129,8 @@
                 <strong>Position</strong> settings save it on your radio, which then announces it
                 over the air. Unless your radio is on a team network, it is
                 <strong>unencrypted, even if your channels are encrypted</strong>, and anyone in
-                range can receive it.
+                range can receive it. You choose how exact it is, and turning it off erases it from
+                the radio.
               </li>
             </ul>
             <p>Anyone who receives your location may keep it, even after you stop.</p>

@@ -95,14 +95,14 @@ test('team names are bounded and malformed codes are refused with a message', ()
 test('fingerprints match an independent calculation and the firmware test vector', () => {
   const independent = (chain: string) =>
     createHmac('sha256', Buffer.from(chain, 'hex'))
-      .update('reaper-v2 fingerprint')
+      .update('reaper-v3 fingerprint')
       .digest('hex')
       .slice(0, 16);
   const chain = newTeam('A').relayChain;
   assert.equal(chainFingerprint(chain), independent(chain));
   // firmware/tests/network_test.cpp checks the same two values.
-  assert.equal(chainFingerprint('11'.repeat(32)), '53bb84e9427aeb94');
-  assert.equal(chainFingerprint('33'.repeat(32)), '992f5023c1997e44');
+  assert.equal(chainFingerprint('11'.repeat(32)), '0944b6204f509d34');
+  assert.equal(chainFingerprint('33'.repeat(32)), '7b57cef4a19a0295');
 });
 
 test('a team survives a reload and stays encrypted behind a PIN', () => {
@@ -173,7 +173,7 @@ test('a team QR code reads back exactly', () => {
 });
 
 const nodeHmac: Hmac = (key, message) => createHmac('sha256', key).update(message).digest();
-const frameVectors = JSON.parse(readFileSync('packages/protocol/fixtures/frame-v2.json', 'utf8'));
+const frameVectors = JSON.parse(readFileSync('packages/protocol/fixtures/frame-v3.json', 'utf8'));
 
 test('rotation matches the frozen vectors and the firmware chains', () => {
   const { seed, proofs } = frameVectors.proofChain as { seed: string; proofs: string[] };

@@ -67,9 +67,10 @@ test('a shared channel code round-trips through a real QR image, with its key', 
   // The other side ends up able to read what this side encrypts.
   const other = new EncryptionVault(new MemoryStorage());
   other.importBundle(parsed.key!, parsed.id);
-  const sealed = vault.encrypt('rally at 1800', TEAM.id, 'node-0000000000000001', 'broadcast');
+  const sealed = vault.encrypt('rally at 1800', TEAM.id, 'node-0000000000000001');
   const opened = other.decrypt(sealed, TEAM.id, 'node-0000000000000001', 'broadcast');
-  assert.deepEqual(opened, { state: 'decrypted', text: 'rally at 1800' });
+  assert.equal(opened.state, 'decrypted');
+  assert.equal(opened.text, 'rally at 1800');
 });
 
 test('QR drawing covers the code and keeps its quiet zone', () => {
@@ -89,7 +90,9 @@ test('an image with no QR code reads as nothing rather than failing', () => {
 });
 
 test('channel codes cover unencrypted invites, keys on their own and bad input', () => {
-  const plain = shareCodeFor(TEAM)!;
+  // Nobody could use a channel without its key, so there is no code for one (D81).
+  assert.equal(shareCodeFor(TEAM), null);
+  const plain = formatInvite(TEAM);
   assert.deepEqual(parseChannelCode(`  ${plain}\n`), {
     id: TEAM.id,
     name: 'Team',

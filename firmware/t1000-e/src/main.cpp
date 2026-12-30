@@ -77,28 +77,32 @@ int main() {
   // The nRF52840's hardware random generator; no radio is running yet.
   std::array<std::uint8_t, 16> random{};
   reaper::crypto::Key nonce_seed{};
+  // Two spare node IDs: one for a new board, one in case its owner asks for a new ID.
+  std::array<std::uint64_t, 2> spare_ids{};
   if (!random_bytes(random.data(), random.size()) ||
-      !random_bytes(nonce_seed.data(), nonce_seed.size()))
+      !random_bytes(nonce_seed.data(), nonce_seed.size()) ||
+      !random_bytes(reinterpret_cast<std::uint8_t*>(spare_ids.data()), sizeof(spare_ids)))
     halt();
   char boot_string[33]{};
   for (std::size_t i = 0; i < random.size(); ++i)
     std::snprintf(boot_string + 2 * i, 3, "%02x", random[i]);
-  // The node ID: 48 bits of the chip's factory device ID. Bluetooth advertises a separate random
-  // address, so the radio's identity is not broadcast over Bluetooth.
+  // Boards set up before node IDs were random used 48 bits of the chip's factory device ID.
+  // Bluetooth advertises a separate random address, so the node ID is not broadcast over Bluetooth.
   std::array<std::uint8_t, 8> id{};
   if (hwinfo_get_device_id(id.data(), id.size()) < 6)
     halt();
-  std::uint64_t node = 0;
+  std::uint64_t chip = 0;
   for (std::size_t i = 0; i < 6; ++i)
-    node = (node << 8) | id[i];
+    chip = (chip << 8) | id[i];
+  static FlashStorage storage;
+  const auto node = storage.node_id(chip, spare_ids[0]);
   char device_string[32]{};
-  std::snprintf(device_string, sizeof(device_string), "node-0000%012llx",
+  std::snprintf(device_string, sizeof(device_string), "node-%016llx",
                 static_cast<unsigned long long>(node));
   d::Text<64> boot{}, device{};
   boot.assign(reinterpret_cast<const std::uint8_t*>(boot_string), 32);
   device.assign(reinterpret_cast<const std::uint8_t*>(device_string), std::strlen(device_string));
 
-  static FlashStorage storage;
   static d::Configuration authority(storage, boot);
   std::uint32_t first_boot = 1;
   for (unsigned i = 0; i < 4; ++i)
@@ -123,8 +127,10 @@ int main() {
   static MeshService mesh(messages, inbox, radio_info, network, device, boot_counter, nonce_seed,
                           node,
                           reaper::board::kUsBandOwnerConfirmed && reaper::board::kAntennaVerified);
+  static d::ResetRequest resets;
   static d::Session session(authority, device, boot, &messages, &radio_info, &inbox,
-                            &mesh.discovery(), &ble, &network, &mesh.link_test());
+                            &mesh.discovery(), &ble, &network, &mesh.link_test(), &mesh.addresses(),
+                            &resets);
   static d::HostLinks links(session, write_link, nullptr);
   mesh.begin();
   ble.begin();
@@ -132,6 +138,16 @@ int main() {
   for (;;) {
     const auto now = now_ms();
     session.tick(now);
+    if (resets.due(now)) {
+      if (resets.action == d::ResetRequest::Action::NewId) {
+        storage.save_node_id(spare_ids[1]);
+      } else {
+        network.erase();
+        ble.forget(now);
+        storage.erase();
+      }
+      sys_reboot(SYS_REBOOT_COLD);
+    }
     if (usb.bootloader_requested())
       enter_bootloader();
     if (usb.take_closed())

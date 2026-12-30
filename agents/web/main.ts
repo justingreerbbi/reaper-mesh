@@ -31,10 +31,11 @@ import {
 import { initChannels, openChannel, openChannelId, renderChannels } from './channels-ui.ts';
 import { initPrivate, renderPrivate, tickPrivate } from './private-ui.ts';
 import { initLocation, renderLocation, tickLocation } from './location-ui.ts';
+import { initReset, renderReset } from './reset-ui.ts';
 import { initNetwork, renderNetwork } from './network-ui.ts';
 import { initSettings, renderBluetooth, renderGeneral, settleLateSave } from './settings-ui.ts';
 import { settleCommands } from './config-save.ts';
-import { followsBrowser } from './position-feed.ts';
+import { followsBrowser, openPrecision } from './position-feed.ts';
 import { fieldMap, initMap, mapWorkspace, renderMap } from './map-ui.ts';
 import {
   connectOnLoad,
@@ -60,6 +61,7 @@ initChannels();
 initPrivate();
 initLocation();
 initNetwork();
+initReset();
 initSettings();
 initMap();
 initConnection();
@@ -99,6 +101,11 @@ function renderApp() {
   const model = current();
   // Following this browser is kept here for each board, and the draft shows it as a position choice.
   model.followsBrowser = followsBrowser(localStorage, model.adapter.connection.device);
+  model.positionPrecision = openPrecision(
+    localStorage,
+    model.adapter.connection.device,
+    model.adapter.connection.sync.config?.position,
+  );
   model.refresh();
   const { connection, active, cleanupError } = model.adapter;
   tickFieldTest();
@@ -112,6 +119,7 @@ function renderApp() {
   renderGeneral();
   renderBluetooth();
   renderNetwork();
+  renderReset();
   tickPrivate();
   tickLocation();
   renderMessages();

@@ -36,6 +36,7 @@ type Sent = {
   received: number;
   state: string;
   messageId?: string;
+  reason?: string;
 };
 type InboxItem = {
   sequence: number;
@@ -131,7 +132,9 @@ export class FieldDevice {
   readonly #pace: number;
 
   /** This board's device ID. Tests that need two boards give the second its own. */
-  readonly id: string;
+  id: string;
+  /** What this radio can recognize without being named (D77), as `channel` or node ID. */
+  addresses = new Map<string, string>();
 
   constructor(options: { pace?: number; scenario?: boolean; id?: string } = {}) {
     this.id = options.id ?? FIELD_DEVICE_ID;
@@ -148,6 +151,7 @@ export class FieldDevice {
   reboot() {
     this.boot = `b${(Number.parseInt(this.boot.slice(-8), 16) + 1).toString(16).padStart(31, '0')}`;
     this.#receipts.clear();
+    this.addresses.clear();
     this.#messages.clear();
     this.drop();
   }
@@ -277,7 +281,9 @@ export class FieldDevice {
           maxVersion: 1,
           configSchema: 1,
           // Every feature through Bluetooth pairing, or only the read-only minimum.
-          features: this.readOnly ? 2 : 32767 | 65536 | 131072 | 262144 | 524288,
+          features: this.readOnly
+            ? 2
+            : 32767 | 65536 | 131072 | 262144 | 524288 | 2097152 | 4194304,
           maxPayload: 2048,
           receiptCapacity: 32,
           ownerCapacity: 8,
@@ -285,7 +291,7 @@ export class FieldDevice {
           regions: 7,
           maxLabelBytes: 64,
           firmware: 'simulator-field-1',
-          radioVersion: 2,
+          radioVersion: 3,
           messageVersion: 1,
           maxMessageBytes: 1024,
           messageCapacity: 8,
@@ -414,6 +420,33 @@ export class FieldDevice {
       case 'networkAdvance':
         send({ ...this.network.handle(message), boot });
         return;
+      case 'addressLoad': {
+        if (message.action === 0) this.addresses.clear();
+        else this.addresses.set(message.node ?? String(message.channel), message.key ?? '');
+        const people = [...this.addresses.keys()].filter(name => name.startsWith('node-')).length;
+        send({
+          type: 'addressStatus',
+          boot,
+          request: message.request,
+          state: 'ok',
+          channels: this.addresses.size - people,
+          people,
+        });
+        return;
+      }
+      case 'deviceReset':
+        send({ type: 'deviceResetStatus', boot, request: message.request, state: 'ok' });
+        this.#later(() => {
+          const bytes = crypto.getRandomValues(new Uint8Array(8));
+          this.id = `node-${Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')}`;
+          if (message.action === 2) {
+            this.config = { ...this.config, label: 'Reaper Mesh', shareLocation: 0 };
+            this.network = new SimulatedNetwork();
+            this.nodes = [];
+          }
+          this.reboot();
+        }, 500);
+        return;
       case 'pairingRequest': {
         if (message.open === 1) this.#pairingOpenedAt = Date.now();
         const seconds = this.#pairingOpenedAt
@@ -528,6 +561,11 @@ export class FieldDevice {
     entry.received = (entry.received | (2 ** message.part)) >>> 0; // Unsigned: up to 32 chunks.
     if (entry.received === 2 ** entry.count - 1 && entry.state === 'receiving') {
       const sent = entry;
+      if (sent.channel && !this.addresses.has(String(sent.channel))) {
+        sent.state = 'rejected';
+        sent.reason = 'address-needed';
+        return this.#messageStatus(message.id, send);
+      }
       sent.state = 'queued';
       sent.messageId = `m-${this.boot.slice(-6)}-${++this.#counter}`;
       this.#later(() => {
@@ -555,6 +593,7 @@ export class FieldDevice {
       state: entry?.state ?? 'unknown',
       received: entry?.received ?? 0,
       ...(entry?.messageId ? { messageId: entry.messageId } : {}),
+      ...(entry?.reason ? { reason: entry.reason } : {}),
     });
   }
 

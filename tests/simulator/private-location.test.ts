@@ -94,7 +94,7 @@ class Phone {
         target.kind === 'person'
           ? this.messages.sealNow(node, target.node, 0, text)
           : this.keys.hasKey(target.channel)
-            ? this.keys.encrypt(text, target.channel, node, 'broadcast')
+            ? this.keys.encrypt(text, target.channel, node, this.messages.signer(node))
             : undefined,
       send: (payload, destination, channel) => {
         const hex = bytesToHex(payload);
@@ -109,6 +109,7 @@ class Phone {
       },
       received: this.received,
       read: item => this.read(item as Item),
+      genuine: item => this.genuine(item as Item),
       sent: this.sent,
       forgetReceived: item => {
         this.received = this.received.filter(row => row.messageId !== item.messageId);
@@ -128,18 +129,28 @@ class Phone {
       payloadHex,
     });
   }
-  read(item: Item) {
-    if (isPrivateMessage(item.payloadHex)) {
-      const opened = this.messages.open(item);
-      return opened.state === 'decrypted' ? opened.text : undefined;
-    }
-    const opened = this.keys.decrypt(
+  genuine(item: Item) {
+    if (isPrivateMessage(item.payloadHex)) return true;
+    const opened = this.#open(item);
+    const signed = 'signed' in opened ? opened.signed : undefined;
+    const state = this.messages.signature(this.node, item.origin, signed);
+    return ['verified', 'known', 'unknown'].includes(state);
+  }
+  #open(item: Item) {
+    return this.keys.decrypt(
       hexToBytes(item.payloadHex),
       item.channel,
       item.origin,
       item.destination,
       `${item.origin}:${item.messageId}`,
     );
+  }
+  read(item: Item) {
+    if (isPrivateMessage(item.payloadHex)) {
+      const opened = this.messages.open(item);
+      return opened.state === 'decrypted' ? opened.text : undefined;
+    }
+    const opened = this.#open(item);
     return opened.state === 'decrypted' ? opened.text : undefined;
   }
   place() {
@@ -219,7 +230,7 @@ test('only the people chosen can read it, and nothing readable goes on the air',
   assert.equal(bob.place().direct, true, 'the one sent to Bob alone is trusted first');
   assert.equal(mallory.place(), undefined);
   for (const { hex } of world.air) {
-    assert.ok(hex.startsWith('524d4502') || hex.startsWith('524d4503'));
+    assert.ok(hex.startsWith('524d4504') || hex.startsWith('524d4503'));
     assert.ok(!hex.includes(bytesToHex(new TextEncoder().encode('RLOC1'))));
   }
   // It never counts as a message, on either side.
@@ -227,6 +238,29 @@ test('only the people chosen can read it, and nothing readable goes on the air',
   assert.equal(alice.sent.length, 0);
   assert.ok(alice.locations.isSent(`${ALICE}-0`));
   assert.ok(bob.locations.isReceived({ device: BOB, origin: ALICE, messageId: `${ALICE}-0` }));
+});
+
+test("another member of a channel can't put someone else on the map", () => {
+  const { alice, bob, mallory } = people();
+  mallory.keys.importBundle(alice.keys.exportBundle(CHANNEL), CHANNEL);
+  bob.knows(mallory);
+  const text = encodeLocation({
+    kind: 'position',
+    at: HOME,
+    precision: 0,
+    sentAt: bob.world.now,
+    minutes: 60,
+  });
+  const forge = (sign?: ReturnType<PrivateMessages['signer']>) =>
+    bytesToHex(mallory.keys.encrypt(text, CHANNEL, ALICE, sign));
+  // With no signature, and with Mallory's own.
+  bob.hear(ALICE, 'broadcast', CHANNEL, forge(), 'x-1');
+  bob.hear(ALICE, 'broadcast', CHANNEL, forge(mallory.messages.signer(MALLORY)), 'x-2');
+  bob.tick();
+  assert.equal(bob.place(), undefined);
+  bob.hear(ALICE, 'broadcast', CHANNEL, forge(alice.messages.signer(ALICE)), 'x-3');
+  bob.tick();
+  assert.ok(near(bob.place().position, HOME));
 });
 
 test('it is never sent to Public, to a channel without a key, or to someone without one', () => {
@@ -262,6 +296,7 @@ test('an app that hands back something readable sends nothing', () => {
     send: () => `${++sent}`,
     received: [],
     read: () => undefined,
+    genuine: () => true,
     sent: [],
     forgetReceived: () => {},
     forgetSent: () => {},
@@ -404,23 +439,31 @@ test('a clock that is ahead does not make a place look fresh for good', () => {
   assert.equal(bob.place().at, world.now);
 });
 
-test('a position gets no receipt, and does not push messages out of the replay record', () => {
+test('only the first position gets a receipt, which shows that the keys work both ways', () => {
   const { world, alice, bob } = people();
   share(alice, [BOB_TARGET]);
   world.run(20_000);
   assert.ok(bob.place());
   const kinds: number[] = [];
-  world.now += 60_000;
-  bob.messages.tick({
-    device: BOB,
-    canSend: true,
-    received: [],
-    sent: [],
-    send: payload => `${kinds.push(payload[4])}`,
-    forgetReceived: () => {},
-    forgetSent: () => {},
-  });
-  assert.deepEqual(kinds, []);
+  const answer = () => {
+    world.now += 60_000;
+    bob.messages.tick({
+      device: BOB,
+      canSend: true,
+      received: [],
+      sent: [],
+      send: payload => `${kinds.push(payload[4])}`,
+      forgetReceived: () => {},
+      forgetSent: () => {},
+    });
+  };
+  answer();
+  assert.deepEqual(kinds, [2]);
+  const { at } = bob.place();
+  world.run(REPEAT_MS + 20_000);
+  assert.ok(bob.place().at > at, 'another came');
+  answer();
+  assert.deepEqual(kinds, [2]);
 });
 
 test('sharing goes on after the app is opened again, and not while it is locked', () => {

@@ -1,4 +1,5 @@
 import { SerialAdapter } from '../../packages/agent-core/serial.ts';
+import type { Precision } from '../../packages/protocol/private-location.ts';
 import {
   changedSections,
   configFrom,
@@ -19,6 +20,8 @@ export class ConfigModel {
   saved: SettingsDraft = this.draft;
   /** Whether this device was chosen to follow this browser: kept per device, and set by the app. */
   followsBrowser = false;
+  /** How exact a position this device announces: kept and set the same way. */
+  positionPrecision: Precision = 0;
   baseRevision = -1;
   #baseDevice: string | undefined;
   #baseBoot: string | undefined;
@@ -61,7 +64,7 @@ export class ConfigModel {
     // The same device moved on, by a restart or by a save from another page or another app. Edits that it didn't
     // touch carry over; ones it did stay stale until they are discarded.
     if (!this.stale || device !== this.#baseDevice) return;
-    const latest = draftFrom(sync.config, this.followsBrowser);
+    const latest = draftFrom(sync.config, this.followsBrowser, this.positionPrecision);
     const rebased = rebaseDraft(this.draft, this.saved, latest);
     if (!rebased) return;
     this.saved = latest;
@@ -77,7 +80,7 @@ export class ConfigModel {
   reset() {
     const { sync, device } = this.adapter.connection;
     if (sync.state !== 'ready' || !sync.config) throw new Error('connect and synchronize first');
-    this.draft = this.saved = draftFrom(sync.config, this.followsBrowser);
+    this.draft = this.saved = draftFrom(sync.config, this.followsBrowser, this.positionPrecision);
     this.baseRevision = sync.revision;
     this.#baseBoot = sync.boot;
     this.#baseDevice = device;

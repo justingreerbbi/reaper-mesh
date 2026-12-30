@@ -82,7 +82,8 @@ constexpr std::uint32_t kAgentWantsAlerts = 1, kAgentHandlesPayloads = 2;
 }  // namespace
 Session::Session(Configuration& authority, Text<64> device, Text<64> boot, MessageQueue* messages,
                  RadioInfo* radio, Inbox* inbox, Discovery* discovery, PairingControl* pairing,
-                 NetworkControl* network, LinkTest* link_test)
+                 NetworkControl* network, LinkTest* link_test, mesh::AddressBook* addresses,
+                 ResetRequest* resets)
     : authority_(authority),
       messages_(messages),
       radio_(radio),
@@ -91,6 +92,8 @@ Session::Session(Configuration& authority, Text<64> device, Text<64> boot, Messa
       pairing_(pairing),
       network_(network),
       link_test_(link_test),
+      addresses_(addresses),
+      resets_(resets),
       device_(device),
       boot_(boot) {}
 void Session::reset() {
@@ -165,7 +168,8 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
                (discovery_ ? 384 : 0) | 512 | 1024 | 2048 |
                (radio_ && radio_->tx_boost ? 4096 : 0) | (pairing_ ? 8192 : 0) |
                (network_ ? 16384 + 65536 : 0) | (inbox_ ? 32768 : 0) | 131072 | 262144 |
-               (link_test_ ? 524288 : 0) | (radio_ && radio_->other_networks ? 1048576 : 0));
+               (link_test_ ? 524288 : 0) | (radio_ && radio_->other_networks ? 1048576 : 0) |
+               (addresses_ ? 2097152 : 0) | (resets_ ? 4194304 : 0));
     number(reply.fields[p::kWelcomeMaxPayload], p::kMaxPayload);
     number(reply.fields[p::kWelcomeReceiptCapacity], Configuration::kReceiptCapacity);
     number(reply.fields[p::kWelcomeOwnerCapacity], Configuration::kOwnerCapacity);
@@ -173,7 +177,7 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
     number(reply.fields[p::kWelcomeRegions], 3);
     number(reply.fields[p::kWelcomeMaxLabelBytes], 64);
     literal(reply.fields[p::kWelcomeFirmware], kFirmwareVersion);
-    number(reply.fields[p::kWelcomeRadioVersion], radio_ ? 2 : 0);
+    number(reply.fields[p::kWelcomeRadioVersion], radio_ ? 3 : 0);
     number(reply.fields[p::kWelcomeRadioSchema], 1);
     number(reply.fields[p::kWelcomeMaxChannels], 8);
     number(reply.fields[p::kWelcomeScreenVersion], 1);
@@ -333,6 +337,57 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
       literal(reply.fields[p::kPairingStatusName], view.name);
     return true;
   }
+  if (request.type == p::MessageType::AddressLoad) {
+    if (!addresses_ || !synchronized_ || !same(request.fields[p::kAddressLoadBoot], boot_))
+      return false;
+    // Memory only, like the team key, so any admitted agent may load them.
+    const auto action = request.fields[p::kAddressLoadAction].number;
+    const char* state = "ok";
+    crypto::Key key{};
+    if (!admitted_)
+      state = "refused";
+    else if (action == 0)
+      addresses_->clear();
+    else if (action > 2 || !hex_key(request.fields[p::kAddressLoadKey], key))
+      state = "invalid";
+    else if (action == 1) {
+      const auto channel = request.fields[p::kAddressLoadChannel].number;
+      if (!addresses_->set_channel(channel, key))
+        state =
+            channel && channel != 0xffffffffu ? "full" : "invalid";  // The app clears and retries.
+    } else if (!addresses_->set_peer(node_number(request.fields[p::kAddressLoadNode]), key))
+      state = "invalid";
+    crypto::wipe(key.data(), key.size());
+    reply.type = p::MessageType::AddressStatus;
+    set(reply.fields[p::kAddressStatusLink], link_);
+    set(reply.fields[p::kAddressStatusBoot], boot_);
+    number(reply.fields[p::kAddressStatusRequest], request.fields[p::kAddressLoadRequest].number);
+    literal(reply.fields[p::kAddressStatusState], state);
+    number(reply.fields[p::kAddressStatusChannels], addresses_->channels());
+    number(reply.fields[p::kAddressStatusPeople], addresses_->peers());
+    return true;
+  }
+  if (request.type == p::MessageType::DeviceReset) {
+    if (!resets_ || !synchronized_ || !same(request.fields[p::kDeviceResetBoot], boot_))
+      return false;
+    const auto action = request.fields[p::kDeviceResetAction].number;
+    // Erasing can't be undone, so like changing keys it needs the cable or the board's button.
+    const bool window = pairing_ && !std::strcmp(pairing_->view(now_).state, "open");
+    const char* state = "ok";
+    if (action != 1 && action != 2)
+      state = "invalid";
+    else if (!admitted_ || (action == 2 && !physical_ && !window))
+      state = "refused";
+    else if (resets_->action == ResetRequest::Action::None)
+      *resets_ = {static_cast<ResetRequest::Action>(action), now_};
+    reply.type = p::MessageType::DeviceResetStatus;
+    set(reply.fields[p::kDeviceResetStatusLink], link_);
+    set(reply.fields[p::kDeviceResetStatusBoot], boot_);
+    number(reply.fields[p::kDeviceResetStatusRequest],
+           request.fields[p::kDeviceResetRequest].number);
+    literal(reply.fields[p::kDeviceResetStatusState], state);
+    return true;
+  }
   if (request.type == p::MessageType::NetworkQuery || request.type == p::MessageType::NetworkFill ||
       request.type == p::MessageType::TeamLoad || request.type == p::MessageType::NetworkErase ||
       request.type == p::MessageType::NetworkAdvance) {
@@ -344,24 +399,27 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
     // button. A paired phone must not be able to move a radio to another network.
     const bool window = pairing_ && !std::strcmp(pairing_->view(now_).state, "open");
     if (request.type == p::MessageType::NetworkFill) {
-      crypto::Key relay{}, device{}, proof{};
+      crypto::Key relay{}, device{}, proof{}, cover{};
       const bool has_relay = request.fields[p::kNetworkFillRelayChain].present,
                  has_device = request.fields[p::kNetworkFillDeviceKey].present,
-                 has_proof = request.fields[p::kNetworkFillProof].present;
+                 has_proof = request.fields[p::kNetworkFillProof].present,
+                 has_cover = request.fields[p::kNetworkFillCover].present;
       if (!admitted_ || (!physical_ && !window))
         state = "refused";
       else if ((has_relay && !hex_key(request.fields[p::kNetworkFillRelayChain], relay)) ||
                (has_device && !hex_key(request.fields[p::kNetworkFillDeviceKey], device)) ||
-               (has_proof && !hex_key(request.fields[p::kNetworkFillProof], proof)))
+               (has_proof && !hex_key(request.fields[p::kNetworkFillProof], proof)) ||
+               (has_cover && !hex_key(request.fields[p::kNetworkFillCover], cover)))
         state = "invalid";
       else
         state = network_->fill(request.fields[p::kNetworkFillNetworkMode].number,
                                request.fields[p::kNetworkFillGeneration].number,
                                request.fields[p::kNetworkFillEpoch].number,
                                has_relay ? &relay : nullptr, has_device ? &device : nullptr,
-                               has_proof ? &proof : nullptr);
+                               has_proof ? &proof : nullptr, has_cover ? &cover : nullptr);
       crypto::wipe(relay.data(), relay.size());
       crypto::wipe(device.data(), device.size());
+      crypto::wipe(cover.data(), cover.size());
     } else if (request.type == p::MessageType::TeamLoad) {
       // Any admitted agent may load it: the team key is memory only and changes no stored state.
       crypto::Key team{};
@@ -449,9 +507,8 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
     // An agent that has not declared it handles unknown payloads could stop reading its inbox on
     // one. It gets readable text in that message's place, with the same identity.
     static constexpr char kPlaceholder[] = "Unsupported message";
-    const bool placeholder =
-        item && !(agent_features_ & kAgentHandlesPayloads) &&
-        !mesh::readable_by_any_agent(item->bytes.data(), item->size, item->channel);
+    const bool placeholder = item && !(agent_features_ & kAgentHandlesPayloads) &&
+                             !mesh::readable_by_any_agent(item->bytes.data(), item->size);
     const auto* item_bytes = !item         ? nullptr
                              : placeholder ? reinterpret_cast<const std::uint8_t*>(kPlaceholder)
                                            : item->bytes.data();
@@ -517,7 +574,7 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
       result = messages_->submit(owner_, id, request.fields[p::kSubmitChannel].number, destination,
                                  request.fields[p::kSubmitPart].number,
                                  request.fields[p::kSubmitCount].number, bytes.data(),
-                                 data.length / 2, now_);
+                                 data.length / 2, now_, request.fields[p::kSubmitOpen].number == 1);
     }
     reply.type = p::MessageType::MessageStatus;
     set(reply.fields[p::kMessageStatusLink], link_);

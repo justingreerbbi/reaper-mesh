@@ -5,16 +5,19 @@
  *
  *   magic "RME" + version 3 | kind | fields by kind
  *   message, receipt:  sender key ID 4 | recipient key ID 4 | Noise K message (ephemeral 32, ciphertext, tag 16)
+ *                      a message's sealed part is the content of content.ts (D79)
  *   key request, key answer:  public key 32
  *   unreadable:  recipient key ID 4 | message reference 8
  */
 export const PRIVATE_MAGIC = new Uint8Array([0x52, 0x4d, 0x45, 0x03]);
 export const PRIVATE_KINDS = Object.freeze({
-  message: 1,
+  /** Bare text, from before messages said when they were written. Only read, for saved history. */
+  textMessage: 1,
   receipt: 2,
   keyRequest: 3,
   keyAnswer: 4,
   unreadable: 5,
+  message: 6,
 } as const);
 export type PrivateKind = keyof typeof PRIVATE_KINDS;
 export const KEY_BYTES = 32;
@@ -25,7 +28,9 @@ export const SEALED_HEADER_BYTES = PRIVATE_MAGIC.length + 1 + 2 * KEY_ID_BYTES;
 const NOISE_BYTES = KEY_BYTES + 16;
 const MAX_PAYLOAD_BYTES = 1024;
 export const PRIVATE_OVERHEAD_BYTES = SEALED_HEADER_BYTES + NOISE_BYTES;
-export const MAX_PRIVATE_TEXT_BYTES = MAX_PAYLOAD_BYTES - PRIVATE_OVERHEAD_BYTES;
+/** The type and time that start a message's content. */
+const CONTENT_BYTES = 5;
+export const MAX_PRIVATE_TEXT_BYTES = MAX_PAYLOAD_BYTES - PRIVATE_OVERHEAD_BYTES - CONTENT_BYTES;
 export const MAX_RECEIPT_REFERENCES = 16;
 
 type SealedFields = {
@@ -38,7 +43,7 @@ type SealedFields = {
   noise: Uint8Array;
 };
 export type PrivateFrame =
-  | Readonly<{ kind: 'message' } & SealedFields>
+  | Readonly<{ kind: 'message'; bare?: true } & SealedFields>
   | Readonly<{ kind: 'receipt' } & SealedFields>
   | Readonly<{ kind: 'keyRequest'; publicKey: string }>
   | Readonly<{ kind: 'keyAnswer'; publicKey: string }>
@@ -85,7 +90,8 @@ export function parsePrivateFrame(bytes: Uint8Array): PrivateFrame | undefined {
       reference: bytesToHex(bytes.subarray(at + KEY_ID_BYTES)),
     };
   }
-  if (kind !== 'message' && kind !== 'receipt') return;
+  const sealed = kind === 'textMessage' ? 'message' : kind;
+  if (sealed !== 'message' && sealed !== 'receipt') return;
   const body = bytes.length - PRIVATE_OVERHEAD_BYTES;
   if (body < 1) return;
   if (
@@ -97,7 +103,8 @@ export function parsePrivateFrame(bytes: Uint8Array): PrivateFrame | undefined {
     bytes.subarray(SEALED_HEADER_BYTES, SEALED_HEADER_BYTES + KEY_BYTES),
   );
   return {
-    kind,
+    kind: sealed,
+    ...(kind === 'textMessage' ? { bare: true as const } : {}),
     senderKeyId: bytesToHex(bytes.subarray(at, at + KEY_ID_BYTES)),
     recipientKeyId: bytesToHex(bytes.subarray(at + KEY_ID_BYTES, SEALED_HEADER_BYTES)),
     reference: ephemeral.slice(0, 2 * REFERENCE_BYTES),

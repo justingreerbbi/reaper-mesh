@@ -5,7 +5,7 @@ import {
   type PrivateLink,
   type ReceivedItem,
 } from '../../packages/agent-core/private-messages.ts';
-import type { NoisePrimitives } from '../../packages/agent-core/noise.ts';
+import type { SigningPrimitives } from '../../packages/agent-core/signing.ts';
 import type { StoreSection } from '../../packages/agent-core/private-store.ts';
 import {
   bytesToHex,
@@ -82,12 +82,12 @@ export class Person {
   engine: PrivateMessages;
   readonly air: Air;
   readonly node: string;
-  #crypto: NoisePrimitives;
+  #crypto: SigningPrimitives;
   #count = 0;
   constructor(
     air: Air,
     node: string,
-    options: { settled?: boolean; crypto?: NoisePrimitives } = {},
+    options: { settled?: boolean; crypto?: SigningPrimitives } = {},
   ) {
     this.air = air;
     this.node = node;

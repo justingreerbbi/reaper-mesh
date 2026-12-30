@@ -1,4 +1,4 @@
-import type { NoisePrimitives } from '../agent-core/noise.ts';
+import type { SigningPrimitives } from '../agent-core/signing.ts';
 import { PrivateMessages, type ReceivedItem } from '../agent-core/private-messages.ts';
 import type { StoreSection } from '../agent-core/private-store.ts';
 import { bytesToHex } from '../protocol/private-message.ts';
@@ -40,7 +40,7 @@ export class PrivatePeers {
   #peers: Peer[];
   #count = 0;
 
-  constructor(device: PeerRadio, crypto: NoisePrimitives, nodes = PEERS_WITH_APPS) {
+  constructor(device: PeerRadio, crypto: SigningPrimitives, nodes = PEERS_WITH_APPS) {
     this.#device = device;
     this.#peers = nodes.map((node, index) => {
       const app = new PrivateMessages(crypto, new VolatileStore());
@@ -72,7 +72,7 @@ export class PrivatePeers {
     return peer.received.map(item => peer.app.open(item)).filter(row => row.state === 'decrypted');
   }
   /** Has one of them reinstall their app, which gives them a new key. */
-  reinstall(node: string, crypto: NoisePrimitives) {
+  reinstall(node: string, crypto: SigningPrimitives) {
     const peer = this.#peer(node);
     peer.app = new PrivateMessages(crypto, new VolatileStore());
     peer.app.prepare(node);

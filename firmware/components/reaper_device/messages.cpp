@@ -110,8 +110,8 @@ MessageReceipt MessageQueue::query(const Text<75>& id) const {
 MessageReceipt MessageQueue::submit(const Text<64>& owner, const Text<75>& id,
                                     std::uint32_t channel, const Text<64>& destination,
                                     std::uint32_t part, std::uint32_t count,
-                                    const std::uint8_t* bytes, std::size_t size,
-                                    std::uint64_t now) {
+                                    const std::uint8_t* bytes, std::size_t size, std::uint64_t now,
+                                    bool open) {
   tick(now);
   std::uint32_t seq = 0;
   if (!sequence(owner, id, seq) || !channels_.contains(channel) || !destination.length ||
@@ -126,7 +126,8 @@ MessageReceipt MessageQueue::submit(const Text<64>& owner, const Text<75>& id,
     }
   if (record) {
     auto& r = *record;
-    if (r.channel != channel || !equal(r.destination, destination) || r.count != count)
+    if (r.channel != channel || !equal(r.destination, destination) || r.count != count ||
+        r.open != open)
       return reject("id-conflict");
     if (r.received & (1u << part)) {
       const auto expected = part + 1 == count ? r.size - part * 32 : 32;
@@ -173,6 +174,7 @@ MessageReceipt MessageQueue::submit(const Text<64>& owner, const Text<75>& id,
     r.destination = destination;
     r.channel = channel;
     r.count = count;
+    r.open = open;
     r.deadline = now + 5000;
     char identity[65]{};
     // Boot identity is at most 32 bytes for target firmware; refuse oversized combinations.

@@ -11,7 +11,7 @@ export type Message =
   | Readonly<{ type: 'result'; link: string; boot: string; id: string; outcome: 'committed' | 'conflict' | 'rejected' | 'unknown'; revision: number }>
   | Readonly<{ type: 'query'; link: string; boot: string; id: string }>
   | Readonly<{ type: 'error'; link: string; boot: string; code: string }>
-  | Readonly<{ type: 'submit'; link: string; boot: string; id: string; channel: number; destination: string; part: number; count: number; data: string }>
+  | Readonly<{ type: 'submit'; link: string; boot: string; id: string; channel: number; destination: string; part: number; count: number; data: string; open?: number }>
   | Readonly<{ type: 'messageStatus'; link: string; boot: string; id: string; state: 'receiving' | 'queued' | 'transmitted' | 'acknowledged' | 'failed' | 'rejected' | 'unknown'; received: number; messageId?: string; reason?: string }>
   | Readonly<{ type: 'messageQuery'; link: string; boot: string; id: string }>
   | Readonly<{ type: 'radioQuery'; link: string; boot: string; request: number }>
@@ -29,10 +29,14 @@ export type Message =
   | Readonly<{ type: 'pairingStatus'; link: string; boot: string; request: number; state: string; seconds: number; bonds: number; passkey?: number; name?: string }>
   | Readonly<{ type: 'networkQuery'; link: string; boot: string; request: number }>
   | Readonly<{ type: 'networkStatus'; link: string; boot: string; request: number; state: string; networkMode: number; generation: number; epoch: number; teamLoaded: number; relayFingerprint?: string; teamFingerprint?: string; provenEpoch?: number; proof?: string }>
-  | Readonly<{ type: 'networkFill'; link: string; boot: string; request: number; networkMode: number; generation: number; epoch: number; relayChain?: string; deviceKey?: string; proof?: string }>
+  | Readonly<{ type: 'networkFill'; link: string; boot: string; request: number; networkMode: number; generation: number; epoch: number; relayChain?: string; deviceKey?: string; proof?: string; cover?: string }>
   | Readonly<{ type: 'teamLoad'; link: string; boot: string; request: number; generation: number; epoch: number; teamChain: string }>
   | Readonly<{ type: 'networkErase'; link: string; boot: string; request: number }>
   | Readonly<{ type: 'inboxChanged'; link: string; boot: string; latest: number }>
   | Readonly<{ type: 'networkAdvance'; link: string; boot: string; request: number; epoch: number; proof: string }>
   | Readonly<{ type: 'linkTest'; link: string; boot: string; id: string; action: number; destination?: string }>
-  | Readonly<{ type: 'linkTestStatus'; link: string; boot: string; id: string; state: string; waitMs: number; reason?: string; roundTripMs?: number; heardRssi?: number; heardSnr?: number; replyRssi?: number; replySnr?: number }>;
+  | Readonly<{ type: 'linkTestStatus'; link: string; boot: string; id: string; state: string; waitMs: number; reason?: string; roundTripMs?: number; heardRssi?: number; heardSnr?: number; replyRssi?: number; replySnr?: number }>
+  | Readonly<{ type: 'addressLoad'; link: string; boot: string; request: number; action: number; channel?: number; node?: string; key?: string }>
+  | Readonly<{ type: 'addressStatus'; link: string; boot: string; request: number; state: string; channels: number; people: number }>
+  | Readonly<{ type: 'deviceReset'; link: string; boot: string; request: number; action: number }>
+  | Readonly<{ type: 'deviceResetStatus'; link: string; boot: string; request: number; state: string }>;

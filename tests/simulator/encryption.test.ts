@@ -7,8 +7,10 @@ import {
   MAX_KEYS,
   parseKeyBundle,
 } from '../../agents/web/encryption.ts';
-import { ENCRYPTED_OFFSETS } from '../../packages/protocol/encrypted-message.ts';
 import { savePublicKey } from './public-key.ts';
+
+const NODE_A = 'node-000000000000000a';
+const NODE_B = 'node-000000000000000b';
 
 class MemoryStorage {
   values = new Map<string, string>();
@@ -42,7 +44,7 @@ test('encrypted channel vault protects keys and transfers a usable shared key', 
   const right = new EncryptionVault(new MemoryStorage());
   right.setPin('5678', '5678');
   right.importBundle(bundle, 2);
-  const message = left.encrypt('hello mesh 📻', 2, 'heltec-001122334455', 'broadcast');
+  const message = left.encrypt('hello mesh 📻', 2, 'heltec-001122334455');
   assert.equal(
     right.decrypt(message, 2, 'node-0000001122334455', 'broadcast', 'rx-1').text,
     'hello mesh 📻',
@@ -55,8 +57,9 @@ test('encrypted channel vault protects keys and transfers a usable shared key', 
     right.decrypt(message, 2, 'node-0000001122334455', 'broadcast', 'rx-2').state,
     'replay',
   );
-  assert.equal(right.decrypt(message, 1, 'node-0000001122334455', 'broadcast').state, 'invalid');
-  assert.equal(right.decrypt(message, 2, 'node-abcdefabcdef', 'broadcast').state, 'invalid');
+  right.generate(1);
+  assert.equal(right.decrypt(message, 1, 'node-0000001122334455', 'broadcast').state, 'key-needed');
+  assert.equal(right.decrypt(message, 2, 'node-0000abcdefabcdef', 'broadcast').state, 'invalid');
   const damaged = message.slice();
   damaged[damaged.length - 1] ^= 1;
   assert.equal(right.decrypt(damaged, 2, 'node-0000001122334455', 'broadcast').state, 'invalid');
@@ -67,17 +70,17 @@ test('vault is locked after reload, a wrong PIN fails, and plaintext policy fail
   const first = new EncryptionVault(storage);
   first.setPin('1234', '1234');
   first.generate(2);
-  const envelope = first.encrypt('secret', 2, 'node-A', 'broadcast');
+  const envelope = first.encrypt('secret', 2, NODE_A);
   first.lock();
   const reloaded = new EncryptionVault(storage);
-  assert.equal(reloaded.decrypt(envelope, 2, 'node-A', 'broadcast').state, 'locked');
+  assert.equal(reloaded.decrypt(envelope, 2, NODE_A, 'broadcast').state, 'locked');
   assert.throws(
-    () => reloaded.encrypt('still requires key', 2, 'node-A', 'broadcast'),
+    () => reloaded.encrypt('still requires key', 2, NODE_A),
     /Unlock the local encryption vault/,
   );
   assert.throws(() => reloaded.unlock('9999'), /Incorrect PIN/);
   reloaded.unlock('1234');
-  assert.equal(reloaded.decrypt(envelope, 2, 'node-A', 'broadcast').text, 'secret');
+  assert.equal(reloaded.decrypt(envelope, 2, NODE_A, 'broadcast').text, 'secret');
   assert.ok(reloaded.isRequired(2));
 });
 
@@ -92,7 +95,7 @@ test('an existing store opens with every private channel, whatever else it holds
     vault.generate(5);
     const [first, second] = [1, 2].map(epoch => numberedKey(6, epoch));
     vault.importBundle(first, 6);
-    const old = vault.encrypt('old', 6, 'node-A', 'broadcast');
+    const old = vault.encrypt('old', 6, NODE_A);
     vault.importBundle(second, 6);
     const bundle = vault.exportBundle(5);
     if (pin) vault.setPin('1234', '1234');
@@ -104,11 +107,10 @@ test('an existing store opens with every private channel, whatever else it holds
     assert.deepEqual(storage.values, before, 'opening it changes nothing');
     assert.equal(reloaded.exportBundle(5), bundle);
     assert.equal(reloaded.exportBundle(6), second);
-    assert.equal(reloaded.decrypt(old, 6, 'node-A', 'broadcast').text, 'old');
+    assert.equal(reloaded.decrypt(old, 6, NODE_A, 'broadcast').text, 'old');
     assert.deepEqual(reloaded.requiredChannels, [5, 6]);
-    for (const channel of [5, 6])
-      assert.ok(isEnvelope(reloaded.encrypt('hello', channel, 'node-A', 'broadcast')));
-    assert.ok(!isEnvelope(reloaded.encrypt('hello', 0, 'node-A', 'broadcast')));
+    for (const channel of [5, 6]) assert.ok(isEnvelope(reloaded.encrypt('hello', channel, NODE_A)));
+    assert.throws(() => reloaded.encrypt('hello', 0, NODE_A), /open to everyone/);
   }
 });
 
@@ -116,13 +118,13 @@ test('an encrypted message on Public is not readable, even with a key saved for 
   const storage = new MemoryStorage();
   const vault = new EncryptionVault(storage);
   vault.generate(1);
-  const envelope = vault.encrypt('hello', 1, 'node-A', 'broadcast');
-  new DataView(envelope.buffer).setUint32(ENCRYPTED_OFFSETS.channel, 0, true);
+  const envelope = vault.encrypt('hello', 1, NODE_A);
   const saved = JSON.parse(storage.getItem(ENCRYPTION_VAULT_KEY)!);
   saved.record.keys[0].channel = 0;
   storage.setItem(ENCRYPTION_VAULT_KEY, JSON.stringify(saved));
   const reloaded = new EncryptionVault(storage);
-  assert.equal(reloaded.decrypt(envelope, 0, 'node-A', 'broadcast').state, 'key-needed');
+  assert.equal(reloaded.decrypt(envelope, 0, NODE_A, 'broadcast').state, 'invalid');
+  assert.equal(reloaded.hasKey(0), false);
 });
 
 test('keys past the old limit of 64 still load, with or without a PIN', () => {
@@ -144,13 +146,13 @@ test('a full key store gives up the oldest replaced keys and never a current one
   vault.generate(7);
   const quiet = vault.exportBundle(7);
   vault.generate(1);
-  const oldest = vault.encrypt('first', 1, 'node-A', 'broadcast');
+  const oldest = vault.encrypt('first', 1, NODE_A);
   for (let i = 0; i < MAX_KEYS; i++) vault.importBundle(numberedKey(1, i + 2), 1);
   const reloaded = new EncryptionVault(storage);
   assert.equal(reloaded.exportBundle(7), quiet);
   assert.equal(reloaded.exportBundle(1), vault.exportBundle(1));
   assert.equal(JSON.parse(storage.getItem(ENCRYPTION_VAULT_KEY)!).record.keys.length, MAX_KEYS);
-  assert.equal(reloaded.decrypt(oldest, 1, 'node-A', 'broadcast').state, 'key-needed');
+  assert.equal(reloaded.decrypt(oldest, 1, NODE_A, 'broadcast').state, 'key-needed');
 });
 
 test("a channel's key is never replaced, and one made after removing it starts over", () => {
@@ -172,18 +174,18 @@ test('a channel whose key an earlier version replaced still reads, sends and sha
   const second = numberedKey(3, 2);
   const vault = new EncryptionVault(storage);
   vault.importBundle(first, 3);
-  const old = vault.encrypt('old', 3, 'node-A', 'broadcast');
+  const old = vault.encrypt('old', 3, NODE_A);
   vault.importBundle(second, 3);
   const reloaded = new EncryptionVault(storage);
   assert.equal(reloaded.exportBundle(3), second);
   assert.throws(() => reloaded.generate(3), /already has a key/);
-  assert.equal(reloaded.decrypt(old, 3, 'node-A', 'broadcast').text, 'old');
+  assert.equal(reloaded.decrypt(old, 3, NODE_A, 'broadcast').text, 'old');
   const peer = new EncryptionVault(new MemoryStorage());
   peer.importBundle(reloaded.exportBundle(3), 3);
-  const sent = reloaded.encrypt('new', 3, 'node-A', 'broadcast');
-  assert.equal(peer.decrypt(sent, 3, 'node-A', 'broadcast').text, 'new');
-  const reply = peer.encrypt('reply', 3, 'node-B', 'broadcast');
-  assert.equal(reloaded.decrypt(reply, 3, 'node-B', 'broadcast').text, 'reply');
+  const sent = reloaded.encrypt('new', 3, NODE_A);
+  assert.equal(peer.decrypt(sent, 3, NODE_A, 'broadcast').text, 'new');
+  const reply = peer.encrypt('reply', 3, NODE_B);
+  assert.equal(reloaded.decrypt(reply, 3, NODE_B, 'broadcast').text, 'reply');
 });
 
 test('a scanned code replaces a wrong key only when asked, and then both sides can talk', () => {
@@ -197,7 +199,7 @@ test('a scanned code replaces a wrong key only when asked, and then both sides c
     assert.equal(vault.keyMatch(code, 3), 'none');
     vault.generate(3);
     const wrong = vault.exportBundle(3);
-    const mine = vault.encrypt('mine', 3, 'node-A', 'broadcast');
+    const mine = vault.encrypt('mine', 3, NODE_A);
 
     // Both are number 1, so only the key itself tells them apart.
     assert.equal(vault.keyMatch(code, 3), 'different');
@@ -212,11 +214,11 @@ test('a scanned code replaces a wrong key only when asked, and then both sides c
     for (const each of [vault, reloaded]) {
       assert.equal(each.exportBundle(3), code);
       assert.equal(each.keyMatch(code, 3), 'same');
-      const sent = each.encrypt('to team', 3, 'node-A', 'broadcast');
-      assert.equal(team.decrypt(sent, 3, 'node-A', 'broadcast').text, 'to team');
-      const heard = team.encrypt('from team', 3, 'node-B', 'broadcast');
-      assert.equal(each.decrypt(heard, 3, 'node-B', 'broadcast').text, 'from team');
-      assert.equal(each.decrypt(mine, 3, 'node-A', 'broadcast').text, 'mine');
+      const sent = each.encrypt('to team', 3, NODE_A);
+      assert.equal(team.decrypt(sent, 3, NODE_A, 'broadcast').text, 'to team');
+      const heard = team.encrypt('from team', 3, NODE_B);
+      assert.equal(each.decrypt(heard, 3, NODE_B, 'broadcast').text, 'from team');
+      assert.equal(each.decrypt(mine, 3, NODE_A, 'broadcast').text, 'mine');
     }
     // The same code again changes nothing, and other channels keep their keys.
     reloaded.generate(4);

@@ -25,7 +25,7 @@ class Network final : public NetworkControl {
   NetworkView view() const override;
   const char* fill(std::uint32_t mode, std::uint32_t generation, std::uint32_t epoch,
                    const crypto::Key* relay_chain, const crypto::Key* device_key,
-                   const crypto::Key* proof) override;
+                   const crypto::Key* proof, const crypto::Key* cover) override;
   const char* load_team(std::uint32_t generation, std::uint32_t epoch,
                         const crypto::Key& team_chain) override;
   const char* advance(std::uint32_t epoch, const crypto::Key& proof) override;
@@ -46,13 +46,14 @@ class Network final : public NetworkControl {
   bool take_announcement(std::uint16_t& epoch, crypto::Key& proof);
 
  private:
-  static constexpr std::size_t kRecordBytes = 114;
+  static constexpr std::size_t kRecordBytes = 146;
   struct Record {
     NetworkMode mode = NetworkMode::Unset;
     std::uint32_t sequence = 0;
     // The relay chain is at `epoch`, the floor. `proven` is the newest epoch with a proof seen.
     std::uint16_t generation = 0, epoch = 0, proven = 0;
     crypto::Key relay_chain{}, device_key{}, proof{};
+    crypto::Key cover{};  // Hides the epoch on air. Lasts as long as the team does.
   };
   static void encode(const Record&, std::uint8_t*);
   static bool decode(const std::uint8_t*, Record&);

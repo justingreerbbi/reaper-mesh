@@ -1,7 +1,7 @@
 import * as recovery from './recovery-data.ts';
 import { messageChunks } from './messaging.ts';
 import type { Message } from '../protocol/messages.ts';
-import { isEncryptedPayload } from '../protocol/encrypted-message.ts';
+import { isEnvelope } from '../protocol/encrypted-message.ts';
 type Query = Omit<Extract<Message, { type: 'inboxQuery' }>, 'link'>;
 type Read = Omit<Extract<Message, { type: 'inboxRead' }>, 'link'>;
 type Reply = Extract<Message, { type: 'inboxHead' | 'inboxItem' | 'inboxMissing' }>;
@@ -52,17 +52,9 @@ function oldestOfBusiest(history: readonly ReceivedMessage[]) {
 }
 /** Separate inbox sequence; never shares configuration event counters or executes mutations. */
 /** The message as text, or undefined if its bytes are not readable text. */
-function readableText(bytes: Uint8Array, channel: number) {
-  if (isEncryptedPayload(bytes, channel)) return undefined;
+function readableText(bytes: Uint8Array) {
   // Any envelope version counts as an envelope, so an unknown one is not shown as text.
-  if (
-    bytes.length >= 4 &&
-    bytes[0] === 0x52 &&
-    bytes[1] === 0x4d &&
-    bytes[2] === 0x45 &&
-    bytes[3] < 32
-  )
-    return undefined;
+  if (isEnvelope(bytes)) return undefined;
   try {
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
     if (/[\u0000-\u0008\u000b-\u001f\u007f]/u.test(text)) return undefined;
@@ -349,7 +341,7 @@ export class InboxReader {
         // Firmware carries bytes it does not understand, and so may anyone with the keys. Whatever
         // is not readable text is kept as a payload for the app to label, so one such message can
         // never stop the rest of the inbox from being read.
-        const text = readableText(bytes, part.channel);
+        const text = readableText(bytes);
         const previous = this.#history.find(
           item =>
             item.device === this.#context!.device &&
