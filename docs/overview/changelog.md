@@ -41,8 +41,10 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 - **Changed:** in Open mode, a radio answers range tests from strangers only while **Reply to discovery** is on.
 - **Changed:** with an app PIN, the web portal also encrypts the map, tracks, field tests and heard places (D82).
 - **Changed:** after a radio restarts, it can't recognize private messages until an app has connected to it.
-- **Not verified:** the format has been tested on a computer, with the phone and web apps reading each other's messages.
-  It has had no independent security review.
+- **Verified** on the Heltec V4 and the T-Beam (December 30): both kept their settings and IDs through the update, and
+  direct messages went both ways between the portal and the iPhone app.
+- **Not verified:** a hidden header confirmed on air, private channels and teams on real radios, and the other four
+  boards, which only build. The rest was tested on a computer. The format has had no independent security review.
 - **Added:** Public can send and receive on Meshtastic's and MeshCore's default public channels, on the Heltec
   V4 (D75). It is off by default. Turning it on warns that you may miss messages. Settings record 10.
   See the [guide](../guides/meshtastic-and-meshcore.md).
