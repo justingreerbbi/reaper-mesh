@@ -1,0 +1,443 @@
+{
+  "checked": "December 30, 2026",
+  "versions": "Reaper Mesh 0.14.0, Meshtastic 2.8.4 and MeshCore 1.19.0",
+  "groups": [
+    {
+      "name": "Messages",
+      "rows": [
+        {
+          "feature": "Text without internet or cell service",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "All three send text from radio to radio."
+        },
+        {
+          "feature": "Group chats",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh and Meshtastic hold 8 channels on a radio."
+        },
+        {
+          "feature": "Private messages to one person",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "All three encrypt these for one person only."
+        },
+        {
+          "feature": "Messages longer than 200 bytes",
+          "reaper": true,
+          "meshtastic": false,
+          "meshcore": false,
+          "note": "Reaper Mesh takes 1,024 bytes on Public and about 900 on private chats. Meshtastic stops at 200 bytes and MeshCore at 133 characters."
+        },
+        {
+          "feature": "Tells you their radio got a private message",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "The other radio answers by itself."
+        },
+        {
+          "feature": "Tells you their app opened a private message",
+          "reaper": true,
+          "meshtastic": false,
+          "meshcore": false,
+          "note": "Reaper Mesh shows Delivered only then. It still does not mean they read it."
+        },
+        {
+          "feature": "Tells you a group message was picked up",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Meshtastic and MeshCore show when another radio repeats it. Reaper Mesh only says that your radio sent it."
+        },
+        {
+          "feature": "Catch up on group messages you missed",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Meshtastic has Store and Forward, and MeshCore has room servers. A Reaper Mesh radio keeps only the last 8 messages it received."
+        },
+        {
+          "feature": "Reactions and replies",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": false,
+          "note": "Reaper Mesh has neither. MeshCore's docs and app notes do not mention them."
+        },
+        {
+          "feature": "Quick ready-made messages",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh has six fixed ones. You can write your own in the other two."
+        },
+        {
+          "feature": "Voice",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": false,
+          "note": "Experimental on Meshtastic, and only on 2.4 GHz radios."
+        }
+      ]
+    },
+    {
+      "name": "Network and range",
+      "rows": [
+        {
+          "feature": "Passes messages on through other radios",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh has only done this with three radios on a desk. The other two run in large networks."
+        },
+        {
+          "feature": "More than 7 hops",
+          "reaper": false,
+          "meshtastic": false,
+          "meshcore": true,
+          "note": "Reaper Mesh uses 3, with no setting for it. Meshtastic allows up to 7, and MeshCore up to 64."
+        },
+        {
+          "feature": "Learns the best route",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh floods every message, which wastes airtime in a big network. The others learn a route for private messages."
+        },
+        {
+          "feature": "Special mode for fixed repeaters",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "In Reaper Mesh, relaying is one switch and works the same on every radio."
+        },
+        {
+          "feature": "See the route a message takes",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Meshtastic has traceroute, and MeshCore has path tracing."
+        },
+        {
+          "feature": "Tools to test your range",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh has a field test with a map. Meshtastic has a range test. MeshCore has pings and traces."
+        },
+        {
+          "feature": "More than two range settings",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh has Long range and Fast. The others have many presets and custom settings."
+        },
+        {
+          "feature": "Works outside the US",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh only supports the US 915 MHz band."
+        },
+        {
+          "feature": "Link distant groups over the internet",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": false,
+          "note": "Meshtastic can use MQTT. Reaper Mesh leaves this out on purpose. MeshCore's docs do not offer it."
+        },
+        {
+          "feature": "Talks to the other two networks",
+          "reaper": true,
+          "meshtastic": false,
+          "meshcore": false,
+          "note": "Public only, on a Heltec V4 only, and off by default. You may miss messages while it is on."
+        }
+      ]
+    },
+    {
+      "name": "Map and location",
+      "rows": [
+        {
+          "feature": "Map with other people on it",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "In the apps."
+        },
+        {
+          "feature": "Share a point in a chat",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Meshtastic calls these waypoints. MeshCore can share a position."
+        },
+        {
+          "feature": "Uses the GPS in the radio",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh uses your phone, your computer or a fixed point, even if the board has GPS."
+        },
+        {
+          "feature": "Share your location with chosen people only",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh sends live updates to up to four people or private channels, but this has not been tried on real radios. Meshtastic sets it for each channel. MeshCore can send a position in a private chat."
+        },
+        {
+          "feature": "Download a map area ahead of time",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh only keeps areas you have already looked at. MeshCore does this on its standalone devices, with map files on a memory card."
+        }
+      ]
+    },
+    {
+      "name": "Security and privacy",
+      "rows": [
+        {
+          "feature": "Encrypted group chats",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Each also has a default public channel that anyone can read."
+        },
+        {
+          "feature": "Detects a group message changed on the way",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Optional in Meshtastic, from firmware 2.8.1. MeshCore uses a short, 2-byte check."
+        },
+        {
+          "feature": "Proves who wrote a group message",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": false,
+          "note": "New in Reaper Mesh, and not yet tried in a group with real radios. In Meshtastic from firmware 2.8. Any MeshCore member can use any name."
+        },
+        {
+          "feature": "Hides who is writing to whom",
+          "reaper": true,
+          "meshtastic": false,
+          "meshcore": false,
+          "note": "New in Reaper Mesh, and not yet confirmed over the air. In Open mode the first messages between two people still show it. MeshCore sends a short form of both addresses."
+        },
+        {
+          "feature": "Keeps message keys off the radio",
+          "reaper": true,
+          "meshtastic": false,
+          "meshcore": false,
+          "note": "With Reaper Mesh they stay in the app, so a stolen radio does not give them away."
+        },
+        {
+          "feature": "Private network with keys that change by themselves",
+          "reaper": true,
+          "meshtastic": false,
+          "meshcore": false,
+          "note": "Reaper Mesh calls this a team. It worked on a desk before 0.14.0 and has not been tried on real radios since."
+        },
+        {
+          "feature": "Remove one person from a group",
+          "reaper": false,
+          "meshtastic": false,
+          "meshcore": false,
+          "note": "In all three you make a new channel or change the key, and share it again."
+        },
+        {
+          "feature": "Locks the data on a stolen radio",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": false,
+          "note": "Meshtastic has special builds for this. A stolen Reaper Mesh radio gives up its settings and channel names."
+        },
+        {
+          "feature": "Old messages stay safe if a key leaks",
+          "reaper": false,
+          "meshtastic": false,
+          "meshcore": false,
+          "note": "None of them changes keys with every message. MeshCore's docs do not mention it."
+        },
+        {
+          "feature": "Checked by outside security experts",
+          "reaper": false,
+          "meshtastic": false,
+          "meshcore": false,
+          "note": "We found no full independent audit of any of them. Reaper Mesh has had no outside review at all."
+        }
+      ]
+    },
+    {
+      "name": "Apps",
+      "rows": [
+        {
+          "feature": "iPhone app",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "The Reaper Mesh version in the App Store is older than its firmware and lacks its newest features."
+        },
+        {
+          "feature": "Android app",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh for Android is not out yet."
+        },
+        {
+          "feature": "Web app",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "All three need a browser that can reach the radio, such as Chrome or Edge."
+        },
+        {
+          "feature": "Desktop app to download",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "The Reaper Mesh one is built, but no download has been published."
+        },
+        {
+          "feature": "Works without a phone or computer",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Some devices with a keyboard or touch screen can run the other two alone. A Reaper Mesh screen shows status and a count of new messages, never the messages."
+        },
+        {
+          "feature": "Works with ATAK",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": false,
+          "note": "ATAK is a team map app. MeshCore's docs say it has no support for it."
+        },
+        {
+          "feature": "Try it without a radio",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": false,
+          "note": "Reaper Mesh has a demo in the phone and web apps. Meshtastic can use a simulated radio, which takes some setup. MeshCore's docs do not mention one."
+        }
+      ]
+    },
+    {
+      "name": "Radios",
+      "rows": [
+        {
+          "feature": "Install from a web page",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Plug in the radio and pick it in the browser."
+        },
+        {
+          "feature": "Runs on dozens of boards",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh runs on six. Only two of them have run 0.14.0 on real hardware."
+        },
+        {
+          "feature": "Update the radio without a cable",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh needs USB for every update."
+        },
+        {
+          "feature": "Change a distant radio over the air",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh needs USB or Bluetooth next to the radio."
+        },
+        {
+          "feature": "Saves battery by sleeping",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh radios stay awake, so batteries run down faster. MeshCore documents this for repeaters."
+        },
+        {
+          "feature": "Weather and other sensors",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "MeshCore sensor nodes need some programming."
+        }
+      ]
+    },
+    {
+      "name": "How proven it is",
+      "rows": [
+        {
+          "feature": "Used by many people for real",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": true,
+          "note": "Reaper Mesh is a prototype used by its maker. Its farthest answered test is 1,184 m, from a truck."
+        },
+        {
+          "feature": "Everything is open source",
+          "reaper": false,
+          "meshtastic": true,
+          "meshcore": false,
+          "note": "The Reaper Mesh phone app is not public. MeshCore's firmware is open, but its main apps are not."
+        },
+        {
+          "feature": "All features are free",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": false,
+          "note": "Some extras in MeshCore's apps and standalone firmware are paid."
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "name": "Meshtastic",
+      "links": [
+        ["Encryption", "https://meshtastic.org/docs/overview/encryption/"],
+        ["How the mesh works", "https://meshtastic.org/docs/overview/mesh-algo/"],
+        [
+          "Messages and channels",
+          "https://meshtastic.org/docs/software/android/user/messages-and-channels/"
+        ],
+        ["Radio settings", "https://meshtastic.org/docs/configuration/radio/lora/"],
+        ["Device roles", "https://meshtastic.org/docs/configuration/radio/device/"],
+        [
+          "Store and Forward",
+          "https://meshtastic.org/docs/configuration/module/store-and-forward-module/"
+        ],
+        ["Audio", "https://meshtastic.org/docs/configuration/module/audio/"],
+        ["Remote administration", "https://meshtastic.org/docs/configuration/remote-admin/"],
+        ["Map", "https://meshtastic.org/docs/software/apple/user/map/"],
+        ["Lockdown", "https://meshtastic.org/docs/software/apple/user/lockdown/"],
+        ["Integrations", "https://meshtastic.org/docs/software/integrations/"],
+        ["Devices", "https://meshtastic.org/docs/hardware/devices/"]
+      ]
+    },
+    {
+      "name": "MeshCore",
+      "links": [
+        ["Questions and answers", "https://docs.meshcore.io/faq/"],
+        ["Packet format", "https://docs.meshcore.io/packet_format/"],
+        ["Message contents", "https://docs.meshcore.io/payloads/"],
+        ["Commands", "https://docs.meshcore.io/cli_commands/"],
+        ["Companion protocol", "https://docs.meshcore.io/companion_protocol/"],
+        ["Sensor nodes", "https://blog.meshcore.io/2026/09/14/sensor-intro"],
+        ["App 1.44 notes", "https://meshcore.at/en/news/app-1-44-0"],
+        ["App 1.51 notes", "https://meshamerica.com/2026/11/06/meshcore-app-1-51/"]
+      ]
+    }
+  ]
+}

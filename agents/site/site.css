@@ -149,7 +149,7 @@ img {
   padding: 0 14px;
   color: var(--text);
 }
-@media (max-width: 900px) {
+@media (max-width: 1080px) {
   .header-nav {
     display: none;
   }
@@ -960,6 +960,122 @@ a.store:hover {
 }
 .prose section {
   scroll-margin-top: 96px;
+}
+
+/* Comparison (compare/): a table on wide screens, a card per feature on phones */
+.compare-page {
+  display: grid;
+  gap: 32px;
+  padding-top: clamp(32px, 5vw, 56px);
+  padding-bottom: clamp(64px, 8vw, 96px);
+}
+.compare-page .card h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+.compare-tables {
+  display: grid;
+  gap: 48px;
+}
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.compare caption {
+  padding-bottom: 14px;
+  text-align: left;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.compare th,
+.compare td {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  line-height: 1.5;
+}
+.compare thead th {
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.compare thead th:first-child {
+  width: 27%;
+}
+.compare thead th:last-child {
+  width: 40%;
+}
+.compare tbody th {
+  padding-left: 0;
+  font-weight: 600;
+}
+.compare thead th:first-child {
+  padding-left: 0;
+}
+.compare thead th:not(:first-child, :last-child),
+.compare .mark {
+  text-align: center;
+}
+.compare .note {
+  color: var(--text-muted);
+  font-size: 15px;
+}
+.compare .yes {
+  color: #5fce62;
+}
+.compare .no {
+  color: var(--bad);
+}
+.compare .mark .icon {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+}
+.compare .mark-name {
+  display: none;
+}
+@media (max-width: 760px) {
+  .compare,
+  .compare caption,
+  .compare tbody {
+    display: block;
+  }
+  .compare thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .compare tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .compare tbody th,
+  .compare tbody td {
+    padding: 0;
+    border: 0;
+  }
+  .compare tbody th,
+  .compare .note {
+    grid-column: 1 / -1;
+  }
+  .compare tbody th {
+    font-size: 17px;
+  }
+  .compare .mark {
+    padding: 12px 0;
+  }
+  .compare .mark-name {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
 }
 
 /* Footer */

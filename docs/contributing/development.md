@@ -98,12 +98,18 @@ Every push to `main` that passes CI publishes the site at <https://reapermesh.co
 | Web portal | <https://reapermesh.com/web/> | `agents/web/` |
 | Firmware installer | <https://reapermesh.com/flash/> | `agents/flasher/` |
 | Mobile app (App Store marketing URL) | <https://reapermesh.com/app/> | `agents/site/app/` |
+| Desktop app | <https://reapermesh.com/download/> | `agents/site/download/` |
+| Comparison with Meshtastic and MeshCore | <https://reapermesh.com/compare/> | `agents/site/compare/`, with its table from `agents/comparison.json` |
 | Support | <https://reapermesh.com/support/> | `agents/site/support/` |
 | Privacy policy | <https://reapermesh.com/privacy/> | `agents/site/privacy/` |
 
-The App Store and Google Play listings link to the last three, so keep their addresses stable.
+The App Store and Google Play listings link to the mobile app, support and privacy pages, so keep their addresses stable.
 The privacy policy must stay true to the mobile app's code and its "Data Not Collected" App Store
 label: update it, and its effective date, before shipping anything that collects or sends data.
+**The comparison** is one list, `agents/comparison.json`, shown on the website and in
+[`docs/overview/comparison.md`](../overview/comparison.md). After changing it, run `node tools/comparison.ts` to update the
+document; a test fails if they differ. Check the other projects' own docs first, and update its `checked` date.
+
 The contact address on those pages is `SUPPORT_EMAIL` in `tools/build-site.ts`.
 
 How it works:
@@ -119,7 +125,7 @@ How it works:
    dist/site/web/             the portal
    dist/site/flash/           the installer
    dist/site/flash/firmware/  index.json, one folder of images per board and build, notices/
-   dist/site/app/, support/, privacy/, assets/   static pages and images from agents/site/
+   dist/site/app/, compare/, download/, support/, privacy/, assets/   static pages and images from agents/site/
    ```
 
    The pages in `agents/site/` share one header and footer, `agents/site/partials/`, which the

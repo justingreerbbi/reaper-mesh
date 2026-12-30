@@ -5,8 +5,8 @@
 //   dist/site/flash/            the firmware installer (from dist/flasher)
 //   dist/site/flash/firmware/   firmware images and index.json, from build/<board>/
 //   dist/site/flash/firmware/notices/   the licenses that must travel with the images
-//   dist/site/app/, support/, privacy/  the site's own pages (from agents/site), linked from the
-//                               App Store and Google Play listings
+//   dist/site/app/, compare/, download/, support/, privacy/  the site's own pages (from
+//                               agents/site); the store listings link to app, support and privacy
 //
 // The site is served from the root of https://reapermesh.com/. Every page uses relative paths, so
 // it also works under a subpath such as a github.io project site.
@@ -15,7 +15,9 @@
 // partials/header.html and partials/footer.html, %ROOT% by the relative path to the site root, and
 // %SUPPORT_EMAIL% by the contact address. Links to the page itself are marked aria-current.
 // Board listings come from agents/boards.json: <!-- site:boards --> becomes a card per board,
-// %BOARD_NAMES% the boards' names in a sentence and %BOARD_MAKERS% their makers.
+// %BOARD_NAMES% the boards' names in a sentence and %BOARD_MAKERS% their makers. The comparison
+// with Meshtastic and MeshCore comes from agents/comparison.json: <!-- site:comparison -->,
+// <!-- site:sources --> and %COMPARISON_CHECKED%.
 //
 // Run `npm run build:web` and `npm run build:flasher` first, and build the firmware with
 // tools/build-firmware.sh. Each board's build is validated with tools/update-firmware.py (the same
@@ -41,6 +43,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { BOARDS as BOARD_LIST, type Board, listNames, makers } from '../agents/boards.ts';
+import { COMPARISON, comparisonHtml, comparisonSourcesHtml } from '../agents/comparison.ts';
 import { NRF_BOARDS } from '../agents/flasher/nrf-dfu.ts';
 
 interface Artifact {
@@ -259,6 +262,10 @@ function renderPage(path: string, html: string): string {
     .replaceAll('%ROOT%', root)
     .replaceAll('%SUPPORT_EMAIL%', SUPPORT_EMAIL)
     .replace('<!-- site:boards -->', boardCards(BOARD_LIST, root))
+    .replace('<!-- site:comparison -->', comparisonHtml(COMPARISON, root))
+    .replace('<!-- site:sources -->', comparisonSourcesHtml(COMPARISON))
+    .replaceAll('%COMPARISON_CHECKED%', escapeHtml(COMPARISON.checked))
+    .replaceAll('%COMPARISON_VERSIONS%', escapeHtml(COMPARISON.versions))
     .replaceAll('%BOARD_NAMES%', escapeHtml(listNames(BOARD_LIST.map(board => board.name))))
     .replaceAll('%BOARD_MAKERS%', escapeHtml(listNames(makers())));
   const left = /<!-- site:\w+ -->|%[A-Z_]+%/.exec(page);
