@@ -204,7 +204,8 @@ sealed, how epochs and proofs work and what each radio stores are in
 
 ### Test it on hardware
 
-With both radios on and browser connections closed:
+With both radios on and browser connections closed. The check adds a private channel named `QaTemp` to each
+radio and removes it afterward, so each needs one free channel:
 
 ```sh
 node tools/hardware-encryption-smoke.ts .tools/espressif/python_env/idf5.5_py3.12_env/bin/python \
