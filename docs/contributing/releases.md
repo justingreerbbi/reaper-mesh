@@ -3,7 +3,8 @@
 A release is one version number for everything that ships together: the firmware for every board,
 the desktop app for macOS, Windows and Linux, and the web portal and installer the website serves.
 Releases are published on [GitHub](https://github.com/justingreerbbi/reaper-mesh/releases), and the
-website's [download page](https://reapermesh.com/download/) always links to the newest one.
+website's [download page](https://reapermesh.com/download/) will link to the newest one. No release with files has been
+published yet, so that page says "Coming soon".
 
 Nothing is released until the owner says so: pushing a version tag is what starts it.
 
@@ -33,7 +34,11 @@ Nothing is released until the owner says so: pushing a version tag is what start
    ```
 
 5. **Watch** Actions → **Release**. It takes about 30 minutes. When it finishes, the release is on
-   GitHub and the download page's buttons fetch it.
+   GitHub.
+6. **First release only:** in `agents/site/download/index.html`, replace the "Coming soon" buttons with links to
+   `https://github.com/justingreerbbi/reaper-mesh/releases/latest/download/` and the file names below, which always fetch the
+   newest release. Remove the "nothing to download yet" notes from the [desktop app guide](../guides/desktop-app.md), the
+   README, [Features](../overview/features.md), [Status](../overview/status.md) and `agents/comparison.json`.
 
 Before core v1, versions stay at `0.x` (D42). Bump the minor version for anything that needs boards
 updated together, and the patch version for the rest.

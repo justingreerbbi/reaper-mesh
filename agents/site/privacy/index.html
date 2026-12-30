@@ -84,11 +84,12 @@
             <h2>Your Reaper radio and the mesh</h2>
             <p>
               Reaper Mesh sends messages over LoRa radio between Reaper devices, not over the
-              internet. What you send is received by radios in range. Channels can be encrypted with
-              keys shared by QR code, and team networks rotate their keys on a schedule. Anyone who
-              has a channel's key can read that channel's messages, and anyone who receives a
-              message may keep it. Deleting something on your phone does not delete it from other
-              people's devices or from your radio.
+              internet. What you send is received by radios in range. Anyone in range can read the
+              Public channel, unless your radio is on a team network. Every other channel is
+              encrypted with a key shared by QR code, and team networks rotate their keys on a
+              schedule. Anyone who has a channel's key can read that channel's messages, and anyone
+              who receives a message may keep it. Deleting something on your phone does not delete
+              it from other people's devices or from your radio.
             </p>
             <p>
               Direct messages are encrypted so that only the other person's app can read them. To do

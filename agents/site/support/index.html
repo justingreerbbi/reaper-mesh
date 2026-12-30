@@ -127,6 +127,22 @@
           <section id="questions">
             <h2>Common questions</h2>
             <details>
+              <summary>Why does my iPhone app look different?</summary>
+              <p>
+                The App Store version (1.1.6) is older than the current firmware. It has no range
+                setting or private location sharing, and it can't exchange direct messages with
+                today's web app. Until the update is out, use the <a href="%ROOT%web/">web app</a>.
+              </p>
+            </details>
+            <details>
+              <summary>How does it compare with Meshtastic and MeshCore?</summary>
+              <p>
+                It does less than either of them, and puts more into private messages and clear
+                delivery. The <a href="%ROOT%compare/">comparison</a> lists what each one has and
+                doesn't have.
+              </p>
+            </details>
+            <details>
               <summary>Do maps work offline?</summary>
               <p>
                 Only for areas you have already viewed while online. Those tiles are kept on your
@@ -139,14 +155,25 @@
               <p>
                 Range depends on terrain, antennas and the mesh. Hills, buildings and trees block
                 the signal; height and a better antenna help most. Every radio in the mesh can relay
-                messages, so adding radios between people extends the reach.
+                messages, so adding radios between people extends the reach. Our own tests got
+                answers from 461 m on foot and 1,184 m from a truck. See
+                <a
+                  href="https://github.com/justingreerbbi/reaper-mesh/blob/main/docs/guides/range.md"
+                  >how to get more range</a
+                >.
               </p>
             </details>
             <details>
               <summary>A message shows as not delivered</summary>
               <p>
                 The other radio may be out of range or switched off. Check the
-                <strong>Nodes</strong> tab to see who has been heard recently and how long ago.
+                <strong>Nodes</strong> tab to see who has been heard recently and how long ago. Both
+                radios need the same <strong>Range</strong> and the same
+                <strong>Radio network</strong>. More fixes are in
+                <a
+                  href="https://github.com/justingreerbbi/reaper-mesh/blob/main/docs/guides/troubleshooting.md"
+                  >Troubleshooting</a
+                >.
               </p>
             </details>
             <details>

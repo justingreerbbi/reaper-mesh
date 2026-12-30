@@ -7,8 +7,11 @@ same code, so everything the portal does works the same way (D58).
 
 ## Download and install
 
-Get it from the [download page](https://reapermesh.com/download/), which always links to the newest
-[release](https://github.com/justingreerbbi/reaper-mesh/releases).
+> [!IMPORTANT]
+> **There is nothing to download yet.** The app works on a Mac, but no release with its files has been published. Until then,
+> use the [web portal](https://reapermesh.com/web/) in Chrome, Edge or Brave, or [build it yourself](#build-it-yourself).
+
+Once released, it will be on the [download page](https://reapermesh.com/download/), with these files:
 
 | System | File | Requirements |
 | --- | --- | --- |
@@ -68,9 +71,9 @@ those web views lack.
 | Keep awake | `agents/desktop/src-tauri/src/power.rs` | The `keep_awake` command, which holds the display and computer awake through the `keepawake` crate while the page asks |
 | Notifications | `tauri-plugin-notification` | Provides the standard Notification API in the web view, which the portal uses for message notifications |
 
-The page can only call the five serial commands, `keep_awake`, `hold_page`, `leave_anyway`, the notification plugin's permission
-and notify commands, and Tauri's core channel features (`capabilities/default.json`), and its content security policy allows scripts only from the app
-itself, plus the map's tile server for images.
+The page can only call the five serial commands, `keep_awake`, `hold_page`, `leave_anyway`, the notification plugin's
+permission and notify commands, and Tauri's core channel features (`capabilities/default.json`), and its content security
+policy allows scripts only from the app itself, plus the map's tile server for images.
 
 ## Build it yourself
 
