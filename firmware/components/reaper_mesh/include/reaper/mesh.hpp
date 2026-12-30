@@ -96,10 +96,11 @@ class Mesh {
     Frame frame{};
     std::uint64_t due = 0;
   };
-  struct Seen {
-    bool used = false;
-    std::array<std::uint8_t, 8> nonce{};
-    std::uint64_t until = 0;
+  // The newest messages heard from one sender, on a team. Boot counters and sequences only go up,
+  // so an older one is a recording. Bit n of done is the message n before highest.
+  struct Sender {
+    std::uint64_t node = 0, heard = 0, done = 0;
+    std::uint32_t boot = 0, highest = 0;
   };
   FrameLink link_{};
   std::uint64_t node_;
@@ -111,7 +112,10 @@ class Mesh {
   std::array<Inbound, kIncoming> in_{};
   std::array<Finished, 64> finished_{};
   std::array<Forward, 16> forward_{};
-  std::array<Seen, 64> seen_{};
+  // Part of the nonce of each of the last frames taken in or passed on, or 0. The oldest makes room.
+  std::array<std::uint32_t, 1024> seen_{};
+  std::size_t next_seen_ = 0;
+  std::array<Sender, 64> senders_{};
   bool boot_set_ = false;
   std::uint32_t boot_ = 0;
   std::uint32_t highest_ = 0;
@@ -123,7 +127,13 @@ class Mesh {
   const Timing& timing() const { return radio_timing(profile_); }
   bool queue_frame(const Frame&, std::uint64_t now);
   bool relay_frame(const std::uint8_t*, std::size_t, std::uint64_t now);
-  bool seen(const std::uint8_t* frame, std::uint64_t now);
+  bool known(const std::uint8_t* frame) const;
+  bool seen(const std::uint8_t* frame);  // Also remembers it.
+  Sender* sender(std::uint64_t node);
+  bool old_boot(const MessageKey&);
+  bool old_message(const MessageKey&);
+  bool done(const MessageKey&);
+  void hear(const MessageKey&, std::uint64_t now);
   Inbound* place(const Packet&, std::uint64_t now);
   Finished& finish(const Inbound&, std::uint64_t now);
   void ack(Finished&, std::uint64_t now);

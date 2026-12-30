@@ -89,6 +89,9 @@ class FrameLink {
   // across an advance is never held up, and the rest draws on a budget that refills with time.
   bool spend(std::uint32_t steps, std::uint64_t now);
   bool team_ready() const { return team_ready_; }
+  // Whether only holders of a team's keys can make the frames this radio accepts. Open mode's keys
+  // are published, so there a frame proves nothing about its sender.
+  bool sealed() const { return window_ != 0; }
   std::uint16_t floor() const { return floor_; }
   std::uint16_t team_epoch() const { return team_epoch_; }
   const crypto::Key& team_chain() const { return team_chain_; }

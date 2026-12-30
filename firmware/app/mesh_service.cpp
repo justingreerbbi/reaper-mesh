@@ -333,7 +333,7 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
       if (control.kind == m::PacketKind::LinkTest || control.kind == m::PacketKind::LinkTestReply)
         link_test_.receive(control, event.signal, now);
       else
-        discovery_.receive(control, now);
+        discovery_.receive(control, now, mesh_.link().sealed());
     } else if (result == m::Received::Proof) {
       m::FrameRoute route{};
       // Forwarded only when it was news, so each radio sends each proof at most once.

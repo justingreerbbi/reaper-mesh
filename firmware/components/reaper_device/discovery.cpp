@@ -165,7 +165,7 @@ DiscoveryResult Discovery::request(const Text<64>& owner, const Text<75>& id, bo
   next_receipt_ = (next_receipt_ + 1) % receipts_.size();
   return query(id, now);
 }
-bool Discovery::observe(const mesh::Packet& packet, std::uint64_t now) {
+bool Discovery::observe(const mesh::Packet& packet, std::uint64_t now, bool sealed) {
   if (generation_ == 0xffffffff)
     return false;
   Peer* slot = nullptr;
@@ -174,17 +174,20 @@ bool Discovery::observe(const mesh::Packet& packet, std::uint64_t now) {
       slot = &p;
       break;
     }
-  if (slot) {
+  if (slot && sealed) {
     if (slot->key.boot == packet.key.boot) {
       if (packet.key.sequence <= slot->key.sequence)
         return false;
     } else {
+      // Boot counters go up, except on a radio that was erased, which starts far from its old one.
+      if (packet.key.boot < slot->key.boot && slot->key.boot - packet.key.boot <= 1u << 20)
+        return false;
       for (const auto& retired : slot->retired)
         if (retired == packet.key.boot)
           return false;
       slot->retired[slot->next_retired++ % 4] = slot->key.boot;
     }
-  } else {
+  } else if (!slot) {
     for (auto& p : peers_)
       if (!p.used) {
         slot = &p;
@@ -206,7 +209,7 @@ bool Discovery::observe(const mesh::Packet& packet, std::uint64_t now) {
   ++generation_;
   return true;
 }
-bool Discovery::receive(const mesh::Packet& packet, std::uint64_t now) {
+bool Discovery::receive(const mesh::Packet& packet, std::uint64_t now, bool sealed) {
   if (!control(packet.kind) || !mesh::valid_packet(packet) || packet.key.origin == node_ ||
       (packet.destination != mesh::kBroadcast && packet.destination != node_))
     return false;
@@ -225,7 +228,7 @@ bool Discovery::receive(const mesh::Packet& packet, std::uint64_t now) {
     for (const auto& peer : peers_)
       if (peer.used && peer.key.origin == packet.key.origin && peer.replied_to == receipt->sequence)
         counted = true;
-    if (observe(packet, now)) {
+    if (observe(packet, now, sealed)) {
       for (auto& peer : peers_)
         if (peer.used && peer.key.origin == packet.key.origin)
           peer.replied_to = receipt->sequence;
@@ -235,7 +238,7 @@ bool Discovery::receive(const mesh::Packet& packet, std::uint64_t now) {
     }
     return false;
   }
-  const bool observed = observe(packet, now);
+  const bool observed = observe(packet, now, sealed);
   if (packet.kind != mesh::PacketKind::Discover || !observed || !allowed_ ||
       !settings_.discovery.respond)
     return observed;

@@ -189,6 +189,15 @@ int main(int argc, char** argv) {
     CHECK(!b.next_tx(65001, no_reply));
     b.receive(control(3, 3, 12, m::PacketKind::Discover), 66000);
     CHECK(b.next_tx(71000, no_reply));
+  } else if (scenario == "forged") {
+    // In Open mode anyone can report as anyone. The next real report must still count.
+    CHECK(a.receive(control(50, 5, 7), 0, false));
+    auto forged = control(50, 0x7fffffff, 0xffffffff);
+    CHECK(a.receive(forged, 1, false));
+    CHECK(a.receive(control(50, 5, 8), 2, false));
+    CHECK(a.count() == 1 && a.peer(0)->seen == 2 && a.peer(0)->key.sequence == 8);
+    // On a team, an earlier session is a recording even if this radio never heard it.
+    CHECK(a.receive(control(51, 5, 1), 3) && !a.receive(control(51, 4, 9), 4));
   } else if (scenario == "policy") {
     auto q = control(3, 3, 1, m::PacketKind::Discover);
     CHECK(b.receive(q, 0));

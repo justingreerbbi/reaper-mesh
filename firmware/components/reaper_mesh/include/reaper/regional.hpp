@@ -30,7 +30,6 @@ std::uint8_t preset_id(const std::uint8_t* name, std::size_t size);
 // Every wait that depends on how long a frame is on air. A full frame takes 86 ms on Fast and
 // 968 ms on Long range.
 struct Timing {
-  std::uint32_t seen_ms = 750;            // An echo of a frame can arrive this long after it.
   std::uint32_t jitter_ms = 100;          // Longest random wait before a relay forwards a frame.
   std::uint32_t gap_slack_ms = 50;        // For polling and the channel check, between fragments.
   std::uint32_t ack_ms = 1000;            // Shortest time between ACKs of one message.
@@ -44,7 +43,7 @@ struct Timing {
   std::uint32_t stalled_ms = 5000;        // Without a new fragment, a message can lose its place.
 };
 inline constexpr Timing kFastTiming{};
-inline constexpr Timing kLongTiming{10000, 200, 150,    4000,  120000, 120000,
+inline constexpr Timing kLongTiming{200, 150,    4000,  120000, 120000,
                                     4000,  6,   180000, 30000, 5000,   20000};
 constexpr const Timing& radio_timing(std::uint8_t id) {
   return id == kFastProfile ? kFastTiming : kLongTiming;

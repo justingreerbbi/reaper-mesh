@@ -22,7 +22,10 @@ class Discovery {
   void policy(const Settings*, bool may_transmit, std::uint64_t now);
   DiscoveryResult request(const Text<64>& owner, const Text<75>& id, bool start, std::uint64_t now);
   DiscoveryResult query(const Text<75>& id, std::uint64_t now) const;
-  bool receive(const mesh::Packet&, std::uint64_t now);
+  // Sealed: only a team member could have sent it, so an older one is a recording. In Open mode
+  // anyone can write any number there, and the newest heard always counts. Otherwise one forged
+  // report could shut a radio's real ones out.
+  bool receive(const mesh::Packet&, std::uint64_t now, bool sealed = true);
   bool next_tx(std::uint64_t now, mesh::Packet&);
   void complete_tx(bool success, std::uint64_t now);
   std::uint64_t flight_deadline() const { return flight_deadline_; }
@@ -69,6 +72,6 @@ class Discovery {
   std::array<Pending, 4> pending_{};
   bool queue(mesh::PacketKind, std::uint64_t destination, const mesh::MessageKey* parent,
              std::uint64_t due, std::uint64_t until);
-  bool observe(const mesh::Packet&, std::uint64_t now);
+  bool observe(const mesh::Packet&, std::uint64_t now, bool sealed);
 };
 }  // namespace reaper::device
