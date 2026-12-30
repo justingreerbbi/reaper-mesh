@@ -10,12 +10,13 @@ limits are. It describes what is built today. The approved plan for the rest is 
 
 ## What protects what
 
-Reaper Mesh has three independent layers. You can use any combination.
+Reaper Mesh has four independent layers. Direct messages are always private. The others are your choice.
 
 | Layer | Protects | Where the keys live | Set it up in |
 | --- | --- | --- | --- |
 | **Team network** | Who can read, send and relay over the radio at all, including discovery and positions | Relay key on the board; team key in the app, loaded into the board's memory | **Device → Radio network** |
 | **Channel encryption** | The text of messages on one channel | Only in the apps. Boards never see channel keys | **Device → Channels** |
+| **Private direct messages** | Messages between two people, always | Only in the apps. Boards never see them | Nothing to set up. To check someone, **Device → Private messages** |
 | **App PIN** | Keys and messages saved in this browser | In this browser | **Device → This app** |
 
 **Open mode** is the alternative to a team: any Reaper Mesh radio can hear and join, and
@@ -81,10 +82,6 @@ Public has no code, because every board already has it and it has no key. Treat 
 - **Public is always open** (D72). Anyone nearby can read it, or everyone on your team if your board uses
   a team network. It can't be given a key. If your app has a Public key from an earlier version, it tells
   you once and sends nothing on Public until you select **Got it**. The key is kept for reading.
-- **Direct messages** travel over Public's channel ID but are not Public. They are encrypted only if your
-  app and the other person's both hold the same old Public key. Otherwise anyone in range can read them. New devices
-  can't get that key. If someone can't read your direct messages, **Remove old key…** on Public's page
-  makes yours unencrypted. For a private conversation, make a channel for the two of you.
 - **A channel keeps one key for life.** If a code leaks or a phone is lost, create a new channel,
   share its code only with the people you keep, and have everyone remove the old channel. The person
   you shut out keeps the messages they already have, and can still use the old channel with anyone
@@ -101,6 +98,36 @@ Public has no code, because every board already has it and it has no key. Treat 
 - Removing a channel from a board keeps its key in the browser, so rejoining restores its
   history. Keys belong to the channel ID, not the slot.
 
+## Direct messages
+
+A direct message can only be read by your app and the other person's (D73). Everyone else on the channel, on
+your team, or holding either radio sees only scrambled bytes. There is nothing to turn on, and no way to send one open.
+
+**How it behaves:**
+
+- Your app makes a pair of keys for each radio you connect. The **private key** stays in the app. The **public
+  key** is sent to the other person's app when you first write to each other.
+- **If their key hasn't arrived,** your message waits in your app, even across a restart, and says
+  *Waiting for Sam's key. Sam needs to open an up-to-date Reaper Mesh app.* It goes out by itself when the key comes, or you
+  can cancel it. **Scan Sam's code** gets the key without the radio.
+- **If a key changes,** sending stops and the app warns you. A new phone or a wiped browser causes this, and so
+  does someone pretending to be them. Ask the person before you choose **Use new key…**, or scan their code.
+- **To be sure who it is,** open **Device → Private messages** and scan each other's code in person. The chat then
+  shows **Verified**. Accepting a changed key removes it.
+- **Reached their radio** means the board has it. **Delivered** means their app opened it, not that they
+  read it. *Sam's app couldn't read this* is a hint that anyone could fake, so it never changes a key.
+- **An open direct message** can still arrive from an older app or a stranger. It is labelled **Not private**. If
+  you already have the sender's key it is hidden until you select **Show**, because it may not be from them.
+- An old Public key opens direct messages it already locked. Nothing is sent with it.
+
+**Using one radio with a phone and a browser:** both need the same private key, or the other person sees your key
+keep changing. The first time you connect, the app asks. On the device that has the key, open **Device →
+Private messages** and select **Show private key…**, then scan it on the other one. Anyone who sees that code can read your
+direct messages, so never photograph or send it.
+
+If you erase an app without copying its key, messages sent to the old key can't be read. The people you write to
+are warned that your key changed.
+
 ## App PIN and local wipe
 
 - **PIN lock** is optional and off by default. Turn it on in **Device → This app** with 4–6
@@ -116,12 +143,18 @@ Public has no code, because every board already has it and it has no key. Treat 
 ## Limits to know
 
 - **Shared keys are shared.** Anyone with a channel key can read every message on it and send
-  messages that look like they came from another member. Direct messages use the channel's key,
-  so they are not private from other key holders.
+  messages that look like they came from another member. Direct messages use each person's own key.
+- **First contact is trusted.** The first key your app sees for a radio is believed. Someone nearby who answers in the
+  other person's place could read and change what you both write, until you scan each other's codes.
+- **A stolen private key** opens recorded messages that were sent to you, and lets the thief write to you as
+  someone else. Making a new key means people see a warning.
+- **Old recordings.** The app remembers the last 2,048 private messages so a recorded one can't be played back to
+  you as new. One older than that could be.
 - **Not forward-secret.** Someone who keeps an old key can read recordings made with it.
   Moving to a new channel protects new messages only.
 - **Metadata shows.** Even encrypted, radios can see that traffic exists, its size and timing.
-  In Open mode, discovery and positions are readable by anyone in range.
+  In Open mode, discovery and positions are readable by anyone in range, and so is which radios
+  send each other direct messages. A team network hides both from people outside the team.
 - **The PIN is a convenience lock.** A 4–6 digit PIN cannot resist offline guessing of copied
   browser storage, and nothing protects an unlocked app from malicious extensions or malware.
 - **The hosted portal's storage belongs to its domain.** Browsers isolate storage by origin, and
@@ -132,6 +165,9 @@ Public has no code, because every board already has it and it has no key. Treat 
   code plugins run in an isolated sandbox (D40).
 
 ## Technical details
+
+The format, limits and codes for private direct messages are in
+[Private direct messages](../reference/messaging.md#private-direct-messages).
 
 ### RME2 message envelope
 

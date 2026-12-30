@@ -42,6 +42,7 @@ The bytes are the same as USB: COBS frames separated by zero bytes, each with a 
 - **Never resend after a lost connection.** The original may have gone out. Recover by query, and treat anything unresolved as unknown.
 - **Show the real outcome.** Message state is `receiving`, `queued`, `transmitted`, `acknowledged`, `failed`, `rejected` or `unknown`. `transmitted` is not delivery, and `acknowledged` means the destination node received it, not that anyone read it.
 - **Encryption stays in the app.** Devices carry ciphertext only and never see keys. See [Security and privacy](security.md).
+- **Never send plain text to one node.** Direct messages use [private messages](../reference/messaging.md#private-direct-messages), and one without a key waits. Keep the private key in the phone's secure store, and never log it or put it in a snapshot.
 
 `packages/agent-core` and `packages/protocol` are the TypeScript implementation the web portal uses, so read them for the exact behavior. `packages/protocol/fixtures/messages-v1.json` lists messages with their exact bytes, to check your own codec against.
 

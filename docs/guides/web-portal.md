@@ -63,8 +63,8 @@ screen.
 - **Channels** come first, then **direct** conversations. A lock marks an encrypted one, and the open
   conversation says who can read it. Search and the All, Channels and Direct filters narrow the list.
 - **Sent messages** show a delivery icon; select one to see its state in words. *Transmitted*
-  is not delivery, and *delivered* means the destination board received it, not that a person
-  read it.
+  is not delivery. For a direct message, *reached their radio* means the destination board received it, and
+  *delivered* means the other person's app opened it, not that they read it.
 - **Copy** and, when it was not confirmed, **Send again** are with the delivery state. Sending again
   makes a new message.
 - A message with an **unknown** outcome has a **Check** button, and is checked once on each
@@ -72,16 +72,17 @@ screen.
 - **Brevity phrases** (Need help, Received, Moving, Holding, At rally, All clear) sit above the
   message box. Press once to arm and again to send. An armed phrase disarms after 3 seconds.
 - **Enter** sends; **Shift+Enter** adds a line. The byte counter appears within 200 bytes of the
-  limit (1,024 bytes, less on an encrypted channel). Drafts are kept per conversation until you
+  limit (1,024 bytes, 963 in a direct message, 947 on an encrypted channel). Drafts are kept per conversation until you
   reload. You can keep typing the next message while the last one is still going to the board.
 - **Order.** Messages are listed in the order this browser learned of them, sent and received
   together.
 - **Deleting** a message or conversation removes it from this browser only; a message already
   queued may still go out. Deleting a *channel* conversation removes the channel from the board
   too. Public cannot be deleted.
-- A direct message uses Public's channel (channel 0). It is encrypted only if this browser has a Public key
-  from an earlier version. You can only message a node that has
-  been heard.
+- **Direct messages are always private** (D73), including phrases and shared map items. If the other person's key
+  hasn't arrived, the message waits with **Cancel**, and **Scan their code** and **Ask again** are above the
+  message box. If their key changed, choose **Use new key…** or **Keep old key** there. See
+  [Direct messages](security.md#direct-messages). You can only message a node that has been heard.
 - An encrypted message that cannot be read says why, and is never shown unless it
   authenticated. An unencrypted message on an encrypted channel is hidden until you select **Show**.
   Messages from before the key stay as they were.
@@ -115,10 +116,11 @@ For everything else, open **Device → Channels**.
   Then it asks you to scan their code.
 - **Public** is permanent and always open: anyone nearby can read it. It has no key or code. If this browser
   has a Public key from an earlier version, Comms asks you to select **Continue…** once before your first
-  message there. Public's page then shows **Old Public key** with **Remove old key…**. Direct messages use that
-  key until you remove it, and messages encrypted with it can no longer be read here afterwards.
+  message there. Public's page then shows **Old Public key** with **Remove old key…**. The key only
+  opens older messages, and ones you have not opened yet can no longer be read here once it is removed.
 
-Codes are `RMCH1` invites and `RMKEY1` key bundles. See [Security and privacy](security.md).
+Codes are `RMCH1` invites and `RMKEY1` key bundles. The scanner also reads a person's `RMID1` code and
+your own `RMPRIV1` private key. See [Security and privacy](security.md).
 
 ## Map
 
@@ -188,6 +190,7 @@ then a list in three groups. The groups say where a setting lives:
 | **On the device** | **General** | Every setting stored on the board, in sections (below) |
 | | **Radio network** | Open mode or a team, adding this radio as a member or relay, and key rotation. See [Security and privacy](security.md#team-networks) |
 | | **Channels** | See [Channels](#channels) |
+| | **Private messages** | Your code for others to scan, scanning theirs, and copying your private key to your other device. See [Direct messages](security.md#direct-messages) |
 | | **Bluetooth** | Start pairing over USB, see the passkey, pair this browser |
 | **This app** | **This app** | Theme, units, coordinate format, bearings in degrees or mils, true or magnetic heading, keeping the screen on, message notifications, your location source (this browser or a USB GPS), Rejoin on load, your devices, PIN lock, erasing local data, and which version this is |
 | | **Plugins** | JSON plugins |

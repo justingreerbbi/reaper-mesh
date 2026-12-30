@@ -140,7 +140,7 @@ apply.
 | **Agent** | Software connected to a node: the web portal or the mobile app |
 | **Portal** | The web app in `agents/web/` |
 | **Channel** | A named messaging group, identified on the air by a 32-bit channel ID |
-| **Direct message** | A message addressed to one node. It is routed to that node, but on a shared channel key it is not private from other key holders |
+| **Direct message** | A message addressed to one node. Only the two people's apps can read it. See [Security and privacy](../guides/security.md#direct-messages) |
 | **Relay** | A node that forwards other nodes' packets |
 | **Team** | A private radio network with its own keys. See [Security and privacy](../guides/security.md) |
 | **Epoch** | One period of a team's keys. Keys move to a new epoch when they rotate |

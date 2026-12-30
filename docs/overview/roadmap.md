@@ -48,7 +48,7 @@ When Google Play approves the Android app, replace its "Coming soon" button on t
 ### Security (D50 steps 3 to 7)
 
 - Background delivery to the mobile app.
-- Device identity and private direct messages.
+- Team identity that vouches for each person's private message key. Private direct messages are built (D73).
 - Full team flows in the portal, including removing a member.
 - Host key and release hardening, then an independent security review.
 

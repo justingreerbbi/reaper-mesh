@@ -22,11 +22,19 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Added:** direct messages are private (D73). Only you and the other person's app can read them, and their app
+  shows that they came from you. Your app makes a key for each radio and swaps it on the first message. If theirs hasn't
+  arrived, your message waits and is never sent open. If someone's key changes, sending stops until you decide.
+  **Device → Private messages** has a code to check each other in person, and copies your key to your second device.
+- **Changed:** a direct message shows **Reached their radio** first, then **Delivered** once their app has opened it.
+- **Changed:** an old Public key no longer encrypts direct messages. It only opens old ones. Open direct
+  messages are labelled **Not private**, and hidden if you already have the sender's key. Someone with an older
+  app can't read your direct messages until they update. No firmware or protocol change. Not tested on hardware.
 - **Added:** a **+** at the top of Comms, with **Create a channel** and **Join with a code** (D72). A new channel shows
   its QR code first, then opens its conversation. A joined one opens its conversation.
 - **Changed:** Public is always open and can't be encrypted (D72). Nobody can create, scan or share a key for it. If you
   have one from an earlier version, the app says so once and sends nothing on Public until you accept. The key is
-  kept, so old messages stay readable, and direct messages still use it. **Remove old key** replaces **Reset Public**.
+  kept, so old messages stay readable. **Remove old key** replaces **Reset Public**.
 - **Removed:** renaming a channel. A channel keeps the name it was created with. None of these three change the firmware or
   the protocol. Not tested on hardware.
 - **Changed:** apps ask before the first unencrypted message on a channel they have no key for, unless you created or

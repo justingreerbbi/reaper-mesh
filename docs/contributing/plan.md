@@ -149,8 +149,9 @@ unless an exception is documented, and **MAY** is optional.
   verified member.)
 - An app that requires encryption MUST fail closed when the key is missing, never fall back to
   plaintext.
-- Direct messages on a shared channel key MUST NOT be described as private or as authenticating
-  the sender.
+- A direct message MUST be encrypted to its recipient's own key and MUST NOT fall back to plaintext or
+  to a channel key (D73). One that arrived any other way MUST NOT be described as private or as
+  authenticating the sender.
 
 ### Discovery and position
 

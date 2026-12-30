@@ -463,7 +463,7 @@ keys and the same frame format, and a radio stays silent until a mode is chosen.
 alert lets a backgrounded mobile app learn of new messages. Amends D16, D24, D33, D34, D45 and D47
 as each step ships, and sets the direction for Q5 and Q10. The new radio format comes before field
 qualification (D37 otherwise stands). An independent security review is still outstanding. See
-[Security architecture](security-architecture.md).
+[Security architecture](security-architecture.md). Direct messages are built (D73).
 
 ### D51. Team setup in the portal before field qualification
 Nov 4 · **Confirmed**. Owner direction: the owner tests through the web app, so team setup cannot wait behind D37, and test tools are not the way to use it. This is an exception to the pause on portal features, like D49. The portal's Radio network page creates or joins a team by an `RMTEAM1` QR code, adds a radio as a member or relay, and reloads the team key when a radio needs it. It needs no firmware change. This first version has no roster, deputies, rotation or member removal, so anyone with the code can join, and removing someone means creating a new team. A missing PIN only shows a warning for now, although D50 calls for requiring one in team mode. See the [web portal guide](../guides/web-portal.md).
@@ -513,8 +513,8 @@ actions beside their section.
 ### D33. Agent-side channel encryption
 Nov 2 · **Adopted**; **superseded in part by [D50](#d50-trusted-device-security-model)** once built:
 radios will hold a relay key and, in memory, a team key, while channel and direct keys stay off radios. XChaCha20-Poly1305 envelopes created in the agent; devices carry
-ciphertext only and never see keys. Direct messages use the channel group key: not pairwise
-private, members can forge, no forward secrecy. A channel without
+ciphertext only and never see keys. Direct messages used the channel group key until D73 gave each
+person their own. A channel without
 a key is plaintext, and one with a key is always encrypted (D69). See [security and privacy](../guides/security.md#channel-encryption).
 
 ### D68. A channel's key is never replaced
@@ -561,7 +561,7 @@ protocol change. The firmware never knew whether Public was encrypted.
   send on it in the clear. A key from an earlier version is kept for reading only. Someone who has one
   is told once, and nothing goes out on Public until they accept. Unencrypted messages the key had hidden
   on Public are shown again. A message that was encrypted is never offered again unencrypted.
-- **Direct messages keep the old key.** They travel on channel ID 0, so a Public key also encrypted them,
+- **Direct messages keep the old key** (replaced by D73, which never sends with it). They travel on channel ID 0, so a Public key also encrypted them,
   and the app cannot take that away without weakening them. So the rule is about a conversation, not a
   channel: Public itself is open, and direct messages behave as before. Two people who both hold the old
   key still write to each other encrypted. Everyone else's direct messages are unencrypted, as they were.
@@ -573,6 +573,32 @@ protocol change. The firmware never knew whether Public was encrypted.
 - **A channel keeps its name.** The web portal's rename is removed, and scanning a code for a channel
   already on the board does not change its name. The name was only ever local to one board, so renaming
   left people with different names for the same channel.
+
+### D73. Direct messages are private, with keys in the apps
+Dec 30 · **Confirmed**. Owner direction: direct messages use a public and a private key and are secure from
+the start, and the keys live in the apps, so a lost radio can't reveal messages. It builds the direct
+message part of [D50](#d50-trusted-device-security-model) before the rest of step 4, with no firmware,
+radio or USB change. It has had no independent security review.
+
+- **One key pair for each radio**, made by the app on first connection. Every app that uses the radio needs the
+  same pair, so the first setup asks about other devices, and the key can be copied by a QR code.
+- **Noise K, as D50 planned.** The version, the kind and both node IDs are bound to each message. The web portal
+  uses libsodium and the mobile app uses `@noble/curves` and `@noble/hashes`. Both pass the published Noise
+  test vectors and read each other's messages.
+- **Never open.** A message without a key waits in the app. There is no way to send it open instead, and the
+  shared sending code refuses plain text to one node. Hardware test tools have a separate, named route.
+- **First key trusted, changes never.** The first key seen for a radio is remembered. A different one stops sending
+  until the person scans the code or accepts it. The weak point is first contact: someone who answers first with
+  a false key is believed until the two people compare codes.
+- **Key traffic is limited**, so a stranger can't use up a radio's airtime. The limits are in
+  [Private direct messages](../reference/messaging.md#private-direct-messages).
+- **The old Public key only reads** direct messages now. An open direct message is labelled **Not private**, or
+  hidden when the sender's key is known.
+- **Delivered has a new meaning.** The radio's acknowledgment shows as **Reached their radio**, and **Delivered**
+  means the other person's app opened the message.
+
+Not chosen: keys on the radio, which would let one radio serve several apps without copying, but would give up
+every message to whoever finds it.
 
 ### D34. Optional browser PIN and local wipe
 Nov 2 · **Confirmed**; [D50](#d50-trusted-device-security-model) will require the PIN in team mode
