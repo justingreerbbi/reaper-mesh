@@ -113,8 +113,9 @@
               </div>
               <h3>Honest delivery</h3>
               <p>
-                Every message shows queued, transmitted, delivered, failed or unknown. Nothing is
-                marked delivered unless the other radio confirmed it.
+                Every message shows its real state, such as queued, transmitted, failed or unknown.
+                A direct message shows “Reached their radio” when the other radio confirms it, then
+                “Delivered” once their app opens it.
               </p>
             </article>
             <article class="card">
@@ -328,7 +329,10 @@
             <li>
               <div class="card">
                 <h3>Their radio confirms</h3>
-                <p>The receiving radio acknowledges it, and your app shows it as delivered.</p>
+                <p>
+                  The receiving radio acknowledges a direct message, and your app shows “Reached
+                  their radio”. It shows “Delivered” once their app opens it.
+                </p>
               </div>
             </li>
           </ol>
