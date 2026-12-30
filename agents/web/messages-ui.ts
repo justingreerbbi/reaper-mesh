@@ -358,6 +358,16 @@ export function preparePublicClear() {
   };
 }
 
+/** Whether encrypted messages sent over Public are still here, such as direct messages. */
+export function publicStillEncrypted() {
+  return hasEncryptedTraffic(
+    current().adapter.connection.inbox.history.filter(
+      m => !messageState?.deleted(receivedKey(mode.value, m)),
+    ),
+    0,
+  );
+}
+
 /** Selects a channel the list may not have yet, since the device's own list arrives later. */
 function selectChannel(channel: number) {
   const select = element<HTMLSelectElement>('message-channel');

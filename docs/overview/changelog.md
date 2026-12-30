@@ -22,6 +22,17 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Fixed:** scanning the right code now fixes a channel whose key in this app doesn't match everyone else's (D70).
+  The app asks first, then sends with the code's key and keeps the old one for reading. **Create a key** no longer
+  appears on a private channel that other people already encrypt. No firmware or protocol change. Not tested on hardware.
+- **Removed:** **Require encryption** and **Remove key** on a channel (D69). A channel with a key is now always
+  encrypted, and unencrypted messages on it are always rejected. Channels where encryption had been turned off
+  are encrypted again after the update. Public keeps the choice it had, and **Reset Public** still makes it
+  unencrypted, including when encrypted direct messages remain. No firmware or protocol change. Not tested on hardware.
+- **Removed:** **Rotate key** on a channel (D68). It changed the key only in the app where it was
+  pressed, so everyone else lost the channel until they scanned a new code. To shut someone out, create a
+  new channel. Channels whose key was already replaced keep working and their history stays readable.
+  Team networks still rotate their own keys. No firmware or protocol change.
 - **Changed:** High power on the Heltec V4 is about +28.7 dBm at the antenna by Heltec's measurements, up from about +22
   (D67). The old cap assumed the amplifier would be overdriven, which its schematic shows is wrong. Medium rises too.
 - **Fixed:** SX1262 boards (both V3s, the V4 and the RAK4631) set the chip's receive-sensitivity patch, check that

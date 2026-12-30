@@ -514,8 +514,36 @@ actions beside their section.
 Nov 2 · **Adopted**; **superseded in part by [D50](#d50-trusted-device-security-model)** once built:
 radios will hold a relay key and, in memory, a team key, while channel and direct keys stay off radios. XChaCha20-Poly1305 envelopes created in the agent; devices carry
 ciphertext only and never see keys. Direct messages use the channel group key: not pairwise
-private, members can forge, no forward secrecy. Plaintext stays the default unless an agent
-requires encryption on a channel. See [security and privacy](../guides/security.md#channel-encryption).
+private, members can forge, no forward secrecy. A channel without
+a key is plaintext, and one with a key is always encrypted (D69). See [security and privacy](../guides/security.md#channel-encryption).
+
+### D68. A channel's key is never replaced
+Dec 29 · **Confirmed**. Owner direction. **Rotate key** is removed from the apps. It replaced the
+key only in the app where it was pressed. Everyone else still had to scan a new code, two people
+rotating at once could not read each other, and a removed member could still send with the old key.
+Shutting someone out means a new channel, which has its own random ID and key. The key number (epoch)
+stays in the `RME2` envelope, `RMKEY1` codes and saved keys, so formats do not change and channels
+whose key was already replaced keep working; new keys are always number 1. Team network rotation
+(D52) is separate and stays.
+
+### D69. A channel with a key is always encrypted
+Dec 29 · **Confirmed**. Owner direction. **Require encryption** and **Remove key** are removed from the
+apps. Turning encryption off sent plain text that other members' apps rejected and strangers could
+read, and showed plain text from anyone as if it came from a member. Every channel with a key is now
+required to be encrypted when its keys load, including where an earlier version had turned that off.
+Public is the exception: an update leaves it as it was, so nobody is cut off, and **Reset Public** is
+the way back to unencrypted. The saved list of encrypted channels stays, because a PIN-locked app
+needs it to know which channels are encrypted before it can read the keys.
+
+### D70. A scanned code can replace a wrong key
+Dec 29 · **Confirmed**. Owner direction. Narrows D68. An app that made its own key for a channel its
+members already encrypt could not read them, and scanning the right code did not help, because both
+keys were number 1. **Create a key** is no longer offered on a private channel known to be encrypted
+by others. When a code's key differs from the one held, the app asks, then sends with the code's key.
+That includes a code with a lower number, with a warning, because an earlier version could replace a
+key in one app alone. The old key is marked `replaced` in the app's saved keys. It still opens
+messages made with it, so saved history stays readable, including any new ones from someone who
+still has that key, but it is never used to send or share. Codes and envelopes do not change.
 
 ### D34. Optional browser PIN and local wipe
 Nov 2 · **Confirmed**; [D50](#d50-trusted-device-security-model) will require the PIN in team mode

@@ -49,7 +49,6 @@ When Google Play approves the Android app, replace its "Coming soon" button on t
 
 - Background delivery to the mobile app.
 - Device identity and private direct messages.
-- Channel key rotation.
 - Full team flows in the portal, including removing a member.
 - Host key and release hardening, then an independent security review.
 
@@ -94,7 +93,7 @@ it never waives a security, hardware or release gate.
 | --- | --- | --- |
 | 1 — Working communications | Supported boards communicate reliably through the Reaper protocol | Relay, range, power-cut and field qualification (above) |
 | 2 — Discovery and field portal | Know who has been heard, where they report being, and message them | GPS (deferred) and the portal work above, after qualification |
-| 3 — Encrypted channels | Apps encrypt; boards route ciphertext without keys. D50 extends this to trusted devices | Channel rotation, the remaining D50 steps and a security review |
+| 3 — Encrypted channels | Apps encrypt; boards route ciphertext without keys. D50 extends this to trusted devices | The remaining D50 steps and a security review |
 | 4 — Device presentation and power | Useful on-device status | Sleep modes and hardware checks |
 
 ## Rules that apply to every phase

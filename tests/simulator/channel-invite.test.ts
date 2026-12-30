@@ -88,8 +88,15 @@ test('an encrypted invite carries the key so another agent decrypts on the same 
 
 test('resetting a channel deletes its keys and requirement and leaves other channels alone', () => {
   const vault = new EncryptionVault(new MemoryStorage());
-  vault.generate(0);
-  vault.generate(0); // a rotated key: every epoch goes
+  // A key an earlier version replaced is kept beside the newer one, and both go.
+  const [older, newer] = [1, 2].map(epoch => {
+    const maker = new EncryptionVault(new MemoryStorage());
+    maker.generate(0);
+    const json = Buffer.from(maker.exportBundle(0).slice(7), 'base64url').toString();
+    return `RMKEY1.${Buffer.from(JSON.stringify({ ...JSON.parse(json), epoch })).toString('base64url')}`;
+  });
+  vault.importBundle(older, 0);
+  vault.importBundle(newer, 0);
   vault.generate(0x9c41e2a7);
   const saved = vault.encrypt('old', 0, 'node-0000001122334455', 'broadcast');
   vault.reset(0);

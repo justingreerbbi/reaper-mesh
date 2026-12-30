@@ -16,7 +16,7 @@ when that changes. Plans belong in the [roadmap](roadmap.md) and release notes i
 | --- | --- |
 | 1 — Working communications | **Complete.** Two boards exchange messages with acknowledgments, and three boards relay on a desk. Relay with separated boards, range and power-cut tests are still open release gates |
 | 2 — Discovery and field portal | **Active.** Discovery and fixed positions work on two boards. GPS is deferred. New portal features wait for field testing |
-| 3 — Encrypted channels | **First version works** on two boards, including recovery from interrupted uploads. Channel key rotation and a security review are open |
+| 3 — Encrypted channels | **First version works** on two boards, including recovery from interrupted uploads. A security review is open |
 | 4 — Device screen and power | **In progress.** Screen pages, buttons, screen settings, battery display and a status LED are built. Sleep modes are not |
 
 ## What works
@@ -31,7 +31,7 @@ when that changes. Plans belong in the [roadmap](roadmap.md) and release notes i
 | Radio | Radio format version 2, SX1262, SX1276 and LR1110 drivers, shared airtime budget, low/medium/high power, T-Beam boost | Direct delivery at every power level, with and without boost; settings kept across a reset | Range, coexistence, measured output power |
 | Channels | 8 slots with 32-bit on-air IDs, QR invites, remove and reset | Joining by invite into different slots; a non-member cannot see or send; channels survive a reset | Relay on a channel; the channel screens in a native browser over USB |
 | Discovery and position | Beacons, manual discovery, rate-limited replies, saved fixed position, opt-in sharing | Two-board discovery, silence when opted out, periodic beacons, position exchange and persistence | Native browser QA of these controls |
-| Channel encryption | XChaCha20-Poly1305 group keys in the app; boards carry ciphertext only | Encrypted direct messages both ways; faults during upload never resend, duplicate or leak plaintext | Restart during transmit, real cable pull, rotation over the air, relay, security review |
+| Channel encryption | XChaCha20-Poly1305 group keys in the app; boards carry ciphertext only | Encrypted direct messages both ways; faults during upload never resend, duplicate or leak plaintext | Restart during transmit, real cable pull, relay, security review |
 | Team networks | Open mode or a team; relay key stored, team key in memory; automatic key rotation with epoch proofs | Team membership, wrong-key and other-network rejection, restart behavior, and rotation on two boards and through a relay on a desk; set up and rotated through the portal by the owner | Rotation after the interval actually elapses, power cut during a key change, key changes over Bluetooth, security review |
 | Bluetooth | Physical-access pairing, LE Secure Connections only, four paired devices, Web Bluetooth in the portal | Pairing, connecting, messaging and reconnecting after a firmware install, from the portal (owner-reported) | A wrong passkey; effect on LoRa timing. Phone results belong to the mobile app's repository |
 | Device screen, buttons and LED | Startup screen, pages, button gestures, screen timeout, wake on message, battery display, status LED (off by default) | Confirmed by the owner on the Heltec V3 and T-Beam; settings round trip and persist over USB | Heltec battery voltage against a meter; the LED toggle in a native browser |
@@ -126,7 +126,7 @@ three board builds, and passed on `main` at `31abc1b`, which the site deploys on
 - EU transmission and other boards. The Heltec V4's full 28 dBm amplifier output (D64).
 - Signed releases, automatic rollback and a published support policy.
 - The rest of the security model (D50): rekeying and relay status (step 2b), background
-  delivery in the mobile app (3), private direct messages (4), channel rotation (5), full team
+  delivery in the mobile app (3), private direct messages (4), signed senders (5), full team
   flows (6) and host key and release hardening (7). See
   [Security architecture](../contributing/security-architecture.md). No independent security
   review has started.

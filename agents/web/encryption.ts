@@ -16,7 +16,16 @@ const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 await sodium.ready;
 
-type KeyRecord = { channel: number; keyId: string; epoch: number; keyHex: string };
+/** `replaced` marks a key a scanned code took over from. It still opens messages but never sends (D70). */
+type KeyRecord = {
+  channel: number;
+  keyId: string;
+  epoch: number;
+  keyHex: string;
+  replaced?: true;
+};
+/** How a scanned key compares with the one a channel sends with here. */
+export type KeyMatch = 'none' | 'same' | 'newer' | 'older' | 'different';
 export type TeamRole = 'member' | 'relay';
 type TeamRadio = { role: TeamRole; deviceKey: string };
 type TeamRecord = TeamKeys & { radios: Record<string, TeamRadio>; advancedAt: number };
@@ -91,6 +100,13 @@ function aad(header: Uint8Array, channel: number, sender: string, destination: s
 function validateChannel(channel: number) {
   if (!Number.isInteger(channel) || channel < 0 || channel >= 0xffffffff)
     throw new Error('invalid channel');
+}
+
+/** The key a channel sends with: the highest number among those no scanned code has replaced. */
+function currentKey(keys: readonly KeyRecord[], channel: number) {
+  return keys
+    .filter(key => key.channel === channel && !key.replaced)
+    .sort((a, b) => b.epoch - a.epoch)[0];
 }
 
 /** Agent-only channel key vault, keyed by channel ID. The device sees only the RME2 envelope. */
@@ -180,6 +196,7 @@ export class EncryptionVault {
         throw new Error('Encryption policy is malformed; it was preserved and sending is blocked.');
       }
     }
+    this.#requireKeyed();
   }
   get protected() {
     return this.#exists && !this.#unprotected;
@@ -266,10 +283,6 @@ export class EncryptionVault {
       throw error;
     }
   }
-  /** The channel's current key generation, which goes up each time its key is rotated. */
-  epoch(channel: number) {
-    return this.#current(channel)?.epoch;
-  }
   unlock(passphrase: string, confirmation?: string) {
     if (!this.#writable())
       throw new Error('This tab is read-only; open the device-owning tab to manage keys.');
@@ -329,6 +342,7 @@ export class EncryptionVault {
       sodium.memzero(key);
       throw new Error('Incorrect passphrase or damaged key vault.');
     }
+    this.#requireKeyed();
   }
   /** Re-encrypt all existing keys with the app PIN without discarding history. */
   setPin(pin: string, confirmation: string) {
@@ -378,14 +392,12 @@ export class EncryptionVault {
     this.#unprotected = false;
   }
 
+  /** Creates the key for a channel that has none. Only a scanned code replaces a key (D68, D70). */
   generate(channel: number) {
     validateChannel(channel);
     this.#assertUnlocked();
-    const epoch =
-      this.#keys
-        .filter(key => key.channel === channel)
-        .reduce((max, key) => Math.max(max, key.epoch), 0) + 1;
-    if (epoch > 0xffffffff) throw new Error('Channel key epoch is exhausted.');
+    if (this.#current(channel)) throw new Error('This channel already has a key.');
+    const epoch = 1;
     const raw = sodium.randombytes_buf(32),
       record = {
         channel,
@@ -411,12 +423,6 @@ export class EncryptionVault {
       throw error;
     }
   }
-  setRequired(channel: number, required: boolean) {
-    validateChannel(channel);
-    if (required && !this.#current(channel))
-      throw new Error('Generate or import a channel key before requiring encryption.');
-    this.#setPolicy(channel, required);
-  }
   exportBundle(channel: number) {
     const key = this.#current(channel);
     if (!key) throw new Error('No channel key is available.');
@@ -429,7 +435,19 @@ export class EncryptionVault {
     });
     return `RMKEY1.${sodium.to_base64(textEncoder.encode(bundle), sodium.base64_variants.URLSAFE_NO_PADDING)}`;
   }
-  importBundle(bundle: string, channel: number) {
+  /** How a code's key compares with the one this channel sends with, to ask before replacing it. */
+  keyMatch(bundle: string, channel: number): KeyMatch {
+    const { keyId, epoch } = parseKeyBundle(bundle);
+    const held = this.#current(channel);
+    if (!held) return 'none';
+    if (held.keyId === keyId && held.epoch === epoch) return 'same';
+    return epoch > held.epoch ? 'newer' : epoch < held.epoch ? 'older' : 'different';
+  }
+  /**
+   * Saves a code's key and sends with it from now on. A key that isn't newer than the one held needs
+   * `replace`, which means the person was asked. The key it takes over from stays for reading only.
+   */
+  importBundle(bundle: string, channel: number, replace = false) {
     validateChannel(channel);
     this.#assertUnlocked();
     if (!bundle.startsWith('RMKEY1.')) throw new Error('Key transfer must start with RMKEY1.');
@@ -462,18 +480,25 @@ export class EncryptionVault {
     };
     sodium.memzero(key);
     this.#validateKey(record);
+    const match = this.keyMatch(bundle, channel);
+    if (!replace && (match === 'different' || match === 'older'))
+      throw new Error('This channel already has a different key.');
     this.#addKey(record);
   }
-  /** Saves a key and requires encryption on its channel, or leaves everything as it was. */
+  /** Saves a key as its channel's current one and requires encryption, or leaves all as it was. */
   #addKey(record: KeyRecord) {
     const prior = this.#keys;
-    const known = prior.some(
-      item =>
-        item.channel === record.channel &&
-        item.epoch === record.epoch &&
-        item.keyId === record.keyId,
+    const isRecord = (item: KeyRecord) =>
+      item.channel === record.channel && item.epoch === record.epoch && item.keyId === record.keyId;
+    const next = prior.map(item =>
+      item.channel !== record.channel
+        ? item
+        : isRecord(item)
+          ? record
+          : { ...item, replaced: true as const },
     );
-    if (!known) this.#keys = this.#withRoom([...prior, record]);
+    if (!prior.some(isRecord)) next.push(record);
+    this.#keys = this.#withRoom(next);
     try {
       this.#save();
       this.#setPolicy(record.channel, true);
@@ -484,13 +509,11 @@ export class EncryptionVault {
   }
   /** The keys within the limit, giving up the oldest generations that have been replaced. */
   #withRoom(keys: readonly KeyRecord[]) {
-    const newest = new Map<number, KeyRecord>();
-    for (const key of keys) {
-      const held = newest.get(key.channel);
-      if (!held || key.epoch > held.epoch) newest.set(key.channel, key);
-    }
+    const current = new Set(
+      [...new Set(keys.map(key => key.channel))].map(channel => currentKey(keys, channel)),
+    );
     let excess = keys.length - MAX_KEYS;
-    const kept = keys.filter(key => newest.get(key.channel) === key || excess-- <= 0);
+    const kept = keys.filter(key => current.has(key) || excess-- <= 0);
     if (kept.length > MAX_KEYS)
       throw new Error(
         `This browser already holds keys for ${MAX_KEYS} channels. Remove one you no longer use.`,
@@ -661,7 +684,7 @@ export class EncryptionVault {
     this.#seen = new Map(record.seen);
   }
   #current(channel: number) {
-    return this.#keys.filter(key => key.channel === channel).sort((a, b) => b.epoch - a.epoch)[0];
+    return currentKey(this.#keys, channel);
   }
   #validateKey(key: KeyRecord) {
     if (
@@ -682,11 +705,30 @@ export class EncryptionVault {
     const next = new Set(this.#policies);
     if (required) next.add(channel);
     else next.delete(channel);
+    this.#savePolicies(next);
+    this.#policies = next;
+  }
+  #savePolicies(policies: Set<number>) {
     this.#storage.setItem(
       ENCRYPTION_POLICY_KEY,
-      JSON.stringify({ version: 1, required: [...next].sort((a, b) => a - b) }),
+      JSON.stringify({ version: 1, required: [...policies].sort((a, b) => a - b) }),
     );
+  }
+  /**
+   * A channel with a key is always encrypted (D69), but earlier versions could turn that off. It comes
+   * back on once the keys are readable. Public is left as it was, so an update can't cut anyone off it.
+   */
+  #requireKeyed() {
+    const next = new Set(this.#policies);
+    for (const { channel } of this.#keys) if (channel !== 0) next.add(channel);
+    if (next.size === this.#policies.size) return;
     this.#policies = next;
+    if (!this.#writable()) return;
+    try {
+      this.#savePolicies(next);
+    } catch {
+      // Still enforced here, and worked out again the next time the keys load.
+    }
   }
   #derive(passphrase: string, salt: Uint8Array) {
     return sodium.crypto_pwhash(
