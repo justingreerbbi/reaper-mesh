@@ -22,6 +22,14 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Added:** Public can send and receive on Meshtastic's and MeshCore's default public channels, on the Heltec
+  V4 (D75). It is off by default. Turning it on warns that you may miss messages. Settings record 10.
+- **Changed:** Long range frames start with a longer preamble on every board, so a full frame takes 968 ms instead
+  of 903.
+- **Verified:** on the Heltec V4 (December 30), side by side at low power. With Meshtastic 2.8.4 on the T-Beam, 19
+  of 20 messages arrived at the V4 and 20 of 20 at the T-Beam. With MeshCore it was 20 of 20 both ways.
+  RESULT
+- **Not verified:** range with the switch on, busy networks, and the phone app.
 - **Added:** direct messages are private (D73). Only you and the other person's app can read them, and their app
   shows that they came from you. Your app makes a key for each radio and swaps it on the first message. If theirs hasn't
   arrived, your message waits and is never sent open. If someone's key changes, sending stops until you decide.

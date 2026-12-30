@@ -143,3 +143,29 @@ RSSI is dBm + 200 and SNR is quarter-decibels + 128, as over [USB](protocol.md#l
   for the answer alone). It drops a test it cannot answer soon.
 - **Nothing is repeated.** The tester waits for one answer, about 1.4 seconds on Fast and 3.2 on Long
   range, then reports the test as lost. A radio change cancels a test and an owed answer.
+
+## Public with other networks
+
+A Heltec V4 with `otherNetworks` on shares its radio between three networks (D75). It works only on Long range in
+Open mode. The frames above do not change, and the other networks' frames use those projects' own formats.
+
+| | Reaper Mesh, Long range | Meshtastic, Long Fast | MeshCore, USA/Canada |
+| --- | ---: | ---: | ---: |
+| Frequency | 915.000 MHz | 906.875 MHz | 910.525 MHz |
+| Bandwidth | 500 kHz | 250 kHz | 62.5 kHz |
+| Spreading factor | 11 | 11 | 7 |
+| Preamble | 24 symbols | 16 symbols | 32 symbols |
+| Sync word | 0x52 | 0x2B | 0x12 |
+
+- **Listening.** The radio checks for LoRa activity on each network in turn and starts receiving when it finds some.
+  A round takes about 50 ms, which is less than each network's preamble. If no message follows, it moves on.
+- **Sending.** A Public message goes out on Reaper Mesh first, then once on each other network. All of it counts
+  against the same airtime budget. The radio listens before each one, and gives up on one after 60 seconds.
+- **Names.** The device's name goes with each message. MeshCore carries it in the text. On Meshtastic it is a separate
+  frame, sent before a message at most every three hours, so a receiver that missed it shows a number instead.
+- **Length.** MeshCore holds 160 bytes with the name. The apps limit Public to that while the switch is on, and a
+  longer text from another board is shortened and ends in "…".
+- **Not passed on.** A board does not relay these messages, to Reaper boards or on their own networks.
+- **Keys.** Both networks publish the key of their default channel, so nothing sent there is private.
+
+Both projects can change their defaults. The values were checked on December 30, 2026.

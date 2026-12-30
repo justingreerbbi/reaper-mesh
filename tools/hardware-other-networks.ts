@@ -70,6 +70,12 @@ async function broadcast(board: Board, text: string) {
   );
   assert.equal(state(), 'transmitted', `"${text}" was not sent`);
 }
+/** Frames the radio has received since it started, from a status read after this call. */
+async function framesHeard(board: Board) {
+  const old = board.connection.radioInfo;
+  await waitFor(() => !!board.connection.radioInfo && board.connection.radioInfo !== old, 'Status');
+  return board.connection.radioInfo!.received;
+}
 function report(label: string, wanted: readonly string[], texts: readonly string[]) {
   const missed = wanted.filter(text => !texts.some(heard => heard.includes(text)));
   const repeats = wanted.filter(text => texts.filter(heard => heard.includes(text)).length > 1);
@@ -113,12 +119,18 @@ try {
       await save(v4, { ...base, otherNetworks });
       await ready(v4);
       const wanted = numbered(otherNetworks ? 'n' : 'f');
+      const before = await framesHeard(v4);
       for (const text of wanted) {
         await broadcast(peer, text);
         await gap(1500);
       }
       await sleep(5000);
       report(`Reaper to V4, switch ${otherNetworks ? 'on' : 'off'}`, wanted, v4Texts());
+      // The inbox takes about 8 messages every 2 minutes, so what the radio itself heard is the
+      // measure here. It includes frames from any other Reaper board nearby.
+      console.log(
+        JSON.stringify({ sent: count, framesHeardByRadio: (await framesHeard(v4)) - before }),
+      );
     }
   } else {
     await save(v4, { ...base, otherNetworks: true });

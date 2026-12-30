@@ -80,6 +80,9 @@ Public has no code, because every board already has it and it has no key. Treat 
   hides unencrypted ones that arrive after the key, until you select **Show**.
 - **Public is always open** (D72). Anyone nearby can read it, or everyone on your team if your board uses
   a team network. It can't be given a key.
+- **Public can reach Meshtastic and MeshCore** (D75), on a Heltec V4 with the switch on. Then strangers can read
+  what you send there with your device's name, and may copy it to the internet. Names on messages from those
+  networks are not checked: anyone can use any name. Private channels and direct messages never go there.
 - **A channel keeps one key for life.** If a code leaks or a phone is lost, create a new channel,
   share its code only with the people you keep, and have everyone remove the old channel. The person
   you shut out keeps the messages they already have, and can still use the old channel with anyone

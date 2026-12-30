@@ -34,7 +34,8 @@ Resolved: Q2 → D6 (Apache-2.0), Q4 → D38 (keep TLV), Q6 → D40 (sandboxed c
 
 ### D1. Independent protocol
 Nov 1 · **Confirmed**. Reaper Mesh uses its own documented protocol. Meshtastic is a functional
-reference only: no interoperability and no copied code.
+reference only: no copied code, and no interoperability beyond Public on the boards that support it
+([D75](#d75-public-with-meshtastic-and-meshcore)).
 
 ### D2. One monorepo
 Nov 1 · **Adopted**. Firmware, protocol schema, agent core and agents live in one repository.
@@ -591,6 +592,29 @@ radio or USB change. It has had no independent security review.
 
 Not chosen: keys on the radio, which would let one radio serve several apps without copying, but would give up
 every message to whoever finds it.
+
+### D75. Public with Meshtastic and MeshCore
+Dec 30 · **Confirmed**. Owner request; amends [D1](#d1-independent-protocol). A board can use Public on the
+default public channels of Meshtastic (Long Fast) and MeshCore, to send and to receive. It is a courtesy, so
+it is off by default, and turning it on warns that messages can be missed.
+
+- **Public only.** Private channels, direct messages, positions and discovery stay on Reaper Mesh. So does
+  Public on a team's network.
+- **Taking turns.** There is one radio. It checks each network for a moment in turn and stays when it hears a
+  message starting. While it receives or sends on one network, it is deaf to the others.
+- **A longer start on every Long range frame.** The preamble grew from 8 to 24 symbols on every board, so a board
+  taking turns has time to notice a Reaper frame. A full frame takes 968 ms instead of 903.
+- **Why firmware.** An app cannot retune a radio within milliseconds, and the board has to hear with no app
+  attached (D41).
+- **Heltec WiFi LoRa 32 V4 only**, on Long range. The other boards have no switch yet.
+- **Not trusted.** The board gives such messages a sender of their own, `meshtastic-` or `meshcore-` and eight
+  digits, and the apps show which network it was. Nobody has checked the name: anyone there can use any name.
+- **No copied code.** The Meshtastic part is written from its public documentation, because its code is GPL.
+
+Not chosen: turning it on by default, which would cost every board messages of its own. Open: passing these
+messages on to boards without the switch. Not planned: joining Meshtastic to MeshCore, or repeating for MeshCore.
+
+Details: [Public with other networks](../reference/radio-protocol.md#public-with-other-networks).
 
 ### D74. Encryption assumes a new system
 Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not

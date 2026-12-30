@@ -30,6 +30,7 @@ versions a build can read (see [Persistence](persistence.md)).
 | `v0.11.0` | 1–8 | Adds `ledEnabled` (feature bit 17) in record 8. Board-local, so it shares traffic with `v0.10.0` |
 | `v0.11.1` | 1–8 | The LED defaults off, and record 8 now means on. A `v0.11.0` board with the LED on and no record 8 reads as off |
 | `v0.13.0` | 1–9 | **Breaking.** Boards move to the Long range preset once and cannot hear boards on earlier firmware (D66). Record 9. Adds the preset choice (feature bit 18) and link tests (bit 19). Update the apps before the boards: an older app shows no radio settings on a Long range board |
+| Next release | 1–10 | Adds `otherNetworks` (feature bit 20) in record 10, and `time` on `sync` (D75). Long range frames start with a longer preamble |
 
 ## Rules
 

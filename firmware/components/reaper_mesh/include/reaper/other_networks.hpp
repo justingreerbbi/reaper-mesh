@@ -8,7 +8,7 @@
 // text on each network's default public channel, in that network's own format. Both keys are
 // published by those projects, so nothing here is private. The Meshtastic format is written from
 // its public documentation and protocol definitions; the MeshCore format follows its MIT-licensed
-// source (NOTICE).
+// source (docs/contributing/third-party-notices.md).
 namespace reaper::mesh {
 enum class Net : std::uint8_t { Reaper = 0, Meshtastic = 1, MeshCore = 2 };
 inline constexpr std::size_t kNetCount = 3, kMaxOtherBytes = 255;
