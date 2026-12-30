@@ -5,7 +5,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-27591A?style=flat-square&labelColor=0c0e0b" alt="License: Apache 2.0"></a>
   <a href="https://github.com/justingreerbbi/reaper-mesh/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/justingreerbbi/reaper-mesh/checks.yml?branch=main&style=flat-square&labelColor=0c0e0b&label=checks" alt="Checks"></a>
-  <a href="docs/overview/changelog.md"><img src="https://img.shields.io/badge/firmware-v0.13.1-27591A?style=flat-square&labelColor=0c0e0b" alt="Firmware v0.13.1"></a>
+  <a href="docs/overview/changelog.md"><img src="https://img.shields.io/badge/firmware-v0.14.0-27591A?style=flat-square&labelColor=0c0e0b" alt="Firmware v0.14.0"></a>
   <a href="docs/overview/status.md"><img src="https://img.shields.io/badge/status-prototype-B57A1E?style=flat-square&labelColor=0c0e0b" alt="Status: prototype"></a>
 </p>
 
@@ -115,6 +115,7 @@ picture, in plain language, is in **[How Reaper Mesh works](docs/overview/how-it
 | ✅ | **Bluetooth and USB** | Pair a phone or browser with a passkey shown on the radio |
 | ✅ | **On-device screen** | Status pages, button controls, battery and a status light |
 | 🧪 | **Public with Meshtastic and MeshCore** | Optional, on the Heltec V4, and off by default. [What it does and what it costs](docs/guides/meshtastic-and-meshcore.md) |
+| 🧪 | **Hidden headers and signatures** | Strangers can't see who writes to whom, and private channels show who really wrote a message. [What strangers can see](docs/guides/security.md#what-strangers-can-see) |
 | 🧪 | **Private location sharing** | Share where you are, encrypted, with people and private channels you choose |
 | 🧪 | **Desktop app** | The web app and installer for macOS, Windows and Linux. [Get it](docs/guides/desktop-app.md) |
 | 🧪 | **Relaying through a third radio** | Passes with three radios on a desk; separated radios next |
