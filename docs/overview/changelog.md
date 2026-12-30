@@ -22,6 +22,8 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+## v0.14.0 — December 30, 2026
+
 - **Breaking:** the radio format is now version 3 (D77). **Update every radio, and the apps first.** Radios on earlier
   firmware can't hear updated ones. Open mode is kept, but a team has to be added to each radio again.
 - **Added:** strangers can no longer see who writes on your private channels, which channel it is, or who your direct

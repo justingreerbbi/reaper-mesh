@@ -96,7 +96,7 @@ that reads only records 1–8 fails closed on a record 9 after a downgrade, with
 
 ## Other networks record 10
 
-Record 10 (D75, next release) has the record 9 layout. Its LED byte now holds two switches: 1 for the LED and 2
+Record 10 (D75, `v0.14.0`) has the record 9 layout. Its LED byte now holds two switches: 1 for the LED and 2
 for Public with other networks. Readers accept records 1–10. Earlier records load with the other networks off.
 Firmware that reads only records 1–9 fails closed on a record 10 after a downgrade, without erasing it.
 

@@ -58,7 +58,7 @@ Radio/channel policy changes share the device's atomic revision/receipt rules. A
 
 ## Persistent record migration
 
-Record 10 (next release) stores the switch for [Public with other networks](radio-protocol.md#public-with-other-networks); see [persistence](persistence.md#other-networks-record-10).
+Record 10 (`v0.14.0`) stores the switch for [Public with other networks](radio-protocol.md#public-with-other-networks); see [persistence](persistence.md#other-networks-record-10).
 
 Record 9 (`v0.13.0`) moves every board to Long range once; see [persistence](persistence.md#radio-preset-record-9). Record 7 (`v0.4.0`) stores the level and boost in the existing power byte; see [persistence](persistence.md#transmit-power-levels-record-7). Record 6 (`v0.3.0`) keeps the record 5 layout and adds the eight slot channel IDs (32 bytes, little-endian) before the CRC; see [persistence](persistence.md#channel-ids-record-6).
 
