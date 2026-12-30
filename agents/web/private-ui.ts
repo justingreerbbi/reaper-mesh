@@ -2,7 +2,6 @@
 // notices above a direct conversation, and the two codes. The rules are in agent-core.
 import type { SerialAdapter } from '../../packages/agent-core/serial.ts';
 import {
-  access,
   app,
   current,
   currentPrivate,
