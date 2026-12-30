@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { InboxReader, MAX_RECEIVED_HISTORY } from '../../packages/agent-core/inbox.ts';
+import {
+  INBOX_RETRY_MS,
+  InboxReader,
+  MAX_RECEIVED_HISTORY,
+} from '../../packages/agent-core/inbox.ts';
 import type { Message } from '../../packages/protocol/messages.ts';
 const context = { device: 'node-A', boot: 'boot-A', session: 1 };
 function head(reader: InboxReader, oldest: number, latest: number, now = 0) {
@@ -79,6 +83,7 @@ test('inbox reconnect restarts partial retrieval and rejects stale request/sessi
 });
 test('inbox detects retention gaps and refreshes a missing item without resetting config', () => {
   const reader = new InboxReader();
+  reader.restoreSeen([{ device: 'node-A', boot: 'boot-A', sequence: 4 }]);
   head(reader, 10, 17);
   assert.equal(reader.gap, true);
   const query = reader.tick(0, context)!;
@@ -92,16 +97,88 @@ test('inbox detects retention gaps and refreshes a missing item without resettin
   assert.equal(reader.tick(499, context), undefined);
   assert.equal(reader.tick(500, context)?.type, 'inboxQuery');
 });
-test('inbox read retries are bounded and do not execute commands', () => {
+/** Reads one message, from the head to its only part. */
+function readOne(reader: InboxReader, sequence: number, now: number) {
+  const query = reader.tick(now, context)!;
+  assert.equal(query.type, 'inboxRead');
+  reader.receive(1, item(query.request, sequence, 0, 1, '6869'), now);
+}
+test('only messages this app could have read count as missed, across a restart of the app', () => {
+  // What a device dropped before this app ever read from it was not this app's to miss.
+  const reader = new InboxReader();
+  head(reader, 10, 10);
+  assert.equal(reader.gap, false);
+  readOne(reader, 10, 0);
+  const seen = JSON.parse(JSON.stringify(reader.exportSeen()));
+  assert.deepEqual(seen, [{ device: 'node-A', boot: 'boot-A', sequence: 10 }]);
+
+  const caughtUp = new InboxReader();
+  caughtUp.restoreSeen(seen);
+  head(caughtUp, 11, 18);
+  assert.equal(caughtUp.gap, false);
+
+  const missed = new InboxReader();
+  missed.restoreSeen(seen);
+  head(missed, 12, 19);
+  assert.equal(missed.gap, true);
+  missed.clearGap();
+  assert.equal(missed.gap, false);
+
+  // The device restarted: nothing is lost while it still has its first message.
+  for (const [oldest, gap] of [
+    [1, false],
+    [3, true],
+  ] as const) {
+    const restarted = new InboxReader();
+    restarted.restoreSeen([{ device: 'node-A', boot: 'boot-0', sequence: 30 }]);
+    head(restarted, oldest, 8);
+    assert.equal(restarted.gap, gap);
+  }
+  assert.throws(() => new InboxReader().restoreSeen([{ device: 'node-A', boot: 'b' }]));
+});
+test('messages the device already had are marked late, and ones that arrive while linked are not', () => {
+  const reader = new InboxReader();
+  head(reader, 1, 1);
+  readOne(reader, 1, 0);
+  head(reader, 1, 2, 2000);
+  readOne(reader, 2, 2000);
+  assert.deepEqual(
+    reader.history.map(row => row.late),
+    [true, undefined],
+  );
+  const restored = new InboxReader();
+  restored.restoreHistory(JSON.parse(JSON.stringify(reader.history)));
+  assert.deepEqual(restored.history, reader.history);
+});
+test('inbox reads are bounded, then tried again by themselves without executing commands', () => {
   const reader = new InboxReader();
   const query = reader.tick(0, context);
   assert.deepEqual(reader.tick(1000, context), query);
   assert.deepEqual(reader.tick(2000, context), query);
   assert.equal(reader.tick(3000, context), undefined);
-  assert.match(reader.error!, /timed out/);
-  assert.equal(reader.tick(9999, context), undefined);
-  assert.equal(reader.tick(10000, { ...context, session: 2 })?.type, 'inboxQuery');
+  assert.match(reader.error!, /not answering/);
+  const retry = 3000 + INBOX_RETRY_MS;
+  assert.equal(reader.tick(retry - 1, context), undefined);
+  const again = reader.tick(retry, context)!;
+  assert.equal(again.type, 'inboxQuery');
+  assert.match(reader.error!, /not answering/);
+  // The device answers, so the message that waited is read in the same session.
+  reader.receive(
+    1,
+    {
+      type: 'inboxHead',
+      link: 'link',
+      boot: 'boot-A',
+      request: again.request,
+      oldest: 1,
+      latest: 1,
+    },
+    retry,
+  );
   assert.equal(reader.error, undefined);
+  readOne(reader, 1, retry);
+  assert.equal(reader.history.length, 1);
+  assert.equal(reader.tick(retry + 1, { ...context, session: 2 })?.type, 'inboxQuery');
 });
 test('inbox rejects malformed heads and keeps reading past bytes that are not text', () => {
   const reader = new InboxReader();

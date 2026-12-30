@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Discovery } from '../../packages/agent-core/discovery.ts';
+import { Discovery, NODES_RETRY_MS } from '../../packages/agent-core/discovery.ts';
 const context = { device: 'node-A', boot: 'boot-A', session: 1 };
 test('discovery sends one mutation and only queries afterward, with a fixed observation deadline', () => {
   const agent = new Discovery('owner');
@@ -115,6 +115,33 @@ test('node snapshots commit atomically, restart on generation change, and reject
   agent.tick(2006, { ...context, device: 'other', session: 2 });
   assert.equal(agent.nodes.length, 0);
 });
+test('exhausted node reads start again by themselves in the same session', () => {
+  const agent = new Discovery('owner');
+  for (const now of [0, 1000, 2000]) assert.equal(agent.tick(now, context)[0].type, 'nodeQuery');
+  assert.deepEqual(agent.tick(3000, context), []);
+  assert.match(agent.error!, /not answering/);
+  assert.deepEqual(agent.tick(2999 + NODES_RETRY_MS, context), []);
+  const next = agent.tick(3000 + NODES_RETRY_MS, context)[0];
+  if (next.type !== 'nodeQuery') throw new Error();
+  assert.equal(next.generation, 0);
+  assert.equal(next.cursor, 0);
+  assert.match(agent.error!, /not answering/);
+  agent.receive(
+    1,
+    {
+      type: 'nodeReply',
+      link: 'l',
+      boot: 'boot-A',
+      request: next.request,
+      generation: 0,
+      cursor: 0,
+      total: 0,
+      state: 'head',
+    },
+    3001 + NODES_RETRY_MS,
+  );
+  assert.equal(agent.error, undefined);
+});
 test('exhausted node reads recover on reconnect using a new snapshot and no mutation replay', () => {
   const agent = new Discovery('owner');
   const first = agent.tick(0, context)[0];
@@ -122,7 +149,7 @@ test('exhausted node reads recover on reconnect using a new snapshot and no muta
   assert.equal(agent.tick(1000, context)[0].type, 'nodeQuery');
   assert.equal(agent.tick(2000, context)[0].type, 'nodeQuery');
   assert.deepEqual(agent.tick(3000, context), []);
-  assert.match(agent.error!, /reconnect/);
+  assert.match(agent.error!, /not answering/);
   agent.tick(3001);
   const next = agent.tick(3002, { ...context, session: 2 })[0];
   assert.equal(agent.error, undefined);
