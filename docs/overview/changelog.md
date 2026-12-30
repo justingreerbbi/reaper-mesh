@@ -22,6 +22,16 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Added:** a [comparison](comparison.md) with Meshtastic and MeshCore, here and at <https://reapermesh.com/compare/>, that
+  shows what each one has and doesn't have.
+- **Added:** guides for [private direct messages](../guides/direct-messages.md), [teams](../guides/teams.md),
+  [sharing your location](../guides/sharing-location.md), [the map](../guides/map.md), [range](../guides/range.md) and
+  [troubleshooting](../guides/troubleshooting.md), a list of every [feature](features.md), and
+  [common questions](faq.md).
+- **Changed:** the phone pictures show the current app, with made-up people and places.
+- **Fixed:** the docs and website say that the App Store version is older than the firmware, that the desktop app has no
+  download yet, and that the phone app's code is not public.
+
 ## v0.14.0 — December 30, 2026
 
 - **Breaking:** the radio format is now version 3 (D77). **Update every radio, and the apps first.** Radios on earlier

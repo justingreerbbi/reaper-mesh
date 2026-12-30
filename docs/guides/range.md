@@ -1,0 +1,66 @@
+# Get more range
+
+LoRa radio works best when the two antennas can "see" each other. Where you put the radio matters more than any
+setting. Try these in order.
+
+## 1. Put it higher and in the open
+
+- Get above what's in the way: a hill, a roof, an upstairs window.
+- Hold the radio away from your body, and out of a pocket or metal box.
+- In a car, put the antenna outside. Metal and coated glass block a lot of the signal.
+- Keep the antenna upright, the same way as the other person's.
+
+## 2. Use a proper 915 MHz antenna
+
+The small antenna in the box is often the weakest part. Check that yours is made for **915 MHz**, and that it is screwed on
+all the way. Never send without one, because that can damage the radio.
+
+## 3. Check the settings
+
+| Setting | Choose | Why |
+| --- | --- | --- |
+| **Range** | **Long range** | It reaches much farther than Fast, but messages take longer. Everyone in the group needs the same one |
+| **Transmit power** | **High** | This is the default. Your board's [page](../boards/README.md) has the real numbers |
+| **Boost** | **Off** with Long range | It gives a T-Beam about 3 dB more, but limits how much it may send, so long messages won't finish |
+
+They are in **Device → Radio** in the phone app, and **Device → General → Radio** in the web app.
+
+## 4. Put a radio in between
+
+A radio with **Relay** on passes messages along, so a third radio on high ground can join two people who can't hear each
+other. It needs the same **Range** and **radio network** as yours.
+
+Find each other in **Nodes** while you are still close. **Discover** only reaches radios yours can hear directly, and doesn't
+pass through the one in between.
+
+Relaying has been tested with three radios on a desk, not yet with radios far apart.
+
+## Measure it
+
+The field test shows where your radio still gets an answer.
+
+1. Leave the other radio on, somewhere high. Give it a fixed position, so the app can work out the distance.
+2. Turn **Boost** off on both.
+3. Open **Device → Field test**, pick the other radio and press **Start**.
+4. Walk or drive away. Nobody has to be at the other radio.
+5. Look at the farthest answer, on the page or on the map.
+
+<p align="center">
+  <img src="../assets/screenshots/phone-field-test.png" alt="Two phone screens: the Device page with its list of settings, and the Field test page with a choice of radios and a Start button." width="55%">
+</p>
+
+The [web portal guide](web-portal.md#field-test) explains each number. Both radios need firmware `v0.13.0` or later.
+
+## What to expect
+
+The project's own tests got answers from **461 m** on foot, and from **1,184 m** with an antenna on a truck. Your result can be much better or much worse. The full list is in
+[Status](../overview/status.md#field-qualification).
+
+## If it's still short
+
+| What you see | Try this |
+| --- | --- |
+| It works close up and fails across the street | Check that the antenna is tight and made for 915 MHz. Try another one |
+| They hear you, but you don't hear them | Their radio may send with less power. Raise it, or give it the better antenna |
+| Messages are slow | That is normal on Long range. A long message can take many seconds |
+| Nothing at all | See [Troubleshooting](troubleshooting.md#messages-dont-arrive) |

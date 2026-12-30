@@ -29,6 +29,13 @@ to bug fixes, testing on real devices, and keeping the portal in step with the m
    to the new baseline and declare core v1 (D41, D42).
 6. **Resume feature work** on top of core v1, in agents and plugins (below).
 
+## Before the next app releases
+
+- **iPhone:** send the current app to the App Store. The version there can't exchange direct messages with today's web app.
+  Then remove the notes about it from the [phone app](../guides/phone-app.md) and [first message](../guides/first-message.md)
+  guides, the README, [Features](features.md), [the comparison](comparison.md) and the website.
+- **Desktop:** publish a release, then bring back the download buttons ([Releases](../contributing/releases.md)).
+
 ## When the Android app is approved
 
 The iOS app is live on the App Store, and the website's App Store buttons link to its listing.

@@ -62,17 +62,19 @@ The website is live at <https://reapermesh.com/> (checked November 8): a landing
 the web portal at `/web/`, the firmware installer at `/flash/`, and the mobile app, support and
 privacy pages the store listings link to. HTTPS works, and `www`, plain `http` and the old
 `justingreerbbi.github.io/reaper-mesh/` address redirect to it. The installer serves
-`v0.13.0` for all six boards, built by CI from a clean `ef4d07e` (checked December 29). Long range, its
-default, answered field tests between the Heltec V4 and the T-Beam on December 29, at up to about 460 m.
-The signal was weaker than expected both ways. A comparison with Meshtastic found the V4 capped about
-6.5 dB low and SX1262 receive settings missing (D67); `v0.13.1` with the fix is on the owner's V4, and a December 29 drive with
-it and an external antenna on the truck got answers out to 1,184 m. Installing from the live
-installer onto a board has not been reported yet.
+`v0.14.0` for all six boards, built by CI from `ecc33a5` (checked December 30). Installing from the
+live installer onto a board has not been reported yet. Range results are under
+[Field qualification](#field-qualification).
 
-The iOS app is live on the [App Store](https://apps.apple.com/us/app/reaper-mesh/id6832375918)
-(owner-reported, November 10), and the site's App Store buttons link to the listing. The Google
-Play button says "Coming soon" until the Android app is approved. The app is developed in its own
-repository (D48), which holds its test results.
+The iOS app is live on the [App Store](https://apps.apple.com/us/app/reaper-mesh/id6832375918), and the
+site's App Store buttons link to the listing. The version there is 1.1.6 (November 10, checked
+December 30). It is from before the range setting, private direct messages, private location and signatures, so it
+can't exchange direct messages with the current apps. The version with them runs on the owner's iPhone and
+is not in the store yet. The Google Play button says "Coming soon" until the Android app is approved. The
+app is developed in its own repository (D48), which is not public and holds its test results.
+
+**The desktop app has no download.** No release with its files has been published (checked December 30), so
+the download page says "Coming soon".
 
 ## Development boards
 
@@ -113,10 +115,10 @@ New portal features are paused until these pass. Procedures are in the
 
 ## Automated checks
 
-`npm run check` passes all 496 tests on macOS (December 29): strict TypeScript, generated-schema
-and vendor checks, compiler-backed host tests and the web and installer builds. The standalone
-firmware CTest suite passes 147 tests. CI runs all of these plus formatting, shell lint and all
-three board builds, and passed on `main` at `31abc1b`, which the site deploys only after; see
+`npm run check` passes all 645 tests on macOS (December 30): strict TypeScript, generated-schema
+and vendor checks, compiler-backed host tests and the web and installer builds. CI runs these plus the
+standalone firmware tests, formatting, shell lint and all six board builds. It passed on `main` at
+`ecc33a5`, because the site deploys only after it does; see
 [Development and CI](../contributing/development.md).
 
 ## Not started or deferred

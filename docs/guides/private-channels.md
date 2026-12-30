@@ -7,7 +7,7 @@ and they scan it. That is all the setup there is.
 | --- | --- |
 | **Public** | Anyone nearby. Every radio has it, and it can't be made private |
 | **A private channel** | Everyone who has its code |
-| **A direct message** | You and one other person. See [Direct messages](security.md#direct-messages) |
+| **A direct message** | You and one other person. See [Private direct messages](direct-messages.md) |
 
 The steps are the same in the phone app and the web app.
 

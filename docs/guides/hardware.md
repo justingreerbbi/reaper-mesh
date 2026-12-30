@@ -28,7 +28,7 @@ validated hardware profile and physical testing; see
 ## Transmit power
 
 Power is set as low, medium or high, so the same setting works on every board. Each board's page
-gives its values, in dBm at the radio chip before antenna gain. The default is medium. Output power
+gives its values, in dBm at the radio chip before antenna gain. The default is high. Output power
 on real units has not been measured. Details:
 [Radio configuration](../reference/radio-configuration.md#transmit-power).
 
@@ -45,10 +45,10 @@ The firmware never guesses the region from your computer's time zone.
 
 ## Buttons
 
-Every board has one **main button**; its page says which one it is. On boards with a screen, one
+Every board except the RAK4631 has one **main button**; its page says which one it is. On boards with a screen, one
 press turns the screen on or off, two presses go to the next page, and a long press returns to the
-main page. On every board, holding it for **5 seconds** opens Bluetooth pairing, and holding it
-for **15 seconds** forgets every paired phone. See
+main page. Holding it for **5 seconds** opens Bluetooth pairing, and holding it
+for **15 seconds** forgets every paired phone. The RAK4631 has no button, so pairing starts from the web portal over USB. See
 [Device screen and buttons](../reference/device-display.md).
 
 ## Several boards on one computer

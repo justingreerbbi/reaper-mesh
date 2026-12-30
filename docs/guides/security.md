@@ -10,7 +10,8 @@ limits are. It describes what is built today. The approved plan for the rest is 
 
 ## What protects what
 
-Reaper Mesh has independent layers. Private channels and direct messages are always encrypted. The others are your choice.
+Reaper Mesh has independent layers. Private channels and direct messages are always encrypted. The others are your
+choice.
 
 | Layer | Protects | Where the keys live | Set it up in |
 | --- | --- | --- | --- |
@@ -46,15 +47,7 @@ Your radio's ID is a random number (D78). It says nothing about the hardware, an
 A team is a private radio network. Radios outside it cannot read your traffic, send into it, or
 relay it.
 
-**Set up a team:**
-
-1. Connect a board over USB and open **Device → Radio network**.
-2. Select **Create** to make a new team, or **scan** a teammate's team QR code.
-3. Choose **Add this radio to the team**, or **Add as a relay only** for a radio that just
-   forwards traffic. Adding a radio needs a USB cable, or the board's main button held for
-   5 seconds when connected over Bluetooth.
-4. Share the team code with teammates **in person**. Anyone who has it can join and read team
-   traffic.
+To make one, see [Set up a team](teams.md).
 
 **How it behaves:**
 
@@ -81,7 +74,8 @@ Channel encryption keeps message text private between the people who have the ch
 `RMCH1` invite with the channel's ID, name and key. When someone scans it, the key is saved before the channel reaches
 their board, so nobody ends up half-joined.
 
-Public has no code, because every board already has it and it has no key. Treat every code as a secret: anyone who sees it, even in a photo, can read the channel.
+Public has no code, because every board already has it and it has no key. Treat every code as a secret: anyone who sees
+it, even in a photo, can read the channel.
 
 **How it behaves:**
 
@@ -112,7 +106,8 @@ Public has no code, because every board already has it and it has no key. Treat 
 - **After a radio restarts, connect an app to it.** The app tells the radio which private channels and people to listen
   for, and the radio forgets that when it restarts. Until an app connects, it passes those messages on for others but
   can't keep them for you. **The other radio then never confirms them.**
-- The web portal keeps up to 512 keys, including replaced ones. Past that, the oldest replaced key goes first, and a channel's current key is never dropped.
+- The web portal keeps up to 512 keys, including replaced ones. Past that, the oldest replaced key goes first, and a
+  channel's current key is never dropped.
 - Removing a channel from a board keeps its key in the browser, so rejoining restores its
   history. Keys belong to the channel ID, not the slot.
 
@@ -132,47 +127,31 @@ way. If someone you know always signs and then doesn't, check with them.
 
 A direct message can only be read by your app and the other person's (D73). Everyone else on the channel, on
 your team, or holding either radio sees only scrambled bytes. There is nothing to turn on, and no way to send one open.
+[Private direct messages](direct-messages.md) explains waiting for a key, checking each other's codes, a changed key, and using one
+radio with a phone and a browser.
 
-**How it behaves:**
+**What protects them:**
 
 - Your app makes a pair of keys for each radio you connect. The **private key** stays in the app. The **public
-  key** is sent to the other person's app when you first write to each other.
-- **If their key hasn't arrived,** your message waits in your app, even across a restart, and says
-  *Waiting for Sam's key*. Sam needs Reaper Mesh open and connected to their radio, because the key comes from
-  the app and not the radio. Your message goes out by itself when the key arrives, or you can cancel it.
-  The app asks again after 10 minutes, 1 hour and 6 hours, and shows when it last asked. Sam's radio
-  holds a request until an app connects, unless it restarts first. If nothing happens once Sam is connected,
-  choose **Ask again**.
-  **Scan Sam's code** gets the key without the radio.
-- **If someone uses a new key as them,** the app tells you. A new phone or a wiped browser causes this, and so
-  does someone pretending to be them. Nothing is blocked, and your messages still go only to the key you know. Ask
-  the person before you choose **Use new key…**, or scan their code. A verified key only changes by scanning.
-  After **Keep old key**, a stranger can't bring the notice back just by sending more keys.
-- **To be sure who it is,** open **Device → Private messages** and scan each other's code in person. The chat then
-  shows **Verified**.
+  key** is sent to the other person's app when you first write to each other. Their radio never has it, but holds a
+  request for it until an app connects, unless the radio restarts first.
+- **A new key never replaces the one you know** without your choice, and a verified one only changes by scanning. After
+  **Keep old key**, a stranger can't bring the notice back just by sending more keys.
 - **The first messages show who they are between.** The other person's radio can only recognize a hidden one once their
   app has your key. So until something from them has opened in your app, the radio header names both of you. The words
   are private from the start. Scanning each other's codes doesn't change that; one message each way does.
-- **Reached their radio** means the board has it. **Delivered** means their app opened it, not that they
-  read it. *Sam's app couldn't read this* is a hint that anyone could fake, so it never changes a key.
+- **Delivered** means their app opened it, not that they read it. *Sam's app couldn't read this* is a hint that anyone
+  could fake, so it never changes a key.
 - **An open direct message is never shown.** Reaper Mesh doesn't send them, so one that arrives could be from
   anyone. The chat says that something was hidden, and you get no notification for it.
-
-**Using one radio with a phone and a browser:** both need the same private key, or the other person sees your key
-keep changing. The first time you connect, the app asks. On the device that has the key, open **Device →
-Private messages** and select **Show private key…**, then scan it on the other one. Anyone who sees that code can read your
-direct messages, so never photograph or send it.
-
-If you erase an app without copying its key, messages sent to the old key can't be read. The people you write to
-are warned that your key changed.
 
 ## App PIN and local wipe
 
 - **PIN lock** is optional and off by default. Turn it on in **Device → This app** with 4–6
   digits. Then keys, private messages and places (the map, recorded tracks, field tests and where people were heard) are
-  encrypted at rest (D82), and connecting, reloading or **Lock app** asks for the
-  PIN, and so does opening the web portal without a device. Five wrong tries start a 30-second cooldown, growing to five minutes. There is no
-  recovery if you forget it.
+  encrypted at rest (D82), and connecting, reloading or **Lock app** asks for the PIN, and so does opening the web portal
+  without a device. Five wrong tries start a 30-second cooldown, growing to five minutes. There is no recovery if you
+  forget it.
 - **Erase everything in this browser** (type `WIPE` to confirm, also reachable from the lock
   screen) removes all Reaper Mesh keys, messages, settings and journals from this browser. It
   does not erase the board's settings or inbox, other browsers, or exported files. Messages
@@ -221,10 +200,10 @@ because those keys are only in the apps.
 - **The hosted portal's storage belongs to its domain.** Browsers isolate storage by origin, and
   the hosted portal has its own, <https://reapermesh.com>, so no other site can read its saved
   keys and messages. Anything else that runs on that origin could, so it serves only Reaper Mesh
-  pages: the portal at `/web/`, the installer and the project's own static pages. Turn on the PIN, or run the portal from source, for more protection.
+  pages: the portal at `/web/`, the installer and the project's own static pages. Turn on the PIN, or run the portal from
+  source, for more protection.
 - **Plugins** never receive keys, but anything that runs inside the app must be trusted until
   code plugins run in an isolated sandbox (D40).
-
 - **A shared location** can be kept by whoever receives it, even after you stop. Rounding hides where in the square
   you are, not when you cross into the next one. On a channel, every member can see it. One that is signed with
   someone else's key is ignored.
@@ -256,8 +235,8 @@ is never stored. Cooldown state survives reloads.
 ### Team codes and radio frames
 
 A team code is `RMTEAM2.` followed by base64url JSON holding `format`, `name`, `generation`,
-`epoch`, `relay`, `team`, `proof`, `proofStart` and `rotationHours`. The cover key that hides the epoch is worked out from it. It carries the keys for the
-current epoch only, so someone joining cannot read traffic recorded before then. How frames are
+`epoch`, `relay`, `team`, `proof`, `proofStart` and `rotationHours`. The cover key that hides the epoch is worked out from
+it. It carries the keys for the current epoch only, so someone joining cannot read traffic recorded before then. How frames are
 sealed, how epochs and proofs work and what each radio stores are in
 [Radio protocol](../reference/radio-protocol.md) and the
 [rotation design](../contributing/rotation-design.md).

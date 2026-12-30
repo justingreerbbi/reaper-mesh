@@ -52,11 +52,14 @@ the apps instead of the firmware, so your radios rarely need updating.
   their radio* when the other radio confirms it, and *Delivered* only once their app has opened it.
 - **Never sends twice.** If a link drops mid-send, the app asks the radio what happened instead
   of guessing or resending.
-- **Private when you need it.** Direct messages are always private. Encrypted channels keep message text between key holders, and
-  team networks keep outsiders from reading, sending or relaying on your network.
+- **Private when you need it.** Direct messages and private channels are always encrypted, and team networks keep
+  outsiders from reading, sending or relaying on your network.
 - **Cheap, open hardware.** Runs on low-cost LoRa boards from several makers; see the
   [board list](docs/boards/README.md).
-- **Open source.** Firmware, apps, protocol and docs, under the Apache 2.0 license.
+- **Open source.** Firmware, web and desktop apps, protocol and docs, under the Apache 2.0 license.
+
+It also lacks a lot that other projects have. See how it
+**[compares with Meshtastic and MeshCore](docs/overview/comparison.md)**, feature by feature.
 
 <br>
 
@@ -66,7 +69,7 @@ the apps instead of the firmware, so your radios rarely need updating.
   <img src="docs/assets/screenshots/mobile-app.png" alt="The Reaper Mesh mobile app: the Comms tab with channels and direct messages, the Map tab with nodes, the Nodes tab listing who has been heard and how far away, the Device tab with live radio status, and the Radio settings page." width="100%">
 </p>
 
-<p align="center"><sub>The Reaper Mesh mobile app, developed in its own repository. The iOS app is on the <a href="https://apps.apple.com/us/app/reaper-mesh/id6832375918">App Store</a> and Android follows; see <a href="https://reapermesh.com/app/">reapermesh.com/app</a>.</sub></p>
+<p align="center"><sub>The Reaper Mesh mobile app, developed in its own repository. The version on the <a href="https://apps.apple.com/us/app/reaper-mesh/id6832375918">App Store</a> is older than these pictures, and <a href="docs/guides/phone-app.md">lacks some features</a>. Android follows.</sub></p>
 
 <br>
 
@@ -117,13 +120,15 @@ picture, in plain language, is in **[How Reaper Mesh works](docs/overview/how-it
 | 🧪 | **Public with Meshtastic and MeshCore** | Optional, on the Heltec V4, and off by default. [What it does and what it costs](docs/guides/meshtastic-and-meshcore.md) |
 | 🧪 | **Hidden headers and signatures** | Strangers can't see who writes to whom, and private channels show who really wrote a message. [What strangers can see](docs/guides/security.md#what-strangers-can-see) |
 | 🧪 | **Private location sharing** | Share where you are, encrypted, with people and private channels you choose |
-| 🧪 | **Desktop app** | The web app and installer for macOS, Windows and Linux. [Get it](docs/guides/desktop-app.md) |
+| 🧪 | **Desktop app** | The web app and installer for macOS, Windows and Linux. No download yet; [build it yourself](docs/guides/desktop-app.md) |
 | 🧪 | **Relaying through a third radio** | Passes with three radios on a desk; separated radios next |
-| 🧪 | **Range and long-run testing** | Planned field tests; see the [roadmap](docs/overview/roadmap.md) |
+| 🧪 | **Range and long-run testing** | Answers from up to 1,184 m so far. Long-run tests are next; see the [roadmap](docs/overview/roadmap.md) |
 | 🔜 | **GPS, sleep modes, code plugins, EU band** | On the [roadmap](docs/overview/roadmap.md) |
 
-✅ verified on real hardware · 🧪 built, field testing next · 🔜 planned.
-Exact evidence for every line is in [Status](docs/overview/status.md).
+✅ verified on real hardware · 🧪 built, not fully tested on real radios · 🔜 planned.
+Version 0.14.0 changed the radio format, and private channels, teams and relaying haven't been repeated on real radios
+since. Every feature is in [Features](docs/overview/features.md), and the exact evidence is in
+[Status](docs/overview/status.md).
 
 <br>
 
@@ -171,10 +176,10 @@ recover. The [Getting started guide](docs/guides/getting-started.md) walks you t
 
 > [!IMPORTANT]
 > Reaper Mesh is a **working prototype** in active development. Two radios exchange messages
-> reliably on the bench, three relay through each other on a desk, and encryption and team
-> networks work, but relaying, outdoor range and long-running durability have not been
-> field-tested, and the security design has not been independently audited. Do not rely on it for emergencies. Until core v1,
-> updates may require reflashing all your radios.
+> reliably on the bench, three relay through each other on a desk, and first range tests have been
+> done outdoors. Relaying between separated radios and long-running durability have not been
+> field-tested, and the security design has not been independently audited. Do not rely on it for
+> emergencies. Until core v1, updates may require reflashing all your radios.
 
 What is verified, and how, is tracked honestly in [Status](docs/overview/status.md). What comes
 next is in the [Roadmap](docs/overview/roadmap.md).
@@ -186,10 +191,14 @@ next is in the [Roadmap](docs/overview/roadmap.md).
 | I want to… | Start here |
 | --- | --- |
 | Understand what Reaper Mesh is | [How Reaper Mesh works](docs/overview/how-it-works.md) |
+| See everything it can do | [Features](docs/overview/features.md) · [Comparison with Meshtastic and MeshCore](docs/overview/comparison.md) |
+| Get a quick answer | [Common questions](docs/overview/faq.md) · [Troubleshooting](docs/guides/troubleshooting.md) |
 | Try it without hardware | [Getting started](docs/guides/getting-started.md) |
 | Send a first message with two radios | [Your first message](docs/guides/first-message.md) |
 | Use the phone app | [Using the phone app](docs/guides/phone-app.md) |
-| Make a private group | [Private channels](docs/guides/private-channels.md) |
+| Write privately | [Private channels](docs/guides/private-channels.md) · [Direct messages](docs/guides/direct-messages.md) · [Teams](docs/guides/teams.md) |
+| Show where I am | [Share your location](docs/guides/sharing-location.md) · [Use the map](docs/guides/map.md) |
+| Reach farther | [Get more range](docs/guides/range.md) |
 | Choose and flash a board | [Hardware](docs/guides/hardware.md) · [Firmware installer](https://reapermesh.com/flash/) · [Flashing firmware](docs/guides/flashing-firmware.md) |
 | Use the web app day to day | [Web portal](docs/guides/web-portal.md) · [Security and privacy](docs/guides/security.md) |
 | Talk to people on Meshtastic or MeshCore | [Public with Meshtastic and MeshCore](docs/guides/meshtastic-and-meshcore.md) |

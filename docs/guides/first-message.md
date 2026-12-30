@@ -13,8 +13,9 @@ and choose **Use simulated device**.
 - **An antenna for each board**, screwed on before you plug it in. Sending without one can damage the radio.
 - **A USB data cable.** Some cables only charge, and those won't work.
 - **A computer** with Chrome, Edge or Brave, to install the firmware.
-- **An app for each person.** One can use the [iPhone app](phone-app.md) and the other the web app on the computer, or
-  both can use phones. The Android app isn't out yet. The web app talks to one board at a time.
+- **An app for each person.** For now, use the web app for both, each on their own computer. The
+  [iPhone app](phone-app.md) in the App Store is older than this firmware, and can't swap direct messages with it until its
+  update is out. The Android app isn't out yet. The web app talks to one board at a time.
 
 Reaper Mesh works in the US 915 MHz band only for now.
 
@@ -39,7 +40,7 @@ A new board stays silent until you set it up. Do this for both, one at a time:
    - **Device name:** give each board a name its owner will recognize, such as "Sam".
    - Select **Save**.
    - **Radio network:** choose **Use Open mode**. Any Reaper Mesh radio nearby can then talk to yours. You can make a
-     private [team network](security.md#team-networks) later.
+     private [team](teams.md) later.
 3. In **Device → General → Discovery**, turn on replies and save. This lets the other person find your board.
 
 Leave **Range** on **Long range** on both boards. Boards with different range settings can't hear each other.
@@ -89,4 +90,7 @@ Only the two of you can read direct messages. There is nothing to turn on.
 
 - [Make a private channel](private-channels.md) for your group.
 - [Learn the phone app](phone-app.md) or the [web app](web-portal.md).
-- **See how far you can go** with the [field test](web-portal.md#field-test). Height and a good antenna help most.
+- [Get more range](range.md), and measure how far you can go.
+- [Share your location](sharing-location.md) and [use the map](map.md).
+
+Stuck? See [Troubleshooting](troubleshooting.md).

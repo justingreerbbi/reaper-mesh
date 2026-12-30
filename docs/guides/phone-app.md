@@ -4,7 +4,13 @@ The Reaper Mesh app connects your phone to your radio over Bluetooth. You write 
 sending. It needs no account, no internet and no cell signal. Only the map pictures come from the internet.
 
 **Get it:** the iPhone app is on the [App Store](https://apps.apple.com/us/app/reaper-mesh/id6832375918). Android is
-coming. This page describes the newest version, so if something is missing in yours, check for an update.
+coming.
+
+> [!IMPORTANT]
+> The App Store has version 1.1.6 from November 2026. It is older than the current firmware. It has no **Range** setting,
+> private direct messages, **Share my location** or **+** in Comms, and it can't swap direct messages with today's web app.
+> Until the update is out, use the [web app](https://reapermesh.com/web/) with firmware `v0.14.0`. This page describes the
+> version that is coming.
 
 You also need a radio with Reaper Mesh on it. [Your first message with two radios](first-message.md) starts from the
 beginning. To look around without one, tap **Try the demo** on the first screen.
@@ -12,7 +18,7 @@ beginning. To look around without one, tap **Try the demo** on the first screen.
 <p align="center">
   <img src="../assets/screenshots/mobile-app.png" alt="Five screens of the app: Comms, Map, Nodes, Device and radio settings." width="100%">
 </p>
-<p align="center"><sub>Some menus have changed since these pictures were taken.</sub></p>
+<p align="center"><sub>The demo, with made-up people and places.</sub></p>
 
 ## Pair your radio
 
@@ -70,7 +76,7 @@ Each message shows how far it got:
 | **Failed** | It couldn't be sent. The reason is next to it |
 | **Outcome unknown** | The link to your radio dropped before the result came. **Check** asks the radio, and never sends twice |
 
-**Send again** makes a new message. More about direct messages is in [Security and privacy](security.md#direct-messages).
+**Send again** makes a new message. More about direct messages is in [Private direct messages](direct-messages.md).
 
 ## Notifications
 
@@ -89,12 +95,13 @@ There are two ways, and both are off until you turn them on:
 - **Device → Position** has the radio announce it, exact or rounded to about 100 m or 1 km. In Open mode, anyone in range
   can see it. On a team, the whole team can. Turning it off also erases the place from the radio.
 
-Anyone who receives your location can keep it after you stop.
+Anyone who receives your location can keep it after you stop. [Share your location](sharing-location.md) has the steps.
 
 ## Maps without internet
 
 Look over the area you need while you are still online, at the zoom levels you will use. The app keeps up to 512 MB of
-what you have viewed. Messages, positions and your saved points work without the map pictures.
+what you have viewed. Messages, positions and your saved points work without the map pictures. See
+[Use the map](map.md).
 
 ## Using one radio with a phone and a computer
 
@@ -126,9 +133,12 @@ starts your conversations over. **Erase this radio** empties it. Hold the main b
 | **Nodes** is empty | Tap **Discover**. Radios answer only if their owner turned on **Reply to discovery** |
 | A setting won't save | Something else changed the radio first. Tap **Load latest** and try again |
 
+More fixes are in [Troubleshooting](troubleshooting.md).
+
 ## Not in the phone app yet
 
 - Installing firmware. Use the [installer](https://reapermesh.com/flash/) on a computer.
+- Plugins. They work in the [web app](plugins.md).
 
 More help is on the [support page](https://reapermesh.com/support/). To build your own app, see
 [Build a mobile app](mobile-apps.md).
