@@ -34,6 +34,10 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   board. It now frees a message's place as soon as the message is in the inbox, and remembers only its ID to
   recognize repeats. One sender, or long messages that never finish, can no longer shut everyone else out, and
   a radio with no room for a message still relays it. Firmware only, with no change to the radio format or the apps.
+  **Verified** between the Heltec V4 and the T-Beam on Long range at low power (December 30): 30 of 30 Public
+  messages arrived each way, sent about every 3 seconds, and 10 short and 3 long direct messages were acknowledged.
+  **Not verified** on the other four boards, which only build, or with one sender filling the places on real radios,
+  which is tested on a computer.
 - **Not verified:** range with the switch on, and busy networks. The phone app has no switch yet.
 - **Added:** direct messages are private (D73). Only you and the other person's app can read them, and their app
   shows that they came from you. Your app makes a key for each radio and swaps it on the first message. If theirs hasn't
