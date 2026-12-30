@@ -46,6 +46,10 @@ export class ClearTextGuard {
   clear(channel: number) {
     if (this.#marks.has(channel)) this.#set(channel, undefined);
   }
+  /** Whether other people are known to encrypt this channel, even if sending in the clear is allowed. */
+  encryptedByOthers(channel: number) {
+    return this.#marks.has(channel);
+  }
   blocked(channel: number, hasKey: boolean) {
     return !hasKey && this.#marks.get(channel) === 'encrypted';
   }

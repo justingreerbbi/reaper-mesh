@@ -96,11 +96,12 @@ Open **Device → Channels**.
   page warns you: anyone with the code can read the channel. An encrypted channel cannot be shared
   while this browser lacks its key.
 - **Scan a channel QR code** reads a code with the camera, from an image file, or pasted as
-  text, and tells you whether it is encrypted, and whether its key is newer than yours, before
-  anything changes.
+  text, and tells you whether it is encrypted before anything changes. If its key differs from yours,
+  it asks before replacing yours, and says whether the code's key is newer or older.
 - A channel's page shows whether it is encrypted, and has **Remove channel from device**. Removing
   keeps its history and key in this browser, so rejoining restores them. A channel with a key is
-  always encrypted. One without a key has **Create a key**.
+  always encrypted. One without a key has **Create a key**, unless other people already encrypt it.
+  Then it asks you to scan their code.
 - **Public** is permanent. You can only share its key, or **Reset Public** to delete its chat
   and key from this browser, which makes it unencrypted again.
 

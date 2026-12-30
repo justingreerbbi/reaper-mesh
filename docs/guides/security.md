@@ -61,7 +61,9 @@ Channel encryption keeps message text private between the people who have the ch
 **Set it up:**
 
 1. In **Device → Channels**, create a channel with **Encrypt this channel** on (the default),
-   or open an existing channel and select **Create a key**.
+   or open an existing channel and select **Create a key**. If other people already encrypt the
+   channel, scan their code instead. The app does not offer **Create a key** there, because a new key
+   would not match theirs.
 2. Select **Share**. The QR code is an `RMCH1` invite with the channel's ID, name and key.
 3. Others select **Scan a channel QR code**. The key is saved before the channel reaches their
    board, so nobody ends up half-joined.
@@ -83,6 +85,9 @@ bundle. Treat every code as a secret: anyone who sees it, even in a photo, can r
   share its code only with the people you keep, and have everyone remove the old channel. The person
   you shut out keeps the messages they already have, and can still use the old channel with anyone
   who has not removed it.
+- **A code can replace a wrong key** (D70). If a code's key differs from the one your app has for that
+  channel, the app asks before replacing it and says when the code is older than your key. Your
+  messages then use the code's key. The old key is kept only for reading messages.
 - **Without the key, sending stops.** Once an app has held a channel's key or heard encrypted
   traffic on it, it will not send there unencrypted if the key is missing. In the web portal, only
   **Send unencrypted anyway** on the channel's page changes that. The phone app goes by the encrypted

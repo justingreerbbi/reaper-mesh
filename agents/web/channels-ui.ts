@@ -11,7 +11,8 @@ import {
   withChannel,
   type RadioConfig,
 } from '../../packages/protocol/radio-config.ts';
-import { parseKeyBundle } from './encryption.ts';
+import { createKey, needsCode } from './channel-keys.ts';
+import type { KeyMatch } from './encryption.ts';
 import { parseChannelCode, planJoin, shareCodeFor, type ChannelCode } from './channel-codes.ts';
 import {
   clearText,
@@ -35,6 +36,16 @@ const CHANNEL_NAME = /^[A-Za-z0-9_-]{1,8}$/;
 const SCAN_INTERVAL_MS = 250;
 const SCAN_WIDTH = 640;
 
+/** What a code whose key isn't the one held here would do, said before it does it (D70). */
+const REPLACE_NOTICES: Partial<Record<KeyMatch, string>> = {
+  newer:
+    "This code has a newer key than yours. If you replace it, your messages will use the code's key. Only do this if the code came from someone you trust. Messages you can already read stay readable.",
+  different:
+    "This code has a different key than yours. If you replace it, your messages will use the code's key, and people who only have your current key won't be able to read them. Only do this if the code came from someone you trust. Messages you can already read stay readable.",
+  older:
+    "This code has an older key than yours, so it may be out of date. Only replace your key if other people on this channel can't read your messages. Your messages will then use the code's key. Messages you can already read stay readable.",
+};
+
 const OUTCOME_ERRORS: Partial<Record<SaveOutcome, string>> = {
   conflict: 'The device changed first. Try again.',
   rejected: 'The device rejected this change.',
@@ -47,6 +58,8 @@ let nameDue = false;
 let listSignature = '';
 let qrCode = '';
 let found: ChannelCode | undefined;
+/** The person is being asked whether the found code's key may replace the one held here. */
+let replacing = false;
 let scanStream: MediaStream | undefined;
 let scanTimer: ReturnType<typeof setInterval> | undefined;
 /** A camera reports the same code many times a second, so only the first one counts. */
@@ -228,7 +241,17 @@ function renderDetail() {
   );
   element('channel-unkeyed').hidden = hasKey;
   element('channel-allow-clear').hidden = !guarded || required;
-  element<HTMLButtonElement>('channel-create-key').disabled = !unlocked;
+  const createButton = element<HTMLButtonElement>('channel-create-key');
+  createButton.disabled = !unlocked;
+  // A key made here wouldn't match the one other people already use.
+  const scan = !!encryption && needsCode(channel.id, encryption, clearText);
+  createButton.hidden = scan;
+  text(
+    'channel-unkeyed-help',
+    scan
+      ? 'Other people encrypt this channel. Scan its QR code to get its key.'
+      : 'Without a key, anyone in range with a Reaper device can read this channel.',
+  );
 
   // Public can't be invited to, since every device already has it. Only its key can be shared.
   const locked = !hasKey && (required || guarded);
@@ -362,25 +385,34 @@ function readCode(value: string | undefined) {
 function askJoin(code: ChannelCode) {
   found = code;
   stopCamera();
-  text('join-title', code.keyOnly ? 'Add this channel key?' : `Join ${code.name}?`);
-  // The highest key number is the one used to send, so say when a code would take over. Only channels
-  // whose key was replaced by an earlier version have more than one.
-  const held = encryption?.epoch(code.id);
-  const newer = !!code.key && held !== undefined && parseKeyBundle(code.key).epoch > held;
+  const onDevice = table().find(channel => channel.id === code.id);
+  const replaceNotice = code.key
+    ? REPLACE_NOTICES[encryption?.keyMatch(code.key, code.id) ?? 'none']
+    : undefined;
+  replacing = !!replaceNotice;
+  text(
+    'join-title',
+    replacing
+      ? `Replace the key for ${onDevice?.name ?? code.name ?? 'this channel'}?`
+      : code.keyOnly
+        ? 'Add this channel key?'
+        : `Join ${code.name}?`,
+  );
   setNotice(
     'join-notice',
-    code.key
-      ? newer
-        ? 'Encrypted, with a newer key than yours. Your messages will use the new key once you add it, so check this code came from someone you trust.'
-        : 'Encrypted. The key will be saved in this browser.'
-      : 'Not encrypted. Anyone in range with a Reaper device can read this channel.',
-    code.key && !newer ? 'good' : 'warn',
+    replaceNotice ??
+      (code.key
+        ? 'Encrypted. The key will be saved in this browser.'
+        : 'Not encrypted. Anyone in range with a Reaper device can read this channel.'),
+    code.key && !replacing ? 'good' : 'warn',
   );
   text(
     'join-detail',
-    code.keyOnly ? '' : 'Your device stops any messages waiting to send when its channels change.',
+    code.keyOnly || (replacing && onDevice)
+      ? ''
+      : 'Your device stops any messages waiting to send when its channels change.',
   );
-  text('join-confirm', code.keyOnly ? 'Add key' : 'Join');
+  text('join-confirm', replacing ? 'Replace key' : code.keyOnly ? 'Add key' : 'Join');
   element<HTMLButtonElement>('join-confirm').disabled = false;
   element<HTMLDialogElement>('join-sheet').showModal();
 }
@@ -393,7 +425,7 @@ async function confirmJoin() {
     const plan = planJoin(code, table());
     // Keys live in this browser only, so importing first cannot leave the device half-joined.
     if (code.key) {
-      vault().importBundle(code.key, code.id);
+      vault().importBundle(code.key, code.id, replacing);
       clearText.clear(code.id);
     }
     if (!plan.existing) await commit(radio => withChannel(radio, plan.slot, code.name!, code.id));
@@ -403,7 +435,7 @@ async function confirmJoin() {
     text(
       'scan-done-text',
       plan.existing && code.key
-        ? `Key added to ${name}.`
+        ? `Key ${replacing ? 'replaced for' : 'added to'} ${name}.`
         : plan.existing
           ? `Already joined ${name}.`
           : `Joined ${name}${code.key ? ', encrypted' : ''}.`,
@@ -528,8 +560,7 @@ export function initChannels() {
   element('channel-create-key').addEventListener('click', () => {
     setNotice('channel-error', undefined);
     try {
-      vault().generate(selected!);
-      clearText.clear(selected!);
+      createKey(selected!, vault(), clearText);
     } catch (error) {
       showError('channel-error', error);
     }

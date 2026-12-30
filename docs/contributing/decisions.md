@@ -535,6 +535,16 @@ Public is the exception: an update leaves it as it was, so nobody is cut off, an
 the way back to unencrypted. The saved list of encrypted channels stays, because a PIN-locked app
 needs it to know which channels are encrypted before it can read the keys.
 
+### D70. A scanned code can replace a wrong key
+Dec 29 · **Confirmed**. Owner direction. Narrows D68. An app that made its own key for a channel its
+members already encrypt could not read them, and scanning the right code did not help, because both
+keys were number 1. **Create a key** is no longer offered on a private channel known to be encrypted
+by others. When a code's key differs from the one held, the app asks, then sends with the code's key.
+That includes a code with a lower number, with a warning, because an earlier version could replace a
+key in one app alone. The old key is marked `replaced` in the app's saved keys. It still opens
+messages made with it, so saved history stays readable, including any new ones from someone who
+still has that key, but it is never used to send or share. Codes and envelopes do not change.
+
 ### D34. Optional browser PIN and local wipe
 Nov 2 · **Confirmed**; [D50](#d50-trusted-device-security-model) will require the PIN in team mode
 and stay optional in Open mode. Supersedes the per-key vault screen. An optional, off-by-default 4–6
