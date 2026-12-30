@@ -38,10 +38,19 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   messages arrived each way, sent about every 3 seconds, and 10 short and 3 long direct messages were acknowledged.
   **Not verified** on the other four boards, which only build, or with one sender filling the places on real radios,
   which is tested on a computer.
+- **Fixed:** someone without a team's keys could record its messages and send them again up to two days later. Radios
+  took them in, answered and relayed them. They now refuse a repeated frame, and on a team an older message.
+- **Fixed:** in Open mode, one forged beacon could hide a radio's real ones until it restarted. The latest one
+  heard now counts. Both fixes are firmware only and tested in simulation, not on radios.
 - **Not verified:** range with the switch on, and busy networks. The phone app has no switch yet.
+- **Added:** share your location with chosen people and private channels only (D76), in **Device → Share my location**.
+  It goes out encrypted, exact or rounded to about 100 m or 1 km, for 1 hour, 8 hours or until you stop. Stopping
+  takes you off their maps. Starting turns off the position your radio announces openly. No firmware change.
+  Tested in simulation, not on radios.
+- **Fixed:** the warning under **Position** said anyone in range can see it, even on a team, where only the team can.
 - **Added:** direct messages are private (D73). Only you and the other person's app can read them, and their app
   shows that they came from you. Your app makes a key for each radio and swaps it on the first message. If theirs hasn't
-  arrived, your message waits and is never sent open. If someone's key changes, sending stops until you decide.
+  arrived, your message waits and is never sent open. If someone uses a new key as them, you are told, and your messages keep going to the key you know.
   **Device → Private messages** has a code to check each other in person, and copies your key to your second device.
 - **Changed:** a direct message shows **Reached their radio** first, then **Delivered** once their app has opened it.
 - **Changed:** a direct message that isn't private is never shown. That includes direct messages from before this

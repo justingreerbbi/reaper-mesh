@@ -580,8 +580,10 @@ radio or USB change. It has had no independent security review.
   test vectors and read each other's messages.
 - **Never open.** A message without a key waits in the app. There is no way to send it open instead, and the
   shared sending code refuses plain text to one node. Hardware test tools have a separate, named route.
-- **First key trusted, changes never.** The first key seen for a radio is remembered. A different one stops sending
-  until the person scans the code or accepts it. The weak point is first contact: someone who answers first with
+- **First key trusted, changes never.** The first key seen for a radio is remembered. A different one is only a
+  notice: messages keep going to the known key, and the person can accept the new one, or only scan it if the
+  known key is verified. At first it stopped sending, but anyone can send a key as someone else, so one forged
+  request could block a conversation again and again. The weak point is first contact: someone who answers first with
   a false key is believed until the two people compare codes.
 - **Key traffic is limited**, so a stranger can't use up a radio's airtime. The limits are in
   [Private direct messages](../reference/messaging.md#private-direct-messages).
@@ -615,6 +617,28 @@ Not chosen: turning it on by default, which would cost every board messages of i
 messages on to boards without the switch. Not planned: joining Meshtastic to MeshCore, or repeating for MeshCore.
 
 Details: [Public with other networks](../reference/radio-protocol.md#public-with-other-networks).
+
+### D76. Private location sharing
+Dec 30 · **Confirmed**. Owner request: someone may want to share where they are, but not openly on the mesh. An app
+can send its position to chosen people and private channels, encrypted. It adds to the position in beacons, which
+stays as it is for people who don't mind who sees it.
+
+- **Inside the encryption there already is.** A position travels as a private direct message (D73) or an encrypted
+  channel message. Boards carry it without knowing what it is, so no firmware changes.
+- **Never open.** Only a channel with a key, or a person whose key is known, can be chosen. Public can't be (D72).
+  The shared code refuses to send anything that isn't encrypted.
+- **Off by default, and it ends.** The first choice is one hour. The end time travels with each update, so
+  others drop the position then without being told. Stopping early tells them.
+- **Rounding happens before sending.** About 100 m or 1 km, to the middle of a fixed grid square, so averaging many
+  updates tells no more than one.
+- **One position, not two.** Starting turns off the open one from the same radio, and the app says so if it
+  is turned on again.
+- **Light on the air.** At most four people or channels, an update only after moving, no more often than every
+  5 minutes on Long range or 1 minute on Fast, and a repeat every 10 minutes. No receipts.
+
+It comes from the app, so it only updates while the app is open and connected. A board with its own GPS sharing
+privately would need keys on the board, which D50 rules out. Open: signing on channels, since any member can send a
+position as another member. Details: [Private locations](../reference/messaging.md#private-locations).
 
 ### D74. Encryption assumes a new system
 Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not

@@ -81,7 +81,8 @@ screen.
   too. Public cannot be deleted.
 - **Direct messages are always private** (D73), including phrases and shared map items. If the other person's key
   hasn't arrived, the message waits with **Cancel**, and **Scan their code** and **Ask again** are above the
-  message box. If their key changed, choose **Use new key…** or **Keep old key** there. See
+  message box. If someone uses a new key as them, a notice there offers
+  **Use new key…** and **Keep old key**. Until you choose, messages go to the key you know. See
   [Direct messages](security.md#direct-messages). You can only message a node that has been heard.
 - An encrypted message that cannot be read says why, and is never shown unless it
   authenticated. An unencrypted message on an encrypted channel is hidden until you select **Show**.
@@ -139,7 +140,7 @@ Satellite services; if they fail offline, nodes and messages keep working.
 - **Share** always asks which conversation to send to, and says who can read each one. Received items appear as cards in the
   conversation with **Add to map** and **Dismiss**; nothing changes your map until you accept.
 
-Your location is asked for only when you follow your position, record a track or choose **This
+Your location is asked for only when you follow your position, record a track, share it, or choose **This
 browser** in **Device → General → Position**, and stays on this computer otherwise. Plugins can add new item types; see
 [Plugins](plugins.md). The sharing format is in [Shared map items](../reference/map-sharing.md).
 
@@ -191,6 +192,7 @@ then a list in three groups. The groups say where a setting lives:
 | | **Radio network** | Open mode or a team, adding this radio as a member or relay, and key rotation. See [Security and privacy](security.md#team-networks) |
 | | **Channels** | See [Channels](#channels) |
 | | **Private messages** | Your code for others to scan, scanning theirs, and copying your private key to your other device. See [Direct messages](security.md#direct-messages) |
+| | **Share my location** | Your place, encrypted, for chosen people and private channels. See [Sharing your location](#sharing-your-location) |
 | | **Bluetooth** | Start pairing over USB, see the passkey, pair this browser |
 | **This app** | **This app** | Theme, units, coordinate format, bearings in degrees or mils, true or magnetic heading, keeping the screen on, message notifications, your location source (this browser or a USB GPS), Rejoin on load, your devices, PIN lock, erasing local data, and which version this is |
 | | **Plugins** | JSON plugins |
@@ -251,12 +253,27 @@ a radio network.
 **Hide** removes it for a board you mean to leave in Listen; that is remembered in this browser for
 that board.
 
+### Sharing your location
+
+There are two ways, and they don't mix:
+
+- **Device → Share my location** sends it encrypted to up to four people and private channels you choose. Pick
+  how exact it is and for how long, then **Start sharing**. The map and the Device page say while it is on.
+  It updates after you move, about every 5 minutes at most on Long range, while the portal is open and connected.
+  **Stop sharing** takes you off their maps. Starting turns off the open way for that board.
+- **Device → General → Position** puts it in the board's announcements. In Open mode anyone in range can read it. On a
+  team, everyone on the team can.
+
+People you can choose are those you have written with or checked by their code. Public can't be chosen.
+Someone who shares with you appears on the map and in **Nodes**, marked as shared privately.
+
 ### Following this browser
 
 **Position → This browser** saves your browser's location to the board as its fixed position,
 turns sharing on, and keeps updating it while the page is open. To spare the board's flash, it
 updates only after you move 25 m, no more often than once per beacon interval, and ignores fixes
-worse than 100 m. Positions are sent unencrypted, even on encrypted channels.
+worse than 100 m. In Open mode anyone in range can read it, even if your channels are encrypted. To share it with
+chosen people only, see [Sharing your location](#sharing-your-location).
 
 The choice is for that board only. This browser remembers it for each board, and following starts
 when the board confirms the save. Connecting another board, such as a new repeater, writes nothing

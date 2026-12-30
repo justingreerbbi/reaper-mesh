@@ -17,6 +17,7 @@ Reaper Mesh has four independent layers. Direct messages are always private. The
 | **Team network** | Who can read, send and relay over the radio at all, including discovery and positions | Relay key on the board; team key in the app, loaded into the board's memory | **Device → Radio network** |
 | **Channel encryption** | The text of messages on one channel | Only in the apps. Boards never see channel keys | **Device → Channels** |
 | **Private direct messages** | Messages between two people, always | Only in the apps. Boards never see them | Nothing to set up. To check someone, **Device → Private messages** |
+| **Private location** | Where you are, for the people and private channels you choose | Uses the two above | **Device → Share my location** |
 | **App PIN** | Keys and messages saved in this browser | In this browser | **Device → This app** |
 
 **Open mode** is the alternative to a team: any Reaper Mesh radio can hear and join, and
@@ -113,10 +114,12 @@ your team, or holding either radio sees only scrambled bytes. There is nothing t
   holds a request until an app connects, unless it restarts first. If nothing happens once Sam is connected,
   choose **Ask again**.
   **Scan Sam's code** gets the key without the radio.
-- **If a key changes,** sending stops and the app warns you. A new phone or a wiped browser causes this, and so
-  does someone pretending to be them. Ask the person before you choose **Use new key…**, or scan their code.
+- **If someone uses a new key as them,** the app tells you. A new phone or a wiped browser causes this, and so
+  does someone pretending to be them. Nothing is blocked, and your messages still go only to the key you know. Ask
+  the person before you choose **Use new key…**, or scan their code. A verified key only changes by scanning.
+  After **Keep old key**, a stranger can't bring the notice back just by sending more keys.
 - **To be sure who it is,** open **Device → Private messages** and scan each other's code in person. The chat then
-  shows **Verified**. Accepting a changed key removes it.
+  shows **Verified**.
 - **Reached their radio** means the board has it. **Delivered** means their app opened it, not that they
   read it. *Sam's app couldn't read this* is a hint that anyone could fake, so it never changes a key.
 - **An open direct message is never shown.** Reaper Mesh doesn't send them, so one that arrives could be from
@@ -155,7 +158,7 @@ are warned that your key changed.
 - **Not forward-secret.** Someone who keeps an old key can read recordings made with it.
   Moving to a new channel protects new messages only.
 - **Metadata shows.** Even encrypted, radios can see that traffic exists, its size and timing.
-  In Open mode, discovery and positions are readable by anyone in range, and so is which radios
+  In Open mode, discovery and announced positions are readable by anyone in range, and so is which radios
   send each other direct messages. A team network hides both from people outside the team.
 - **The PIN is a convenience lock.** A 4–6 digit PIN cannot resist offline guessing of copied
   browser storage, and nothing protects an unlocked app from malicious extensions or malware.
@@ -165,6 +168,12 @@ are warned that your key changed.
   pages: the portal at `/web/`, the installer and the project's own static pages. Turn on the PIN, or run the portal from source, for more protection.
 - **Plugins** never receive keys, but anything that runs inside the app must be trusted until
   code plugins run in an isolated sandbox (D40).
+
+- **A shared location** can be kept by whoever receives it, even after you stop. Rounding hides where in the square
+  you are, not when you cross into the next one. On a channel, every member can see it, and could send one in
+  another member's name.
+- **Map pictures** come from a map service on the internet, which sees which areas you look at. Reported positions
+  still work without it.
 
 ## Technical details
 

@@ -34,12 +34,16 @@ queue limits all apply. Discovery traffic uses Public (channel 0), one fragment 
 ## Freshness
 
 Requests and replies are tied to the requester's boot and sequence, and observations carry the
-responder's boot and sequence. Duplicate, delayed, out-of-order and previous-boot observations
-cannot overwrite newer data; four retired boot counters per node suppress late prior-boot
-reports. Expiry uses the node's own monotonic clock. A remote timestamp alone never proves
+responder's boot and sequence. On a team, duplicate, delayed, out-of-order and earlier-boot observations
+cannot overwrite newer data. In Open mode anyone can write any number, so the last report heard
+always counts, and only an exact copy of a recent frame is refused. A forged report can still show
+a wrong name or position there, but only until the real radio's next one. Expiry uses the node's own monotonic clock. A remote timestamp alone never proves
 freshness. A missing reply is inconclusive: the node may be out of range, busy or opted out.
 
 ## Position rules
+
+These are for the position a board announces. One an app shares with chosen people is a message, see
+[Private locations](messaging.md#private-locations).
 
 - Position is sent only when **sharing is on and the source is valid**. Storing coordinates, or
   having GPS hardware, never causes a broadcast on its own.

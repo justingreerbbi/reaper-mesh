@@ -25,15 +25,18 @@ export function waitingText(name: string, asked?: string, asking = true) {
     : '';
   return `Waiting for ${name}'s key. ${name} needs Reaper Mesh open and connected to their radio. Your message sends by itself when the key arrives.${last}`;
 }
-export const changedText = (name: string) =>
-  `${name}'s key changed. They may have a new phone or browser, or someone else may be pretending to be them. Check with ${name} before you send anything.`;
-export const heldText = (name: string) => `Not sent. ${name}'s key changed after you wrote this.`;
+/** Someone uses a different key as this person. Nothing is blocked, and nothing goes to that key. */
+export const newKeyText = (name: string, verified: boolean) =>
+  `Someone is using a new key as ${name}. They may have a new phone or browser, or someone else may be pretending to be them. Your messages still go only to the key you know. ` +
+  (verified
+    ? `To change it, scan ${name}'s code.`
+    : `Check with ${name} before you use the new one.`);
+export const heldText = (name: string) =>
+  `Not sent. You changed ${name}'s key after you wrote this.`;
 
 /** The line under a direct conversation's name. */
 export function privateText(contact: Pick<ContactState, 'state' | 'verified'>) {
   switch (contact.state) {
-    case 'changed':
-      return 'Key changed. Check it before sending';
     case 'locked':
     case 'unsettled':
       return 'Private messages need setting up';
@@ -54,8 +57,8 @@ export const SETUP_BODY =
 export const COPY_WARNING =
   'Anyone who sees this code can read your private messages and write as you. Only show it to your own phone or browser, and never photograph or share it.';
 export const REPLACE_KEY_BODY =
-  "This app already has a different key for this radio. If you replace it, people who have your current key will see that it changed and must check it before they can write to you. Messages you can already read stay readable. Only do this with your own radio's key.";
+  "This app already has a different key for this radio. If you replace it, people who have your current key will see a notice, and you can't read what they send until they accept the new key. Messages you can already read stay readable. Only do this with your own radio's key.";
 export const ACCEPT_KEY_BODY = (name: string) =>
-  `Only do this if ${name} told you they changed their phone, browser or app. ${name} stops showing as verified until you scan their code. Messages you wrote before are not sent until you choose.`;
+  `Only do this if ${name} told you they changed their phone, browser or app. Messages you wrote before are not sent until you choose.`;
 export const mismatchBody = (name: string) =>
   `This code does not match the key you have for ${name}. If you scanned it from ${name}'s own screen, use the code's key. If it came any other way, keep the key you have.`;

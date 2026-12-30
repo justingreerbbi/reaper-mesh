@@ -132,6 +132,34 @@ only while that node is connected. Both are base64url JSON with `format`, `node`
 
 `tests/fixtures/private-messages-v1.json` has shared test vectors.
 
+## Private locations
+
+A position shared with chosen people (D76) is the text of a private direct message, or of an encrypted channel
+message sent to `broadcast`. Apps take it off the message list, and never show, count or announce it.
+
+`RLOC1:` and 20 characters of base64url, holding 15 bytes, little-endian:
+
+| Bytes | Field | Meaning |
+| --- | --- | --- |
+| 0 | Kind | `0` exact, `1` rounded to about 100 m, `2` to about 1 km, `16` stopped sharing |
+| 1–4 | Latitude | Degrees × 10⁷, offset by 90° |
+| 5–8 | Longitude | Degrees × 10⁷, offset by 180° |
+| 9–12 | Sent | Seconds since 1970, always later than the sender's last |
+| 13–14 | Minutes | How much longer it is shared for, `0` for no end |
+
+A stopped message has zeros for everything but its kind and time.
+
+- **Only counts encrypted.** The same text in an open message is shown as text.
+- **Newest wins.** A receiver ignores one that isn't newer than the last from that person the same way, so a recording
+  moves nobody. A time more than 10 minutes ahead counts as now.
+- **Dropped** on a stopped message, at its end time, or 24 hours after it was sent.
+- **Direct first.** With both, the one sent to this radio alone is shown, because any member of a channel can
+  write as another.
+- **No receipt** goes back for one, and none waits for a key: it is sent when it can be, or not at all.
+
+The rules are in `packages/agent-core/private-location.ts`, and both apps read
+`packages/protocol/fixtures/private-location-v1.json`.
+
 ## Live radio diagnostics
 
 Welcome feature bit 5 advertises diagnostics. A radio query returns the settings revision,

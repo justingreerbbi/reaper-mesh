@@ -17,9 +17,6 @@ void Mesh::tick(std::uint64_t now) {
   for (auto& f : finished_)
     if (f.used && now >= f.until)
       f.used = false;
-  for (auto& s : seen_)
-    if (s.used && now >= s.until)
-      s.used = false;
 }
 void Mesh::quiesce() {
   for (auto& r : out_)
@@ -81,23 +78,78 @@ bool Mesh::enqueue(const MessageKey& key, std::uint64_t destination, std::uint32
   // The bounded local sequence window prevents reexecution after record reclamation.
   return false;
 }
-bool Mesh::seen(const std::uint8_t* frame, std::uint64_t now) {
-  const auto* nonce = frame + 6;
-  Seen* free = nullptr;
-  for (auto& s : seen_) {
-    if (s.used && now >= s.until)
-      s.used = false;
-    if (s.used && !std::memcmp(s.nonce.data(), nonce, s.nonce.size()))
+namespace {
+std::uint32_t mark(const std::uint8_t* frame) {
+  std::uint32_t value = 0;
+  std::memcpy(&value, frame + 6, sizeof(value));
+  return value ? value : 1;
+}
+// A radio counts its starts in flash. One that was erased begins again at a random count, which is
+// almost never this close below its old one, so it isn't mistaken for a recording.
+constexpr std::uint32_t kBootsBack = 1u << 20;
+constexpr std::uint32_t kWindow = 64;
+}  // namespace
+bool Mesh::known(const std::uint8_t* frame) const {
+  for (const auto value : seen_)
+    if (value == mark(frame))
       return true;
-    if (!s.used)
-      free = &s;
-  }
-  if (!free)
-    return true;  // Saturation drops traffic; it never allocates/evicts active marks.
-  free->used = true;
-  std::memcpy(free->nonce.data(), nonce, free->nonce.size());
-  free->until = now + timing().seen_ms;
   return false;
+}
+bool Mesh::seen(const std::uint8_t* frame) {
+  if (known(frame))
+    return true;
+  seen_[next_seen_] = mark(frame);
+  next_seen_ = (next_seen_ + 1) % seen_.size();
+  return false;
+}
+Mesh::Sender* Mesh::sender(std::uint64_t node) {
+  for (auto& s : senders_)
+    if (s.node == node)
+      return &s;
+  return nullptr;
+}
+bool Mesh::old_boot(const MessageKey& key) {
+  const auto* s = link_.sealed() ? sender(key.origin) : nullptr;
+  return s && key.boot < s->boot && s->boot - key.boot <= kBootsBack;
+}
+bool Mesh::old_message(const MessageKey& key) {
+  if (old_boot(key))
+    return true;
+  const auto* s = link_.sealed() ? sender(key.origin) : nullptr;
+  return s && s->boot == key.boot && key.sequence < s->highest &&
+         s->highest - key.sequence >= kWindow;
+}
+bool Mesh::done(const MessageKey& key) {
+  const auto* s = link_.sealed() ? sender(key.origin) : nullptr;
+  return s && s->boot == key.boot && key.sequence <= s->highest &&
+         s->highest - key.sequence < kWindow &&
+         (s->done & (std::uint64_t(1) << (s->highest - key.sequence)));
+}
+// Notes that a team member's message was heard, whoever it was for. In Open mode a stranger could
+// use this to shut a sender out, so nothing is kept there.
+void Mesh::hear(const MessageKey& key, std::uint64_t now) {
+  if (!link_.sealed())
+    return;
+  auto* s = sender(key.origin);
+  if (!s) {
+    s = &senders_[0];
+    for (auto& other : senders_)
+      if (other.heard < s->heard || (!other.node && s->node))
+        s = &other;
+    *s = {};
+    s->node = key.origin;
+    s->boot = key.boot;
+    s->highest = key.sequence;
+  } else if (s->boot != key.boot) {
+    s->boot = key.boot;
+    s->highest = key.sequence;
+    s->done = 0;
+  } else if (key.sequence > s->highest) {
+    const auto delta = key.sequence - s->highest;
+    s->done = delta >= kWindow ? 0 : s->done << delta;
+    s->highest = key.sequence;
+  }
+  s->heard = now;
 }
 bool Mesh::queue_frame(const Frame& frame, std::uint64_t now) {
   std::uint64_t jitter = node_;
@@ -113,7 +165,7 @@ bool Mesh::queue_frame(const Frame& frame, std::uint64_t now) {
   return false;
 }
 bool Mesh::relay_frame(const std::uint8_t* bytes, std::size_t size, std::uint64_t now) {
-  if (seen(bytes, now))
+  if (seen(bytes))
     return true;
   FrameRoute route{};
   if (!relay_ || !parse_route(bytes, size, route) || !route.hops)
@@ -127,7 +179,7 @@ bool Mesh::send_proof(std::uint16_t epoch, const crypto::Key& proof, std::uint64
   Frame frame{};
   if (!link_.seal_proof(epoch, proof, hops_, frame))
     return false;
-  seen(frame.bytes.data(), now);  // Its own echo must not be forwarded back.
+  seen(frame.bytes.data());  // Its own echo must not be forwarded back.
   return queue_frame(frame, now);
 }
 // Finds a place for a new message. When all are taken, an unfinished message can lose its place, so
@@ -203,7 +255,7 @@ void Mesh::ack(Finished& r, std::uint64_t now) {
   Frame frame{};
   if (!link_.seal(p, frame))
     return;
-  seen(frame.bytes.data(), now);  // An ACK names the original sender, so an echo needs this mark.
+  seen(frame.bytes.data());  // An ACK names the original sender, so an echo needs this mark.
   if (queue_frame(frame, now))
     r.next_ack = now + timing().ack_ms;
 }
@@ -223,10 +275,20 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
   };
   if (result == FrameResult::RelayOnly)
     return relayed();
+  // The same frame again is an echo or a recording. A sender's own repeats are new frames.
+  if (known(bytes))
+    return Received::Dropped;
   if (p.kind != PacketKind::Data && p.kind != PacketKind::Ack) {
+    if (p.key.origin != node_ && old_boot(p.key))
+      return Received::Dropped;
+    seen(bytes);
     control = p;
     return Received::Control;
   }
+  if (p.key.origin != node_ && old_message(p.key))
+    return Received::Dropped;
+  if (p.kind == PacketKind::Data && p.key.origin != node_)
+    hear(p.key, now);
   // Channel membership decides delivery, not relaying: channel content is end-to-end encrypted.
   if (!channels_.contains(p.channel)) {
     if (!relay_)
@@ -255,8 +317,13 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
         if (f.destination != p.destination || f.channel != p.channel || f.size != p.total)
           return Received::Dropped;
         ack(f, now);
-        return p.destination == node_ ? Received::Handled : relayed();
+        if (p.destination != node_)
+          return relayed();
+        seen(bytes);
+        return Received::Handled;
       }
+    if (done(p.key))
+      return Received::Dropped;
     Inbound* record = nullptr;
     for (auto& r : in_)
       if (r.used && !r.complete && r.key == p.key) {
@@ -298,11 +365,15 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
           return Received::Dropped;
         }
         r.complete = true;
+        if (auto* s = link_.sealed() ? sender(p.key.origin) : nullptr)
+          s->done |= std::uint64_t(1) << (s->highest - p.key.sequence);
         ack(finish(r, now), now);
       }
     }
-    if (p.destination == node_)
+    if (p.destination == node_) {
+      seen(bytes);
       return Received::Handled;
+    }
   }
   return relayed();
 }

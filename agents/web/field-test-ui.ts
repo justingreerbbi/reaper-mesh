@@ -15,6 +15,7 @@ import { element, text } from './dom.ts';
 import { FieldTestStore, withTarget } from './field-test-store.ts';
 import { formatDistance, formatDuration, formatTime } from './geo.ts';
 import { keepAwake } from './keep-awake.ts';
+import { knownNodes } from './location-share.ts';
 import { currentPlace, locationProblem, wantLocation } from './location.ts';
 import { fieldMap } from './map-ui.ts';
 import { lastDeviceId } from './messages-ui.ts';
@@ -49,7 +50,9 @@ const signal = (value: Signal | undefined) =>
   value ? `${value.rssi} dBm, ${value.snr.toFixed(1)} dB` : '—';
 
 function placeOf(node: string): FieldPosition | undefined {
-  return nodeCache.nodes.find(row => canonicalNode(row.node) === canonicalNode(node))?.position;
+  const row = knownNodes().find(item => canonicalNode(item.node) === canonicalNode(node));
+  // One rounded on purpose would measure the wrong distance.
+  return row?.shared?.precision ? undefined : row?.position;
 }
 
 function finish() {

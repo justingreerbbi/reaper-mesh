@@ -3,6 +3,7 @@
 import type { BleBluetooth } from '../../packages/agent-core/ble.ts';
 import { SerialAdapter } from '../../packages/agent-core/serial.ts';
 import type { Config } from '../../packages/agent-core/sync.ts';
+import { PrivateLocations } from '../../packages/agent-core/private-location.ts';
 import { PrivateMessages } from '../../packages/agent-core/private-messages.ts';
 import { FieldDevice } from '../../packages/simulator/field-device.ts';
 import { PrivatePeers } from '../../packages/simulator/private-peers.ts';
@@ -76,11 +77,17 @@ const privateMessages = {
   ),
   usb: new PrivateMessages(sodiumPrimitives, privateVault),
 };
+/** Positions shared privately, both ways (D76). */
+export const privateLocations = {
+  demo: new PrivateLocations(new MemoryPrivateStore(() => encryption?.unlocked ?? false)),
+  usb: new PrivateLocations(privateVault),
+};
 export const access = encryption
   ? new AppAccess(encryption, localStorage, Date.now, privateVault)
   : undefined;
 export const current = () => models[mode.value];
 export const currentPrivate = () => privateMessages[mode.value];
+export const currentLocations = () => privateLocations[mode.value];
 export const nodeCache = new NodeCache(localStorage, () => recovery.writable);
 /** This browser's recorded track (map breadcrumbs). */
 export const track = new TrackStore(localStorage, () => recovery.writable);

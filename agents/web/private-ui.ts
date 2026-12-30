@@ -4,6 +4,7 @@ import type { SerialAdapter } from '../../packages/agent-core/serial.ts';
 import {
   app,
   current,
+  currentLocations,
   currentPrivate,
   demoPeople,
   knownConfig,
@@ -37,7 +38,7 @@ import {
 } from './private-code.ts';
 import {
   ACCEPT_KEY_BODY,
-  changedText,
+  newKeyText,
   COPY_WARNING,
   mismatchBody,
   REPLACE_KEY_BODY,
@@ -62,7 +63,8 @@ export const personName = (node: string) =>
     nodeCache.nodes,
   );
 
-const linkOf = (adapter: SerialAdapter) => {
+/** What this app may do with its connected radio, for private messages and positions. */
+export const linkOf = (adapter: SerialAdapter) => {
   const { connection } = adapter;
   const offline =
     !!connection.capabilities?.radioVersion && connection.radioInfo?.reason !== 'ready';
@@ -138,12 +140,13 @@ export function renderThreadPrivate(destination: string) {
   const waiting =
     contact?.state === 'waiting' &&
     engine.waiting(device).some(row => row.to === canonicalNode(destination));
-  const changed = contact?.state === 'changed';
+  const changed = !!contact?.newKey,
+    verified = !!contact?.verified;
   const setup = contact?.state === 'locked' || contact?.state === 'unsettled';
   setNotice(
     'thread-private',
     changed
-      ? changedText(name)
+      ? newKeyText(name, verified)
       : waiting
         ? waitingText(
             name,
@@ -155,16 +158,16 @@ export function renderThreadPrivate(destination: string) {
             ? SETUP_TITLE
             : 'Private messages need your attention before you can write here.'
           : undefined,
-    changed ? 'bad' : 'warn',
+    'warn',
   );
   element('thread-private-setup').hidden = !setup || setupState() === 'no-radio';
   element('thread-private-scan').hidden = !changed && !waiting;
   text('thread-private-scan-label', `Scan ${name}'s code`);
   element('thread-private-ask').hidden = !waiting;
   element<HTMLButtonElement>('thread-private-ask').disabled = !contact?.canAsk;
-  for (const id of ['thread-private-accept', 'thread-private-refuse'])
-    element(id).hidden = !changed;
-  element('conversation-verified').toggleAttribute('hidden', !contact?.verified || changed);
+  element('thread-private-accept').hidden = !changed || verified;
+  element('thread-private-refuse').hidden = !changed;
+  element('conversation-verified').toggleAttribute('hidden', !verified);
   element('conversation-verify').hidden = !contact || contact.state === 'self';
 }
 
@@ -357,6 +360,7 @@ export function initPrivate() {
     try {
       privateVault.startOver();
       currentPrivate().reload();
+      currentLocations().reload();
     } catch (error) {
       setNotice('private-error', error instanceof Error ? error.message : String(error), 'bad');
     }

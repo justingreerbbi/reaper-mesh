@@ -62,6 +62,7 @@ import {
   models,
   nodeCache,
   preferences,
+  privateLocations,
   recovery,
   render,
   setMessageStateError,
@@ -629,15 +630,17 @@ export function renderMessages() {
     scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
   // Before new messages are recorded, so one that comes in with a new key counts as after it.
   keyTimes.observe(encryption?.requiredChannels ?? []);
-  // Key traffic held until this radio is set up is never a message.
+  // Key traffic held until this radio is set up is never a message, and neither is a position.
   const sources = (['usb', 'demo'] as const).map(source => ({
     source,
     messages: models[source].adapter.connection.inbox.history.filter(
-      m => !isPrivateControl(m.payloadHex),
+      m => !isPrivateControl(m.payloadHex) && !privateLocations[source].isReceived(m),
     ),
   }));
   const inbox = sources.find(source => source.source === mode.value)!.messages,
-    sentNow = connection.messaging.history.filter(m => !isPrivateControl(m.payloadHex));
+    sentNow = connection.messaging.history.filter(
+      m => !isPrivateControl(m.payloadHex) && !privateLocations[mode.value].isSent(m.id),
+    );
   try {
     messageState?.observe(
       sources,

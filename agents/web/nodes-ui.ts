@@ -1,7 +1,17 @@
 // The Nodes tab: everyone heard, when, how far, and discovery.
-import { current, nodeCache, preferences, showError, clearError, render } from './app-state.ts';
+import {
+  current,
+  currentLocations,
+  nodeCache,
+  preferences,
+  showError,
+  clearError,
+  render,
+} from './app-state.ts';
 import { element, text } from './dom.ts';
-import { STALE_NODE_MS, type CachedNode } from './node-cache.ts';
+import { knownNodes } from './location-share.ts';
+import { precisionText, type PlacedNode } from './location-words.ts';
+import { STALE_NODE_MS } from './node-cache.ts';
 import { bearingDegrees, distanceMeters, formatAgo, formatBearing, formatDistance } from './geo.ts';
 import { selectNode, selectedNodeId, setSelectedNode, distanceOrigin } from './map-ui.ts';
 import { icon } from './ui.ts';
@@ -22,7 +32,7 @@ const DISCOVERY_TEXT: Record<string, string> = {
 
 let signature = '';
 
-function nodeCard(node: CachedNode, range: string | undefined, now: number) {
+function nodeCard(node: PlacedNode, range: string | undefined, now: number) {
   const row = document.createElement('li');
   row.className = 'card node-card';
   const stale = now - node.heardAt > STALE_NODE_MS;
@@ -44,7 +54,19 @@ function nodeCard(node: CachedNode, range: string | undefined, now: number) {
   heard.textContent = `Heard ${formatAgo(node.heardAt, now)}${stale ? ', may have moved' : ''}`;
   const where = document.createElement('small');
   where.className = 'muted';
-  where.textContent = node.position ? (range ?? 'Position reported') : 'No position reported';
+  const { shared } = node;
+  where.textContent = !node.position
+    ? 'No position reported'
+    : shared
+      ? [
+          `Shared privately ${formatAgo(shared.at, now)}`,
+          range,
+          precisionText(shared.precision),
+          shared.direct ? '' : 'on a channel',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : (range ?? 'Position reported');
 
   const actions = document.createElement('div');
   actions.className = 'node-card-actions';
@@ -70,6 +92,7 @@ function nodeCard(node: CachedNode, range: string | undefined, now: number) {
   forget.append(icon('trash-2'));
   forget.addEventListener('click', () => {
     nodeCache.forget(node.node, current().adapter.connection.discovery.nodes);
+    currentLocations().forget(lastDeviceId() ?? '', node.node);
     if (selectedNodeId() === node.node) setSelectedNode('');
     render();
   });
@@ -98,7 +121,7 @@ export function renderNodes() {
   text('discover-label', collecting ? 'Listening' : 'Discover');
   discover.hidden = sync.state === 'ready' && !supported;
   element('discovery-query').hidden = !ready || result?.state !== 'unknown';
-  const nodes = nodeCache.nodes;
+  const nodes = knownNodes();
   text(
     'discovery-result',
     connection.discovery.error ??

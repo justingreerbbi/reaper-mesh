@@ -37,7 +37,16 @@ execFileSync(
   ],
   { stdio: 'pipe', timeout: 30000 },
 );
-for (const scenario of ['flow', 'expiry', 'codec', 'bounds', 'policy', 'record', 'position'])
+for (const scenario of [
+  'flow',
+  'expiry',
+  'codec',
+  'bounds',
+  'forged',
+  'policy',
+  'record',
+  'position',
+])
   test(`Discovery C++ ${scenario}`, () => {
     assert.equal(
       execFileSync(binary, [scenario], { encoding: 'utf8', timeout: 10000 }).trim(),

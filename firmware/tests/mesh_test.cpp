@@ -157,7 +157,7 @@ int main(int argc, char** argv) {
     CHECK(c.receive(bytes.data(), bytes.size(), 201));
     CHECK(completed(c) == 1);
     // A duplicate is not relayed twice.
-    CHECK(b.receive(bytes.data(), bytes.size(), 202));
+    CHECK(!b.receive(bytes.data(), bytes.size(), 202));
     CHECK(!pull(b, 400, p, bytes));
   } else if (scenario == "line" || scenario == "loss" || scenario == "asymmetric" ||
              scenario == "broadcast" || scenario == "hops") {
@@ -319,6 +319,116 @@ int main(int argc, char** argv) {
     bytes = wire(p);
     CHECK(!b.receive(bytes.data(), bytes.size(), 2));
     CHECK(completed(b) == 0);
+  } else if (scenario == "replay") {
+    // Someone with no keys records a team's frames and plays them back later.
+    const auto relay_chain = filled(0x11), team_chain = filled(0x22);
+    const auto join = [&](m::Mesh& node, std::uint8_t seed) {
+      node.link().seed(filled(seed));
+      return node.link().set_chains(relay_chain, &team_chain, 0);
+    };
+    m::FrameLink member;
+    member.seed(filled(9));
+    CHECK(member.set_chains(relay_chain, &team_chain, 0));
+    const auto team = [&](std::uint32_t seq, std::uint64_t to, std::uint32_t boot = 42,
+                          m::PacketKind kind = m::PacketKind::Data) {
+      m::Packet p{};
+      p.kind = kind;
+      p.key = key(seq, 7);
+      p.key.boot = boot;
+      p.destination = to;
+      p.hops = 3;
+      if (kind == m::PacketKind::Data) {
+        p.count = 1;
+        p.total = p.size = 2;
+        p.bytes.fill('x');
+      }
+      m::Frame frame{};
+      if (!member.seal(p, frame))
+        std::abort();
+      return frame;
+    };
+    const auto give = [](m::Mesh& node, const m::Frame& f, std::uint64_t now) {
+      return node.receive(f.bytes.data(), f.size, now);
+    };
+    const auto take = [](m::Mesh& node) {
+      unsigned n = 0;
+      for (std::size_t i = 0; i < node.incoming().size(); ++i)
+        if (node.incoming()[i].used && node.incoming()[i].complete) {
+          node.release(i);
+          ++n;
+        }
+      return n;
+    };
+    const auto quiet = [](m::Mesh& node, std::uint64_t now) {
+      m::Frame frame{};
+      return !node.next_tx(now, frame);
+    };
+    const auto drain = [](m::Mesh& node, std::uint64_t now) {
+      m::Frame frame{};
+      unsigned n = 0;
+      for (; node.next_tx(now, frame); ++n)
+        node.complete_tx(true, now);
+      return n;
+    };
+    m::Mesh target(2, true), relay(3, true), blind(4, true);
+    CHECK(join(target, 2) && join(relay, 3));
+    blind.link().seed(filled(4));
+    CHECK(blind.link().set_chains(relay_chain, nullptr, 0));
+    std::vector<m::Frame> recorded;
+    for (std::uint32_t i = 1; i <= 8; ++i) {
+      recorded.push_back(team(i, 2));
+      CHECK(give(target, recorded.back(), i * 1000) && take(target) == 1);
+      CHECK(give(relay, recorded.back(), i * 1000));
+      CHECK(give(blind, recorded.back(), i * 1000));
+      CHECK(drain(target, i * 1000 + 500) == 1);  // Its ACK.
+      CHECK(drain(relay, i * 1000 + 500) == 1 && drain(blind, i * 1000 + 500) == 1);
+    }
+    // An hour later none is delivered, acknowledged or passed on, even with its hops put back up.
+    const std::uint64_t later = 3600000;
+    for (const auto& f : recorded) {
+      CHECK(!give(target, f, later) && take(target) == 0 && quiet(target, later + 500));
+      CHECK(!give(relay, f, later) && quiet(relay, later + 500));
+      give(blind, f, later);
+      CHECK(quiet(blind, later + 500));
+    }
+    // The sender's own late repeat is a new frame. It is not delivered twice either.
+    CHECK(!give(target, team(8, 2), later) && take(target) == 0);
+    // New messages still arrive, also one that was overtaken.
+    CHECK(give(target, team(10, 2), later) && take(target) == 1);
+    CHECK(give(target, team(9, 2), later) && take(target) == 1);
+    // More frames than are remembered go by. Old messages stay refused by their number alone.
+    CHECK(drain(target, later + 500) == 2);
+    for (std::uint32_t i = 11; i <= 1200; ++i) {
+      give(target, team(i, 3), later + i * 500);
+      drain(target, later + i * 500 + 400);
+    }
+    for (const auto& f : recorded)
+      CHECK(!give(target, f, later * 2) && take(target) == 0 && quiet(target, later * 2 + 500));
+    // The sender restarts. What it sent before no longer counts, whatever its number.
+    const auto before = team(1250, 2);
+    CHECK(give(target, team(1, 2, 43), later * 2) && take(target) == 1);
+    CHECK(!give(target, before, later * 2) && take(target) == 0);
+    CHECK(!give(target, team(1250, 2, 42, m::PacketKind::Ack), later * 2));
+    // One that was erased starts at a random count, which may be lower. It is still heard.
+    m::Mesh fresh(2);
+    CHECK(join(fresh, 5));
+    CHECK(give(fresh, team(5, 2, 0x70000000), 0) && take(fresh) == 1);
+    CHECK(give(fresh, team(1, 2, 0x10000000), 1000) && take(fresh) == 1);
+    // In Open mode a stranger can write any number, so a high one must not shut the sender out.
+    Node open(2);
+    m::Packet p{};
+    p.key = key(0xfffffffe, 7);
+    p.key.boot = 0xfffffffe;
+    p.destination = 2;
+    p.count = 1;
+    p.total = p.size = 2;
+    p.bytes.fill('x');
+    auto bytes = wire(p);
+    CHECK(open.receive(bytes.data(), bytes.size(), 0) && take(open) == 1);
+    p.key = key(1, 7);
+    bytes = wire(p);
+    CHECK(open.receive(bytes.data(), bytes.size(), 1) && take(open) == 1);
+    CHECK(!open.receive(bytes.data(), bytes.size(), 3600000) && take(open) == 0);
   } else if (scenario == "places") {
     // Every completed message is released, as the board does, and none is ever refused.
     const auto data = [](std::uint32_t seq, std::uint64_t origin, std::uint8_t index = 0,
