@@ -6,10 +6,12 @@ import { clearLocalAppData } from '../../agents/web/local-data.ts';
 import { ConfigModel } from '../../agents/web/model.ts';
 import {
   FOLLOW_KEY,
+  STARTING_KEY,
   followUpdate,
   followedDevices,
   followsBrowser,
   setFollowsBrowser,
+  stoppedElsewhere,
   type Fix,
 } from '../../agents/web/position-feed.ts';
 import { PREFERENCES_KEY, readPreferences } from '../../agents/web/preferences.ts';
@@ -98,8 +100,8 @@ test('a board with no stored choice is not followed, and the choice is kept per 
   assert.deepEqual(followedDevices(store), [BOARD_A]);
   assert.equal(followsBrowser(store, BOARD_A), true);
   assert.equal(followsBrowser(store, BOARD_B), false);
-  assert.deepEqual([...store.values.keys()], [FOLLOW_KEY]);
-  assert.ok(FOLLOW_KEY.startsWith('reaper-mesh.'));
+  assert.deepEqual([...store.values.keys()].sort(), [FOLLOW_KEY, STARTING_KEY].sort());
+  for (const key of store.values.keys()) assert.ok(key.startsWith('reaper-mesh.'));
 
   // Turning one board off leaves the others, and a board never listed writes nothing.
   setFollowsBrowser(store, BOARD_B, true);
@@ -280,4 +282,37 @@ test('the local wipe removes which boards follow this browser', () => {
   clearLocalAppData(store);
   assert.deepEqual([...store.values.keys()], ['other-app']);
   assert.equal(followsBrowser(store, BOARD_A), false);
+});
+
+test('sharing turned off somewhere else stays off, and stops the following', async () => {
+  const store = new MemoryStorage(),
+    board = quietBoard(BOARD_A),
+    model = await connectedModel(board, store);
+  setFollowsBrowser(store, BOARD_A, true);
+  // Just chosen, so the first position is what turns sharing on.
+  assert.equal(stoppedElsewhere(model, store), false);
+  assert.ok(update(model, store, fixAt(39.75, -104.98)));
+
+  board.config = { ...board.config, shareLocation: 1, positionSource: 1 };
+  await model.adapter.disconnect();
+  const sharing = await connectedModel(board, store);
+  assert.equal(stoppedElsewhere(sharing, store), false);
+  await sharing.adapter.disconnect();
+
+  // The phone app turns it off on the same board.
+  board.config = { ...board.config, shareLocation: 0, positionSource: 0 };
+  const later = await connectedModel(board, store);
+  assert.equal(stoppedElsewhere(later, store), true);
+  assert.equal(stoppedElsewhere(later, store), false, 'said once');
+  assert.equal(followsBrowser(store, BOARD_A), false);
+  assert.equal(update(later, store, fixAt(39.8, -104.9)), undefined);
+  await later.adapter.disconnect();
+});
+
+test('a board followed since an older version counts as already sharing', async () => {
+  const store = new MemoryStorage();
+  store.setItem(FOLLOW_KEY, JSON.stringify([BOARD_A]));
+  const model = await connectedModel(quietBoard(BOARD_A), store);
+  assert.equal(stoppedElsewhere(model, store), true);
+  await model.adapter.disconnect();
 });
