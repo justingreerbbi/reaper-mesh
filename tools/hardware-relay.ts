@@ -112,7 +112,7 @@ export class Bench {
     if (bytes > 160) await this.refillBudgets();
     const text = `Reaper relay ${crypto.randomUUID()}: `.padEnd(bytes, 'x');
     const relayedBefore = relay.connection.radioInfo?.transmitted ?? 0;
-    const id = sender.adapter.sendMessage(text, receiver.connection.device!, 0);
+    const id = sender.adapter.sendOpenForTest(text, receiver.connection.device!, 0);
     await this.waitFor(
       () => terminal.includes(this.status(sender, id)?.state ?? ''),
       `${label}: send outcome`,

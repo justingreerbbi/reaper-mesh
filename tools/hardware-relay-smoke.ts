@@ -37,7 +37,7 @@ try {
   // 1. Relay off: the ends must not reach each other at all.
   await bench.setRadio(relay, { relay: false });
   const blocked = `Reaper relay control ${crypto.randomUUID()}`;
-  const blockedId = a.adapter.sendMessage(blocked, c.connection.device!, 0);
+  const blockedId = a.adapter.sendOpenForTest(blocked, c.connection.device!, 0);
   await bench.waitFor(
     () =>
       ['acknowledged', 'failed', 'rejected', 'unknown'].includes(

@@ -226,7 +226,7 @@ function seal(sender: number, to: Rig, bytes: number) {
   return { body, envelope, payloadHex: hex(envelope) };
 }
 function send(from: Rig, to: Rig, envelope: Uint8Array) {
-  const id = from.agent.sendMessagePayload(envelope, to.agent.device!, 0, now());
+  const id = from.agent.sendOpenForTest(envelope, to.agent.device!, 0, now());
   from.flush();
   return id;
 }

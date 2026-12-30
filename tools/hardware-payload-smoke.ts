@@ -35,7 +35,7 @@ try {
     // Text: the alert arrives, and the agent's read is started by it.
     const alerts = to.connection.inboxAlerts;
     const text = `alert ${crypto.randomUUID()}`;
-    const sent = from.adapter.sendMessage(text, to.connection.device!, 0);
+    const sent = from.adapter.sendOpenForTest(text, to.connection.device!, 0);
     await waitFor(() => to.connection.inboxAlerts > alerts, 'inbox alert');
     await waitFor(
       () => to.connection.inbox.history.some(item => item.text === text),
@@ -49,7 +49,7 @@ try {
 
     // Bytes that are neither text nor a known envelope, longer than one frame.
     const payload = Uint8Array.from([0xff, 0x00, ...randomBytes(250)]);
-    const id = from.adapter.sendMessagePayload(payload, to.connection.device!, 0);
+    const id = from.adapter.sendOpenForTest(payload, to.connection.device!, 0);
     await waitFor(
       () => to.connection.inbox.history.some(item => item.payloadHex === hex(payload)),
       'payload in inbox',
@@ -63,7 +63,7 @@ try {
 
     // Reading carries on past it.
     const after = `after ${crypto.randomUUID()}`;
-    from.adapter.sendMessage(after, to.connection.device!, 0);
+    from.adapter.sendOpenForTest(after, to.connection.device!, 0);
     await waitFor(
       () => to.connection.inbox.history.some(item => item.text === after),
       'text after a payload',

@@ -79,6 +79,13 @@ export class SerialAdapter {
     this.#flush(this.#run!);
     return id;
   }
+  /** For the hardware test tools only. See `Messaging.sendOpenForTest`. */
+  sendOpenForTest(body: string | Uint8Array, destination: string, channel = 0) {
+    this.#readyRun();
+    const id = this.connection.sendOpenForTest(body, destination, channel, this.#now());
+    this.#flush(this.#run!);
+    return id;
+  }
 
   openPairing() {
     this.#readyRun();

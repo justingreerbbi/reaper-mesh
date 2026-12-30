@@ -358,6 +358,16 @@ export class Connection {
     this.#send({ ...packet, link: this.#link });
     return packet.id;
   }
+  /** For the hardware test tools only. See `Messaging.sendOpenForTest`. */
+  sendOpenForTest(body: string | Uint8Array, destination: string, channel: number, now: number) {
+    this.#time(now);
+    if (this.#expired(now)) throw new Error('connection timed out');
+    if (this.messageBlockReason) throw new Error(this.messageBlockReason);
+    const packet = this.messaging.sendOpenForTest(body, destination, channel, this.device!, now);
+    this.#checkpoint(true);
+    this.#send({ ...packet, link: this.#link });
+    return packet.id;
+  }
   recoverMessage(id: string, now: number) {
     if (
       !this.capabilities ||

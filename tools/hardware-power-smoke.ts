@@ -62,7 +62,7 @@ async function open(port: string) {
 }
 async function direct(sender: Board, receiver: Board, label: string) {
   const text = `Reaper ${label} ${crypto.randomUUID()}`;
-  const id = sender.adapter.sendMessage(text, receiver.connection.device!, 0);
+  const id = sender.adapter.sendOpenForTest(text, receiver.connection.device!, 0);
   const done = () => sender.connection.messaging.history.find(item => item.id === id);
   await waitFor(
     () => ['acknowledged', 'failed', 'rejected', 'unknown'].includes(done()?.state ?? ''),

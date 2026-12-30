@@ -88,7 +88,7 @@ try {
     const plaintext = `RME hardware ciphertext ${sourceIndex} ${crypto.randomUUID()}`;
     const envelope = senderVault.encrypt(plaintext, 0, sender.connection.device!, recipient);
     assert.ok(!new TextDecoder().decode(envelope).includes(plaintext));
-    const uploadId = sender.adapter.sendMessagePayload(envelope, recipient, 0);
+    const uploadId = sender.adapter.sendOpenForTest(envelope, recipient, 0);
     assert.equal(
       sender.connection.messaging.history.find(entry => entry.id === uploadId)?.text,
       '',

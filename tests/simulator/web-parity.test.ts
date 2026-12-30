@@ -403,7 +403,7 @@ test('delivery wording stays honest about what each state means', () => {
     deliveryOf({ ...base, destination: 'broadcast', state: 'transmitted' }).label,
     /no acknowledgment/,
   );
-  assert.equal(deliveryOf({ ...base, state: 'acknowledged' }).icon, 'done');
+  assert.equal(deliveryOf({ ...base, state: 'acknowledged' }).icon, 'sent');
   assert.ok(!deliveryOf({ ...base, state: 'acknowledged' }).label.includes('read'));
   assert.equal(deliveryOf({ ...base, state: 'failed', reason: 'x' }).label, 'Failed: x');
   assert.equal(deliveryOf({ ...base, state: 'unknown' }).icon, 'unknown');
@@ -430,7 +430,7 @@ test('the field simulator behaves as a full device over the real codec', async (
     connection.supportsDiscovery && connection.supportsPosition && connection.supportsScreen,
   );
 
-  const id = adapter.sendMessage('hello', 'node-00000000bb01e7f2', 0);
+  const id = adapter.sendOpenForTest('hello', 'node-00000000bb01e7f2', 0);
   for (let i = 0; i < 200; i++) {
     if (connection.messaging.history.find(m => m.id === id)?.state === 'acknowledged') break;
     await new Promise(resolve => setTimeout(resolve, 5));

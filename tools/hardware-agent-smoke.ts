@@ -150,7 +150,7 @@ for (let run = 0; run < 3; run++) {
       assert.ok((agent.radioInfo?.stackFree ?? 0) > 2048, 'main task stack headroom too low');
       assert.equal(agent.radioInfo?.transmitted, 0);
       const body = `Local USB message ${run + 1}: `.padEnd(1024, 'x');
-      const id = adapter.sendMessage(body, agent.device!, 0);
+      const id = adapter.sendOpenForTest(body, agent.device!, 0);
       await waitFor(
         () => agent.messaging.history.find(entry => entry.id === id)?.state === 'acknowledged',
       );
@@ -249,7 +249,7 @@ for (let run = 0; run < 3; run++) {
         console.log(
           'Physical RF: seven 1024-byte-message fragments reached TX_DONE; broadcast has no recipient ACK',
         );
-        const unreachable = adapter.sendMessage(
+        const unreachable = adapter.sendOpenForTest(
           'No destination ACK should be fabricated',
           'node-0000000000000001',
           0,
