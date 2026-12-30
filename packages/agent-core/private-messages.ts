@@ -131,6 +131,8 @@ export type ContactState = Readonly<{
   /** Key requests sent since the last answer, and whether another goes out by itself. */
   asked: number;
   asking: boolean;
+  /** When the last of them went out. */
+  askedAt?: number;
   /** Whether asking again now would send another request. */
   canAsk: boolean;
 }>;
@@ -449,6 +451,7 @@ export class PrivateMessages {
       verified: !!contact?.verified,
       asked,
       asking: asked > 0 && asked <= ASK_WAITS.length,
+      ...(asked ? { askedAt: row.at } : {}),
       canAsk: !contact && !!asked && since(row.at, this.#now()) >= ASK_AGAIN_MS,
     };
   }

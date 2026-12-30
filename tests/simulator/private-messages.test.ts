@@ -97,10 +97,15 @@ test('a waiting message can be cancelled, which also stops asking', () => {
 test('requests stop after a few tries, and another message asks once more', () => {
   const { air, alice, bob } = meet();
   bob.on = false;
+  assert.equal(alice.engine.contact(ALICE, BOB).askedAt, undefined);
+  const began = air.now;
   alice.say(BOB, 'One');
   air.run(72 * HOUR, 60_000);
   assert.equal(air.kinds().length, 4);
-  assert.equal(alice.engine.contact(ALICE, BOB).asking, false);
+  const contact = alice.engine.contact(ALICE, BOB);
+  assert.equal(contact.asking, false);
+  // The last of them went out about 7 hours and 10 minutes after the first.
+  assert.equal(Math.round((contact.askedAt! - began) / (10 * 60_000)), 43);
   alice.say(BOB, 'Two');
   air.run(5000);
   assert.equal(air.kinds().length, 5);

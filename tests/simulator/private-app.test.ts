@@ -5,6 +5,7 @@ import { AppAccess } from '../../agents/web/app-access.ts';
 import { deliveryOf } from '../../agents/web/conversations.ts';
 import { EncryptionVault } from '../../agents/web/encryption.ts';
 import { alertFor } from '../../agents/web/notifications.ts';
+import { waitingText } from '../../agents/web/private-words.ts';
 import { PrivateVault, sodiumPrimitives } from '../../agents/web/private-crypto.ts';
 import { PrivateMessages } from '../../packages/agent-core/private-messages.ts';
 import { SerialAdapter } from '../../packages/agent-core/serial.ts';
@@ -175,4 +176,18 @@ test('a notification says who wrote, and the words only when asked', () => {
   const context = { channels: [], nodes: [{ node: ALPHA, name: 'Alpha 1' }] };
   assert.equal(alertFor(m, context, 'full')?.body, 'Hello');
   assert.equal(alertFor(m, context, 'sender')?.body, 'New message');
+});
+
+test('a waiting message says what it needs, when it last asked, and when it has stopped asking', () => {
+  const text = waitingText('Sam');
+  assert.match(
+    text,
+    /^Waiting for Sam's key\. Sam needs Reaper Mesh open and connected to their radio\./,
+  );
+  assert.match(text, /sends by itself when the key arrives\.$/);
+  assert.match(waitingText('Sam', '11:32 AM'), /arrives\. Last asked: 11:32 AM\.$/);
+  assert.match(
+    waitingText('Sam', '11:32 AM', false),
+    /11:32 AM\. This app won't ask by itself again\.$/,
+  );
 });

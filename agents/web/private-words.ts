@@ -16,8 +16,15 @@ export const PRIVATE_NOTES: Record<Exclude<OpenedState, 'decrypted'> | 'open-rej
     'Not sent as a private message, so anyone could have read or written it. Not shown.',
 };
 
-export const waitingText = (name: string) =>
-  `Waiting for ${name}'s key. ${name} needs to open Reaper Mesh.`;
+/** What a message is waiting for. `asked` is when the last key request went out, in words. */
+export function waitingText(name: string, asked?: string, asking = true) {
+  const last = asked
+    ? asking
+      ? ` Last asked: ${asked}.`
+      : ` Last asked: ${asked}. This app won't ask by itself again.`
+    : '';
+  return `Waiting for ${name}'s key. ${name} needs Reaper Mesh open and connected to their radio. Your message sends by itself when the key arrives.${last}`;
+}
 export const changedText = (name: string) =>
   `${name}'s key changed. They may have a new phone or browser, or someone else may be pretending to be them. Check with ${name} before you send anything.`;
 export const heldText = (name: string) => `Not sent. ${name}'s key changed after you wrote this.`;

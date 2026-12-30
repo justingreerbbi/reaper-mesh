@@ -14,7 +14,7 @@ import {
   render,
   showError,
 } from './app-state.ts';
-import { chooseConversation, lastDeviceId } from './messages-ui.ts';
+import { chooseConversation, lastDeviceId, messageTime } from './messages-ui.ts';
 import { rescan, setCodeHandler, showScanDone } from './channels-ui.ts';
 import { canonicalNode, distinctLabel, plainName, shortNode } from './conversations.ts';
 import { element, text } from './dom.ts';
@@ -145,7 +145,11 @@ export function renderThreadPrivate(destination: string) {
     changed
       ? changedText(name)
       : waiting
-        ? waitingText(name)
+        ? waitingText(
+            name,
+            contact.askedAt === undefined ? undefined : messageTime(contact.askedAt),
+            contact.asking,
+          )
         : setup
           ? engine.identity(device) === 'unsettled'
             ? SETUP_TITLE

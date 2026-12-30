@@ -256,7 +256,7 @@ function deliveryIcon(m: Outgoing) {
   svg.dataset.tone = delivery.tone;
   return svg;
 }
-function messageTime(at: number) {
+export function messageTime(at: number) {
   const date = new Date(at);
   const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return date.toDateString() === new Date().toDateString()
