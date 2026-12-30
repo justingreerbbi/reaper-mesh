@@ -618,6 +618,28 @@ messages on to boards without the switch. Not planned: joining Meshtastic to Mes
 
 Details: [Public with other networks](../reference/radio-protocol.md#public-with-other-networks).
 
+### D76. Private location sharing
+Dec 30 · **Confirmed**. Owner request: someone may want to share where they are, but not openly on the mesh. An app
+can send its position to chosen people and private channels, encrypted. It adds to the position in beacons, which
+stays as it is for people who don't mind who sees it.
+
+- **Inside the encryption there already is.** A position travels as a private direct message (D73) or an encrypted
+  channel message. Boards carry it without knowing what it is, so no firmware changes.
+- **Never open.** Only a channel with a key, or a person whose key is known, can be chosen. Public can't be (D72).
+  The shared code refuses to send anything that isn't encrypted.
+- **Off by default, and it ends.** The first choice is one hour. The end time travels with each update, so
+  others drop the position then without being told. Stopping early tells them.
+- **Rounding happens before sending.** About 100 m or 1 km, to the middle of a fixed grid square, so averaging many
+  updates tells no more than one.
+- **One position, not two.** Starting turns off the open one from the same radio, and the app says so if it
+  is turned on again.
+- **Light on the air.** At most four people or channels, an update only after moving, no more often than every
+  5 minutes on Long range or 1 minute on Fast, and a repeat every 10 minutes. No receipts.
+
+It comes from the app, so it only updates while the app is open and connected. A board with its own GPS sharing
+privately would need keys on the board, which D50 rules out. Open: signing on channels, since any member can send a
+position as another member. Details: [Private locations](../reference/messaging.md#private-locations).
+
 ### D74. Encryption assumes a new system
 Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not
 support older apps, older keys or older encrypted data. It applies D42 to the apps' encryption, and ends at

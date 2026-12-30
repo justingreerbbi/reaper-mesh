@@ -367,30 +367,39 @@ export class PrivateLocations {
     const me = privateNode(link.device);
     if (!me || !this.#load()) return;
     const items = link.received.filter(item => item.device === link.device && item.payloadHex);
-    for (const item of items) this.#receive(me, item, link);
+    for (const item of items) this.#receive(item, link);
     this.#tidy(me, link);
     this.#sendOne(me, link);
   }
-  #receive(me: string, item: ReceivedItem, link: LocationLink) {
+  #receive(item: ReceivedItem, link: LocationLink) {
     const key = itemKey(item);
     if (this.#ordinary.has(key)) return;
-    const them = privateNode(item.origin);
     const text = link.read(item);
     // It may open later, once its key is here.
     if (text === undefined) return;
-    if (!isLocationText(text)) {
+    if (!this.accept(item, text)) {
       this.#ordinary.add(key);
       if (this.#ordinary.size > 2048) this.#ordinary.delete(this.#ordinary.values().next().value!);
       return;
     }
-    this.#hidden.add(key);
+    link.forgetReceived(item);
+  }
+  /**
+   * Takes in an encrypted message that opened to a position. Returns false for any other message, which
+   * the app shows as usual. Only for text that came encrypted: anyone could have written it otherwise.
+   */
+  accept(item: ReceivedItem, text: string) {
+    if (!isLocationText(text)) return false;
+    this.#hidden.add(itemKey(item));
+    const me = privateNode(item.device),
+      them = privateNode(item.origin);
     const location = decodeLocation(text);
-    if (location && them && them !== me)
+    if (location && me && them && them !== me && this.#load())
       this.#take(
         `${me}|${them}|${isPrivateMessage(item.payloadHex) ? DIRECT : item.channel}`,
         location,
       );
-    link.forgetReceived(item);
+    return true;
   }
   #take(id: string, location: SharedLocation) {
     const now = this.#now();

@@ -43,6 +43,11 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 - **Fixed:** in Open mode, one forged beacon could hide a radio's real ones until it restarted. The latest one
   heard now counts. Both fixes are firmware only and tested in simulation, not on radios.
 - **Not verified:** range with the switch on, and busy networks. The phone app has no switch yet.
+- **Added:** share your location with chosen people and private channels only (D76), in **Device → Share my location**.
+  It goes out encrypted, exact or rounded to about 100 m or 1 km, for 1 hour, 8 hours or until you stop. Stopping
+  takes you off their maps. Starting turns off the position your radio announces openly. No firmware change.
+  Tested in simulation, not on radios.
+- **Fixed:** the warning under **Position** said anyone in range can see it, even on a team, where only the team can.
 - **Added:** direct messages are private (D73). Only you and the other person's app can read them, and their app
   shows that they came from you. Your app makes a key for each radio and swaps it on the first message. If theirs hasn't
   arrived, your message waits and is never sent open. If someone uses a new key as them, you are told, and your messages keep going to the key you know.

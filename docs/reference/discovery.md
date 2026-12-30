@@ -42,6 +42,9 @@ freshness. A missing reply is inconclusive: the node may be out of range, busy o
 
 ## Position rules
 
+These are for the position a board announces. One an app shares with chosen people is a message, see
+[Private locations](messaging.md#private-locations).
+
 - Position is sent only when **sharing is on and the source is valid**. Storing coordinates, or
   having GPS hardware, never causes a broadcast on its own.
 - `(0, 0)` is a valid coordinate, not a "missing" marker. Missing position is represented
