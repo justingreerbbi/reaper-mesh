@@ -1,7 +1,7 @@
 // What private messages say on screen. The mobile app uses this file too, so both read the same.
 import type { ContactState, OpenedState } from '../../packages/agent-core/private-messages.ts';
 
-/** Why a private message, or an open one from someone whose key is known, isn't shown. */
+/** Why a direct message isn't shown. One that isn't private never is. */
 export const PRIVATE_NOTES: Record<Exclude<OpenedState, 'decrypted'> | 'open-rejected', string> = {
   locked: 'Private message. Unlock the app to read it.',
   unsettled: 'Private message. Set up private messages to read it.',
@@ -13,13 +13,11 @@ export const PRIVATE_NOTES: Record<Exclude<OpenedState, 'decrypted'> | 'open-rej
   replay: 'Duplicate of an earlier private message. Not shown.',
   unsupported: "In a format this app doesn't support. Not shown.",
   'open-rejected':
-    'Sent without protection, so it could be from anyone. Hidden because you have their private message key.',
+    'Not sent as a private message, so anyone could have read or written it. Not shown.',
 };
-/** On a direct message that others could read. Never said of one that opened with a private key. */
-export const NOT_PRIVATE = 'Not private';
 
 export const waitingText = (name: string) =>
-  `Waiting for ${name}'s key. ${name} needs to open an up-to-date Reaper Mesh app.`;
+  `Waiting for ${name}'s key. ${name} needs to open Reaper Mesh.`;
 export const changedText = (name: string) =>
   `${name}'s key changed. They may have a new phone or browser, or someone else may be pretending to be them. Check with ${name} before you send anything.`;
 export const heldText = (name: string) => `Not sent. ${name}'s key changed after you wrote this.`;

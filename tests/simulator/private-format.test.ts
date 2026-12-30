@@ -5,6 +5,7 @@ import { newSecret, noiseOpen, noiseSeal } from '../../packages/agent-core/noise
 import {
   bytesToHex as hex,
   hexToBytes as bytes,
+  isOpenDirect,
   isPrivateControl,
   joinBytes,
   keyFrame,
@@ -272,4 +273,18 @@ test('an earlier version rewriting its vault leaves private keys alone, and a wi
   assert.deepEqual(new PrivateVault(storage).read('keys'), { a: 1 });
   clearLocalAppData(storage);
   assert.equal(storage.length, 0);
+});
+
+test('a direct message that is not private is open, whoever it says it is from', () => {
+  const me = 'node-0000000000000001',
+    peer = 'node-0000000000000002';
+  const channelSealed = `524d4502${'00'.repeat(80)}`;
+  for (const payload of [undefined, '', channelSealed, '524d450301'])
+    assert.equal(isOpenDirect(peer, me, payload), true);
+  assert.equal(isOpenDirect(me, peer, undefined), true, 'a sent one too');
+  assert.equal(isOpenDirect(peer, 'broadcast', undefined), false);
+  assert.equal(isOpenDirect(peer, undefined, undefined), false);
+  assert.equal(isOpenDirect('heltec-000000000001', me, undefined), false, 'a note to itself');
+  const sealed = vectors.frames[0].payload;
+  assert.equal(isOpenDirect(peer, me, sealed), false);
 });

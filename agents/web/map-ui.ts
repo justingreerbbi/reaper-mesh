@@ -4,7 +4,7 @@ import {
   DEFAULT_CHANNELS,
   channelList,
 } from '../../packages/protocol/radio-config.ts';
-import { isPrivateMessage } from '../../packages/protocol/private-message.ts';
+import { isOpenDirect, isPrivateMessage } from '../../packages/protocol/private-message.ts';
 import { degrees } from '../../packages/protocol/position-config.ts';
 import { MapWorkspace } from './map-workspace.ts';
 import { BASEMAPS, FieldMap, type MapPoint, type TrailStep } from './map.ts';
@@ -125,13 +125,8 @@ export const mapWorkspace = new MapWorkspace(fieldMap, {
       const opened = currentPrivate().open({ ...item, messageId });
       return opened.state === 'decrypted' ? opened.text : undefined;
     }
-    // Something new that isn't private can't come from someone whose key is known. What was taken
-    // before then stays.
-    if (
-      direct &&
-      messageId &&
-      currentPrivate().knownSince(payload.destination, payload.origin) !== undefined
-    )
+    // A direct message that isn't private is never taken in. An item already on the map stays.
+    if (messageId && isOpenDirect(payload.origin, payload.destination, payload.ciphertext))
       return undefined;
     if (payload.ciphertext) {
       const result = encryption?.decrypt(

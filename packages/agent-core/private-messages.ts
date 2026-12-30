@@ -452,14 +452,6 @@ export class PrivateMessages {
       canAsk: !contact && !!asked && since(row.at, this.#now()) >= ASK_AGAIN_MS,
     };
   }
-  /**
-   * When this app first had someone's key, or undefined without one. An open message from them that
-   * arrives after this isn't trusted.
-   */
-  knownSince(device: string | undefined, node: string) {
-    if (!this.#load()) return undefined;
-    return this.#contact(privateNode(device) ?? '', privateNode(node) ?? '')?.at;
-  }
   #putContact(next: Keys, id: string, contact: Contact) {
     const [me] = id.split('|');
     if (!next.contacts[id] && Object.keys(next.contacts).length >= MAX_CONTACTS) {

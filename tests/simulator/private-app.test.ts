@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { AppAccess } from '../../agents/web/app-access.ts';
-import { conversations, deliveryOf, threadMessages } from '../../agents/web/conversations.ts';
+import { deliveryOf } from '../../agents/web/conversations.ts';
 import { EncryptionVault } from '../../agents/web/encryption.ts';
 import { alertFor } from '../../agents/web/notifications.ts';
 import { PrivateVault, sodiumPrimitives } from '../../agents/web/private-crypto.ts';
@@ -175,23 +175,9 @@ test('a sent private message says how far it got, and never more than is known',
   );
 });
 
-test('an open direct message says so in the list and in notifications', () => {
-  const m = {
-    device: ME,
-    origin: ALPHA,
-    destination: ME,
-    channel: 0,
-    messageId: 'm1',
-    text: 'Hello',
-    privacy: 'open' as const,
-  };
-  const [row] = conversations(ME, [], [], [], [m]);
-  assert.equal(row.preview, 'Not private: Hello');
-  const [plain] = conversations(ME, [], [], [], [{ ...m, privacy: 'private' }]);
-  assert.equal(plain.preview, 'Hello');
+test('a notification says who wrote, and the words only when asked', () => {
+  const m = { origin: ALPHA, destination: ME, channel: 0, text: 'Hello' };
   const context = { channels: [], nodes: [{ node: ALPHA, name: 'Alpha 1' }] };
-  assert.equal(alertFor(m, context, 'full')?.body, 'Not private: Hello');
-  assert.equal(alertFor(m, context, 'sender')?.body, 'New message, not private');
-  assert.equal(alertFor({ ...m, privacy: 'private' }, context, 'sender')?.body, 'New message');
-  assert.equal(threadMessages(ME, ALPHA, 0, [], [m]).length, 1);
+  assert.equal(alertFor(m, context, 'full')?.body, 'Hello');
+  assert.equal(alertFor(m, context, 'sender')?.body, 'New message');
 });

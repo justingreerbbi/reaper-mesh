@@ -4,14 +4,7 @@
  * notification plugin); there is no push service, so nothing arrives while the page is closed and
  * nothing about them leaves this computer. Same wording and setting as the mobile app.
  */
-import {
-  canonicalNode,
-  channelLabel,
-  distinctLabel,
-  type ChannelName,
-  type Privacy,
-} from './conversations.ts';
-import { NOT_PRIVATE } from './private-words.ts';
+import { canonicalNode, channelLabel, distinctLabel, type ChannelName } from './conversations.ts';
 
 export type Level = 'sender' | 'full' | 'off';
 
@@ -32,7 +25,6 @@ export function alertFor(
     destination?: string | null;
     channel: number;
     text: string;
-    privacy?: Privacy;
   }>,
   context: { channels: readonly ChannelName[]; nodes: readonly { node: string; name: string }[] },
   level: Level,
@@ -50,8 +42,8 @@ export function alertFor(
     title: direct ? sender : where,
     body: direct
       ? full
-        ? `${item.privacy === 'open' ? `${NOT_PRIVATE}: ` : ''}${item.text}`
-        : `New message${item.privacy === 'open' ? `, ${NOT_PRIVATE.toLowerCase()}` : ''}`
+        ? item.text
+        : 'New message'
       : full
         ? `${sender}: ${item.text}`
         : `New message from ${sender}`,

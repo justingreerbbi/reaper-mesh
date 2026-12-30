@@ -145,6 +145,15 @@ export function privateNode(id: string | undefined) {
   return node && /^node-[0-9a-f]{16}$/u.test(node) ? node : undefined;
 }
 
+/**
+ * Whether a message to one node isn't private, so anyone could have read or written it. Apps never show
+ * one, whoever it says it is from (D73). A note to the device itself doesn't go on the air.
+ */
+export function isOpenDirect(from: string, to: string | undefined, payloadHex: string | undefined) {
+  if (!to || to === 'broadcast' || isPrivateMessage(payloadHex)) return false;
+  return (privateNode(from) ?? from) !== (privateNode(to) ?? to);
+}
+
 const LABEL = new TextEncoder().encode('Reaper Mesh direct message');
 /**
  * What both ends must agree on before a message opens: the format, the kind and key IDs in its

@@ -11,6 +11,7 @@ import {
 } from '../../packages/protocol/encrypted-message.ts';
 import {
   isPrivateControl,
+  isOpenDirect,
   isPrivateMessage,
   MAX_PRIVATE_TEXT_BYTES,
 } from '../../packages/protocol/private-message.ts';
@@ -86,7 +87,7 @@ import {
   looksEncrypted,
   sendOver,
 } from './outgoing.ts';
-import { NOT_PRIVATE, PRIVATE_NOTES, privateText } from './private-words.ts';
+import { PRIVATE_NOTES, privateText } from './private-words.ts';
 import { personName, renderThreadPrivate, scanContact } from './private-ui.ts';
 import { isPublic } from './public-open.ts';
 import { bindMenu, confirmSheet, icon, setNotice } from './ui.ts';
@@ -157,6 +158,8 @@ const CRYPTO_NOTES: Record<string, string> = {
 };
 /** What a message not on show is called, in the list and in notifications. */
 const UNREADABLE_TEXT = 'Private message';
+const UNENCRYPTED_TEXT = 'Unencrypted message, hidden';
+const OPEN_REJECTED = 'private-open-rejected';
 export function setConnectAction(action: () => void) {
   connectAction = action;
 }
@@ -301,7 +304,7 @@ function waitingEntries(destination?: string, channel?: number): Outgoing[] {
       text: row.text.startsWith(MAP_PREFIX) ? 'Shared map item' : row.text,
       mapWire: row.text.startsWith(MAP_PREFIX) ? row.text : undefined,
       state: 'waiting',
-      privacy: 'private',
+      isPrivate: true,
       waiting: row.held
         ? 'held'
         : engine.contact(lastDevice, row.destination).state === 'waiting'
@@ -310,6 +313,14 @@ function waitingEntries(destination?: string, channel?: number): Outgoing[] {
       at: row.at,
     }));
 }
+
+/** A direct message that isn't private is never shown, since anyone could have written it (D73). */
+const openDirect = <T extends Incoming | Outgoing>(m: T): T => ({
+  ...m,
+  mapWire: undefined,
+  text: UNENCRYPTED_TEXT,
+  encryptionState: OPEN_REJECTED,
+});
 
 /** A sent message as it reads here. Nobody can open their own private message, so its words are kept. */
 function readSent<T extends Outgoing>(m: T, device: string): T {
@@ -322,20 +333,16 @@ function readSent<T extends Outgoing>(m: T, device: string): T {
   if (isPrivateMessage(m.payloadHex)) {
     const sent = currentPrivate().sentText(m.id);
     return sent
-      ? shown(sent.text, { privacy: 'private', encryptionState: 'decrypted', result: sent.result })
-      : { ...m, text: UNREADABLE_TEXT, privacy: 'private', encryptionState: 'not-kept' };
+      ? shown(sent.text, { isPrivate: true, encryptionState: 'decrypted', result: sent.result })
+      : { ...m, text: UNREADABLE_TEXT, isPrivate: true, encryptionState: 'not-kept' };
   }
-  const open: Partial<Outgoing> =
-    isDirect(m.destination) && canonicalNode(m.destination) !== canonicalNode(m.device)
-      ? { privacy: 'open' }
-      : {};
-  if (!m.payloadHex) return shown(m.text, open);
+  if (isOpenDirect(m.device, m.destination, m.payloadHex)) return openDirect(m);
+  if (!m.payloadHex) return shown(m.text);
   const result = encryption?.decrypt(hexBytes(m.payloadHex), m.channel, device, m.destination);
   return result?.state === 'decrypted'
-    ? shown(result.text, { ...open, encryptionState: result.state })
+    ? shown(result.text, { encryptionState: result.state })
     : {
         ...m,
-        ...open,
         mapWire: undefined,
         text: 'Encrypted message',
         encryptionState: result?.state ?? 'locked',
@@ -351,18 +358,11 @@ function readReceived<T extends Incoming>(m: T): T {
     mapWire: body.startsWith(MAP_PREFIX) ? body : undefined,
     text: body.startsWith(MAP_PREFIX) ? 'Shared map item' : body,
   });
-  const rejected = (body: string, encryptionState: string) => ({
-    ...m,
-    mapWire: undefined,
-    text: 'Unencrypted message, hidden',
-    rejectedText: body.startsWith(MAP_PREFIX) ? 'Shared map item' : body,
-    encryptionState,
-  });
-  const direct = isDirect(m.destination);
-  if (direct && isPrivateMessage(m.payloadHex)) {
+  if (isOpenDirect(m.origin, m.destination, m.payloadHex)) return openDirect(m);
+  if (isDirect(m.destination) && isPrivateMessage(m.payloadHex)) {
     const { state, text: body } = currentPrivate().open(m);
     return state === 'decrypted'
-      ? shown(body, { privacy: 'private', encryptionState: state })
+      ? shown(body, { isPrivate: true, encryptionState: state })
       : { ...m, text: UNREADABLE_TEXT, encryptionState: `private-${state}` };
   }
   const result = m.payloadHex
@@ -384,16 +384,19 @@ function readReceived<T extends Incoming>(m: T): T {
   const body = result?.text ?? m.text;
   const seen = messageState?.rank(key) !== undefined,
     at = messageState?.time(key);
-  if (direct) {
-    if (canonicalNode(m.origin) === canonicalNode(m.device)) return shown(body);
-    // Even one locked with an old Public key, which anyone who had that key could have written.
-    const since = currentPrivate().knownSince(m.device, m.origin);
-    if (since !== undefined && !(seen && (at === undefined || at < since)))
-      return rejected(body, 'private-open-rejected');
-    return shown(body, { privacy: 'open' });
-  }
-  if (!m.payloadHex && encrypts('broadcast', m.channel) && !keyTimes.before(m.channel, seen, at))
-    return rejected(body, 'plaintext-rejected');
+  if (
+    !m.payloadHex &&
+    !isDirect(m.destination) &&
+    encrypts('broadcast', m.channel) &&
+    !keyTimes.before(m.channel, seen, at)
+  )
+    return {
+      ...m,
+      mapWire: undefined,
+      text: UNENCRYPTED_TEXT,
+      rejectedText: body.startsWith(MAP_PREFIX) ? 'Shared map item' : body,
+      encryptionState: 'plaintext-rejected',
+    };
   return shown(body, result ? { encryptionState: result.state } : {});
 }
 function forgetMessages(
@@ -1003,7 +1006,6 @@ export function renderMessages() {
       row.append(sender);
     }
     const state = (m.received ?? m.entry)?.encryptionState;
-    const privacy = (m.received ?? m.entry)?.privacy;
     const note = state?.startsWith('private-')
       ? PRIVATE_NOTES[state.slice(8) as keyof typeof PRIVATE_NOTES]
       : state === 'not-kept'
@@ -1046,11 +1048,8 @@ export function renderMessages() {
     }
     const meta = document.createElement('div');
     meta.className = 'message-meta';
-    if (privacy)
-      meta.append(
-        icon(privacy === 'private' ? 'lock' : 'lock-open', { className: 'meta-lock' }),
-        `${privacy === 'private' ? 'Private' : NOT_PRIVATE} ·`,
-      );
+    if ((m.received ?? m.entry)?.isPrivate)
+      meta.append(icon('lock', { className: 'meta-lock' }), 'Private ·');
     else if (state === 'decrypted')
       meta.append(icon('lock', { label: 'Encrypted', className: 'meta-lock' }));
     const waiting = m.entry?.state === 'waiting';
@@ -1279,7 +1278,7 @@ function announce(
   const fresh = new Set(announcer.fresh(messageScope(mode.value, lastDevice), unread.map(keyOf)));
   if (!fresh.size || !away() || preferences.notifications === 'off') return;
   const alerts = decoded
-    .filter(m => fresh.has(keyOf(m)))
+    .filter(m => fresh.has(keyOf(m)) && m.encryptionState !== OPEN_REJECTED)
     .map(m =>
       alertFor(
         { ...m, text: m.mapWire ? 'Shared a map item' : m.text },

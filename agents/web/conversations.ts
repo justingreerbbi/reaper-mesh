@@ -1,7 +1,5 @@
-import { heldText, NOT_PRIVATE, RESULT_TEXT } from './private-words.ts';
+import { heldText, RESULT_TEXT } from './private-words.ts';
 
-/** Of a direct message: sealed with a private key, or not, which others could read. */
-export type Privacy = 'private' | 'open';
 /** UI projections only. No transport state, message replay, or fabricated timestamps. */
 export type Outgoing = Readonly<{
   id: string;
@@ -15,7 +13,8 @@ export type Outgoing = Readonly<{
   state: string;
   reason?: string;
   messageId?: string;
-  privacy?: Privacy;
+  /** Sealed with a private key. */
+  isPrivate?: boolean;
   /** What the recipient's app said about a private message. */
   result?: 'delivered' | 'unreadable';
   /** One still waiting in this app (`state` is 'waiting'), and when it was written. */
@@ -36,7 +35,8 @@ export type Incoming = Readonly<{
   late?: boolean;
   /** The words of an unencrypted message that is hidden because it should have been encrypted. */
   rejectedText?: string;
-  privacy?: Privacy;
+  /** Sealed with a private key. */
+  isPrivate?: boolean;
 }>;
 export type Conversation = Readonly<{
   key: string;
@@ -328,18 +328,13 @@ export function conversations(
               peers,
             );
     const last = threadMessages(device, destination, channel, outgoing, incoming, order).at(-1);
-    const open = (last?.received ?? last?.entry)?.privacy === 'open';
     rows.set(key, {
       key,
       destination,
       channel,
       name,
       kind,
-      preview: last
-        ? `${open ? `${NOT_PRIVATE}: ` : ''}${last.text}`
-        : kind === 'channel'
-          ? 'No messages yet'
-          : 'Direct message',
+      preview: last ? last.text : kind === 'channel' ? 'No messages yet' : 'Direct message',
     });
   };
   for (const channel of channels) add('broadcast', channel.id);
