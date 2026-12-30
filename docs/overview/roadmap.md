@@ -19,7 +19,7 @@ to bug fixes, testing on real devices, and keeping the portal in step with the m
 1. **Finish the three-node relay test with separated boards.** The desk runs pass in Open mode,
    in Team mode, with a relay-key-only relay and for key rotation through a relay.
 2. **Outdoor range test**, on Fast and then Long range, with the portal's Field test (D66). The first
-   walk, on Fast before the receiver fixes, stopped at 223 m.
+   walk, on Fast before the receiver fixes, stopped at 223 m. Long range with `v0.13.1` on the V4 has reached 1,184 m from a truck; next is the T-Beam higher up with a better antenna.
 3. **Power-loss, interrupted-flash and 24-hour soak tests.**
 4. **Rekey and relay status** (security step 2b), with portal controls. The protocol freeze
    depends on it. See the [rotation and rekey design](../contributing/rotation-design.md).
@@ -69,6 +69,10 @@ When Google Play approves the Android app, replace its "Coming soon" button on t
   installed version and exports settings first, and a published support policy.
 - **More regions and boards:** EU support needs verified hardware, countries and settings
   before any transmission.
+- **A slower range setting (possible, not decided):** SF12 at the same 500 kHz would hear signals about
+  2.5 dB weaker than Long range, by calculation, for about 1.9 times the sending time: about 0.6 to 1.7
+  seconds a frame instead of 0.3 to 0.9. It needs new firmware on every board and app updates. Decide after
+  the outdoor range test with `v0.13.1` (D67).
 - **Desktop app (D58):** Bluetooth (a native bridge, with a BlueZ pairing agent on Linux), code
   signing for macOS and Windows, and automatic updates. The first release will be its first
   installs on Windows and Linux.

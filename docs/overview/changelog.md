@@ -22,6 +22,15 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Changed:** High power on the Heltec V4 is about +28.7 dBm at the antenna by Heltec's measurements, up from about +22
+  (D67). The old cap assumed the amplifier would be overdriven, which its schematic shows is wrong. Medium rises too.
+- **Fixed:** SX1262 boards (both V3s, the V4 and the RAK4631) set the chip's receive-sensitivity patch, check that
+  their radio settings reached the chip, and set the receiver up again after a minute of silence, in
+  case its gain is stuck. Firmware `v0.13.1` works with `v0.13.0` boards. Installed on the owner's V4 on
+  December 29: its settings were kept and the radio started with every setting read back. On an owner-reported
+  drive the same day, with an external antenna on the truck and the T-Beam at eye level with a small antenna, the farthest
+  answer was 1,184 m, against 393 m on the last walk. Near the same spots the V4 was heard about 14 dB stronger; the firmware
+  should give about 6.5 dB of that and the truck antenna and T-Beam placement the rest, which one drive cannot separate.
 - **Fixed:** a field test with a board on Boost counted that board's silence as lost tests. On Long range
   such a board may answer only about every 35 seconds, and one missed answer showed as about seven
   losses in a row. The test now keeps that pause after a loss too, and says to turn Boost off. No

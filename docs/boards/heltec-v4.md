@@ -22,12 +22,13 @@ and keeps its settings; messages with other boards and Bluetooth have not been t
 
 - **Buttons:** **PRG** is the main button (see [buttons](../guides/hardware.md#buttons)). RST
   resets the board.
-- **Transmit power:** low −9 dBm, medium 0 dBm, high +9 dBm at the radio chip. No boost. The
-  amplifier adds roughly 11 to 13 dB, so by Heltec's own conversion tables that is about +3, +12
-  and +20 to +22 dBm at the antenna port. None of this has been measured. See D64 for why high stops there.
+- **Transmit power:** low −9 dBm, medium +5 dBm, high +18 dBm at the radio chip. No boost. By
+  Heltec's measurements of hardware 4.3.1 at 915 MHz that is about +4.5, +18 and +28.7 dBm at the
+  antenna port. It has not been measured on the owner's unit. High draws about 750 mA from USB while
+  transmitting, by Heltec's figures. Never transmit without an antenna. See D67.
 - **Battery:** a measured battery-rail voltage and icon; no percentage, as on the V3. See
   [Device screen and buttons](../reference/device-display.md#battery-and-usb-power).
-- **Not used:** the PSRAM, the GNSS and solar connectors, and the amplifier's full 28 dBm.
+- **Not used:** the PSRAM and the GNSS and solar connectors.
 
 ## Developer details
 
@@ -40,7 +41,7 @@ and the flash size (D64).
 | USB serial | The ESP32-S3's USB Serial/JTAG (GPIO19 D−, GPIO20 D+), built with `REAPER_USB_SERIAL_JTAG`. There is no UART bridge |
 | Radio | As the V3: CS 8, SCK 9, MOSI 10, MISO 11, reset 12, busy 13, DIO1 14, 1.8 V TCXO on DIO3, DIO2 as the RF switch (it drives the amplifier's transmit input, CTX) |
 | Front-end amplifier | GPIO7 switches its supply (VFEM_Ctrl) and GPIO2 enables it (CSD), on every version. GPIO46 (GC1109) and GPIO5 (KCT8103L, hardware 4.3) select the amplifier for transmit. GPIO46 stays high, as in Heltec's library. GPIO5 is high only while transmitting, because high while receiving bypasses that module's low-noise amplifier (D66). On the other version each is a free header pin, so do not wire anything to GPIO5 or GPIO46. The radio bus powers the module before releasing the SX1262 from reset, and powers it down whenever the radio stops |
-| Transmit cap | `REAPER_SX1262_MAX_DBM=9` in `firmware/heltec-v4/CMakeLists.txt` |
+| Transmit cap | `REAPER_SX1262_MAX_DBM=18` in `firmware/heltec-v4/CMakeLists.txt` |
 | Screen | SSD1315 (SSD1306-compatible) on I2C (SDA 17, SCL 18, reset 21), powered by Vext (GPIO36, active low) |
 | Battery sense | GPIO1 through a 390 kΩ / 100 kΩ divider, gated by GPIO37 (high to read) |
 | Status LED | GPIO35 |

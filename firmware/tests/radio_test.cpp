@@ -2,6 +2,7 @@
 #include "sx126x.h"
 #include <array>
 #include <iostream>
+#include <map>
 #include <vector>
 #include <string>
 #include <cstring>
@@ -22,6 +23,10 @@ struct Bus : r::Bus {
   std::array<std::uint8_t, 3> packet_status{};
   unsigned resets = 0;
   std::uint16_t irq = 0, errors = 0;
+  // Register writes this soon after the image calibration are lost, as on the chip.
+  bool calibrating = false;
+  std::uint16_t stuck_register = 0;
+  std::map<std::uint16_t, std::uint8_t> registers;
   std::vector<std::uint8_t> incoming;
   std::vector<std::vector<std::uint8_t>> commands;
   bool ready(std::uint32_t timeout) override {
@@ -31,6 +36,9 @@ struct Bus : r::Bus {
   }
   bool reset() override {
     ++resets;
+    registers.clear();
+    registers[0x0889] = 0x04;
+    calibrating = false;
     return !fail;
   }
   void off() override {
@@ -38,7 +46,11 @@ struct Bus : r::Bus {
     amplifier = false;
   }
   void transmitting(bool on) override { amplifier = on; }
-  void pause(std::uint32_t) override { ++pauses; }
+  void pause(std::uint32_t ms) override {
+    ++pauses;
+    if (ms >= 20)
+      calibrating = false;
+  }
   bool transfer(const std::uint8_t* tx, std::uint8_t* rx, std::size_t size) override {
     if (size > 260 || !size)
       std::abort();
@@ -46,6 +58,16 @@ struct Bus : r::Bus {
       return false;
     commands.emplace_back(tx, tx + size);
     std::memset(rx, 0, size);
+    if (tx[0] == 0x98)
+      calibrating = true;
+    const auto address = std::uint16_t(tx[1] << 8 | tx[2]);
+    if (tx[0] == 0x0d && !calibrating)
+      for (std::size_t i = 3; i < size; ++i)
+        if (address + i - 3 != stuck_register)
+          registers[address + i - 3] = tx[i];
+    if (tx[0] == 0x1d)
+      for (std::size_t i = 4; i < size; ++i)
+        rx[i] = registers[address + i - 4];
     if (tx[0] == 0xc0)
       rx[1] = 0x24;
     if (tx[0] == 0x12) {
@@ -219,6 +241,53 @@ int main(int argc, char** argv) {
     bus.pauses = 0;
     CHECK(radio.transmit(bytes.data(), bytes.size(), 40000) == r::Start::Started);
     CHECK(bus.pauses > 5 && bus.pauses < 40);
+  } else if (scenario == "settings") {
+    CHECK(radio.configure(m::kLongProfile, m::TxLevel::High, false, true, true));
+    CHECK(bus.resets == 1 && bus.registers[0x08ac] == 0x96 && (bus.registers[0x08b5] & 1));
+    CHECK((bus.registers[0x08d8] & 0x1e) == 0x1e && bus.registers[0x08e7] == 0x38 &&
+          !(bus.registers[0x0889] & 4));
+    // A setting that never reaches the chip is a fault, not a quiet loss of range.
+    for (const std::uint16_t reg : {0x08ac, 0x08b5, 0x08d8, 0x08e7, 0x0889}) {
+      Bus lossy;
+      lossy.stuck_register = reg;
+      r::Radio bad(lossy);
+      CHECK(!bad.configure(m::kLongProfile, m::TxLevel::High, false, true, true));
+      CHECK(lossy.resets == 2 && !bad.healthy() && lossy.off_called && !lossy.has(0x82));
+    }
+  } else if (scenario == "quiet") {
+    CHECK(radio.configure(m::kLongProfile, m::TxLevel::High, false, true, true));
+    radio.poll(1000);
+    radio.poll(60999);
+    CHECK(bus.resets == 1);
+    // After a quiet minute the receiver is set up again, and listens.
+    radio.poll(61000);
+    CHECK(bus.resets == 2 && radio.healthy() && bus.commands.back()[0] == 0x82);
+    CHECK(bus.last(0x8b)[1] == 11 && bus.last(0x8e)[1] == 22 && (bus.registers[0x08b5] & 1));
+    // Hearing a frame puts it off.
+    bus.incoming = bytes;
+    bus.irq = SX126X_IRQ_RX_DONE;
+    CHECK(radio.poll(120000).received);
+    radio.poll(179999);
+    CHECK(bus.resets == 2);
+    // It waits for a frame that is arriving, for a transmission, and for the answer to one.
+    bus.irq = SX126X_IRQ_HEADER_VALID;
+    radio.poll(179999);
+    radio.poll(180500);
+    CHECK(bus.resets == 2);
+    CHECK(radio.transmit(bytes.data(), bytes.size(), 181000) == r::Start::Started);
+    radio.poll(181500);
+    CHECK(bus.resets == 2 && radio.transmitting());
+    bus.irq = SX126X_IRQ_TX_DONE;
+    CHECK(radio.poll(182000).tx_success);
+    radio.poll(185999);
+    CHECK(bus.resets == 2);
+    radio.poll(186000);
+    CHECK(bus.resets == 3);
+    // Off stays off.
+    CHECK(radio.configure(m::kLongProfile, m::TxLevel::High, false, false, false));
+    radio.poll(200000);
+    radio.poll(400000);
+    CHECK(bus.resets == 4);
   } else if (scenario == "faults") {
     CHECK(!radio.configure(m::kFastProfile, static_cast<m::TxLevel>(3), false, true, true) &&
           bus.off_called && !bus.has(0x83));

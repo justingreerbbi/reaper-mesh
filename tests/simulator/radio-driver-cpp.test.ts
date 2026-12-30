@@ -62,6 +62,8 @@ for (const [scenario, description] of Object.entries({
   tx: 'requires explicit TX admission, budgets airtime and waits for TX_DONE',
   range: 'sets up Long range and gives each frame its own transmit limit',
   channel: 'waits for frames on air, and never for good',
+  settings: 'reads its settings back, and stops when one was lost',
+  quiet: 'sets the receiver up again after a quiet minute, never over a frame or an answer',
   faults: 'fails closed on calibration, SPI and busy faults without false TX success',
 })) {
   test(`SX1262 driver ${description}`, () => {

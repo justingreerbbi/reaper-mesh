@@ -312,7 +312,7 @@ board's build alone:
   The board's radio bus powers it with the radio and drives both select pins high, as Heltec's
   library leaves them. That works on either version without reading which one a unit is, and each
   select pin is a free header pin on the other version.
-- **Transmit cap.** The SX1262 driver's levels run to the chip's +22 dBm, which would overdrive the
+- **Transmit cap** (replaced by [D67](#d67-heltec-v4-output-and-sx1262-reception)). The SX1262 driver's levels run to the chip's +22 dBm, which would overdrive the
   amplifier: Heltec's own library never sets the chip above +20 dBm on a V4. `REAPER_SX1262_MAX_DBM`
   (default 22, unchanged for every other board) caps the V4's chip at +9 dBm, so low, medium and
   high are −9, 0 and +9 dBm at the chip. By Heltec's conversion tables that is about +20 to +22 dBm
@@ -353,6 +353,37 @@ at 223 m, both on High. It is an owner-directed exception to the pause on portal
 
 Details: [presets](../reference/radio-configuration.md#presets), [link tests](../reference/radio-protocol.md#link-tests),
 [persistence](../reference/persistence.md#radio-preset-record-9).
+
+### D67. Heltec V4 output and SX1262 reception
+Dec 29 · **Confirmed**; the owner approved the V4's higher output. The owner reported that Meshtastic
+reaches hundreds of meters farther on the same V4 and T-Beam, so each radio setting and pin was
+compared with Meshtastic's and RadioLib's current source and with Heltec's 4.3 schematic. No code was
+copied.
+
+- **V4 output.** D64's cap was based on a wrong assumption. The schematic has a pad of about 21 dB between
+  the SX1262 and the amplifier (17 dB on 4.2), so +22 dBm at the chip does not overdrive it. Heltec's
+  measurements of 4.3.1 at 915 MHz give +22.3 dBm at the antenna port at the old setting of +9, +28.7 at +18
+  and +29.0 at +22. Meshtastic uses +22. `REAPER_SX1262_MAX_DBM` becomes 18, which gains about 6.5 dB
+  and leaves out the last steps, which add heat and almost no output. This passes the +22 dBm the
+  regional target allowed; 47 CFR 15.247 allows +30 dBm for a 500 kHz digital channel with an antenna of up to 6 dBi.
+- **Receive patch.** Bit 0 of the undocumented register 0x8B5 is set, as Meshtastic and MeshCore do on Semtech's advice
+  through Heltec. No measurement in dB was found.
+- **Settings are read back.** The SX1262 takes no register writes for a while after its image
+  calibration and does not say so. The driver now waits 50 ms and reads back the settings that affect range.
+  Whether any were lost before is not known.
+- **Quiet receivers are reset.** Automatic gain can stick low after a strong signal. After a minute without
+  a frame, the driver sets the SX1262 up again, which takes about 100 ms.
+- **Not changed.** The pins that switch the V4's amplifier match the schematic. The T-Beam's
+  registers match, except that Meshtastic runs it at +20 dBm without the datasheet's 1% limit; ours
+  needs Boost for that. The eight-symbol preamble stays: Meshtastic's 16 is for receivers that sleep.
+- **What stays different.** Meshtastic's Long Slow (SF12, 125 kHz) is about 8.5 dB more sensitive than Long
+  range and takes about 12 times the airtime. LongFast (SF11, 250 kHz) is 3 dB and twice. Both are narrower
+  than the 500 kHz that a single US channel needs under the digital modulation rule. SF12 at 500 kHz would give 2.5 dB for about 1.9 times the airtime.
+
+Sources: Heltec's [4.3 schematic](https://resource.heltec.cn/download/WiFi_LoRa_32_V4/Schematic/HTIT-WB32LAF_V4.3.pdf),
+[4.3.1 output measurements](https://resource.heltec.cn/download/WiFi_LoRa_32_V4/HTIT-WB32LAF_V4.3.1_Transmi-Power-Comparison.xlsx)
+and [GC1109 datasheet](https://resource.heltec.cn/download/WiFi_LoRa_32_V4/datasheet/GC1109_EN_V0.9.2.pdf). No KCT8103L
+datasheet was found; its switching table comes from Meshtastic's variant file and Heltec's library.
 
 ### D65. Signals removed
 Dec 29 · **Confirmed**. Owner direction. The Signals tab and its ESP32 scanner add-on (D60, D61) are
