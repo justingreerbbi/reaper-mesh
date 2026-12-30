@@ -126,8 +126,8 @@ try {
       }
       await sleep(5000);
       report(`Reaper to V4, switch ${otherNetworks ? 'on' : 'off'}`, wanted, v4Texts());
-      // The inbox takes about 8 messages every 2 minutes, so what the radio itself heard is the
-      // measure here. It includes frames from any other Reaper board nearby.
+      // What the radio itself heard, to tell a message lost on the air from one lost afterwards. It
+      // includes frames from any other Reaper board nearby.
       console.log(
         JSON.stringify({ sent: count, framesHeardByRadio: (await framesHeard(v4)) - before }),
       );

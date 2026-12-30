@@ -41,10 +41,11 @@ struct Timing {
   std::uint32_t deadline_ms = 60000;      // For a whole message.
   std::uint32_t pending_ms = 10000;       // For one frame to get airtime and a quiet channel.
   std::uint32_t test_interval_ms = 2000;  // Shortest time between link tests.
+  std::uint32_t stalled_ms = 5000;        // Without a new fragment, a message can lose its place.
 };
 inline constexpr Timing kFastTiming{};
 inline constexpr Timing kLongTiming{10000, 200, 150,    4000,  120000, 120000,
-                                    4000,  6,   180000, 30000, 5000};
+                                    4000,  6,   180000, 30000, 5000,   20000};
 constexpr const Timing& radio_timing(std::uint8_t id) {
   return id == kFastProfile ? kFastTiming : kLongTiming;
 }

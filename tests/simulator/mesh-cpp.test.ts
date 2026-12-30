@@ -54,6 +54,7 @@ for (const [scenario, description] of Object.entries({
   soak: 'survives 120 seeded long-lived loss/corruption/retry cycles with bounded traffic and no false ACKs',
   halfduplex:
     'delivers 1,024-byte messages across one and two relays with real airtime and half-duplex radios',
+  places: 'keeps taking in and passing on messages, whoever fills its places',
   bounds: 'bounds queues, suppresses retired IDs and rejects conflicting reassembly',
 })) {
   test(`C++ mesh ${description}`, () => {

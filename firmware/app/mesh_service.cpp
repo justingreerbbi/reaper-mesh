@@ -367,12 +367,13 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
   const auto& incoming = mesh_.incoming();
   for (std::size_t i = 0; i < incoming.size(); ++i) {
     const auto& item = incoming[i];
-    if (item.used && item.complete && !(reported_[i] == item.key) &&
-        inbox_.append(
-            origin(item.key.origin), message_id(item.key),
-            item.destination == m::kBroadcast ? broadcast_destination() : origin(item.destination),
-            item.channel, item.bytes.data(), item.size))
-      reported_[i] = item.key;
+    if (!item.used || !item.complete)
+      continue;
+    inbox_.append(
+        origin(item.key.origin), message_id(item.key),
+        item.destination == m::kBroadcast ? broadcast_destination() : origin(item.destination),
+        item.channel, item.bytes.data(), item.size);
+    mesh_.release(i);
   }
   for (const auto& message : messages_.records()) {
     if (!message.used ||

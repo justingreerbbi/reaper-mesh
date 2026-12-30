@@ -30,8 +30,10 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   of 20 messages arrived at the V4 and 20 of 20 at the T-Beam. With MeshCore it was 20 of 20 both ways.
   With the switch on, the V4's radio missed about 5 of 100 Reaper messages from the T-Beam. With it off it missed
   none.
-- **Found, not fixed:** a board takes in at most 8 Reaper messages every 2 minutes and drops the rest, with the switch
-  on or off. See [Status](status.md#known-hardware-quirks).
+- **Fixed:** a board took in at most 8 Reaper messages every 2 minutes and dropped the rest without a sign, on every
+  board. It now frees a message's place as soon as the message is in the inbox, and remembers only its ID to
+  recognize repeats. One sender, or long messages that never finish, can no longer shut everyone else out, and
+  a radio with no room for a message still relays it. Firmware only, with no change to the radio format or the apps.
 - **Not verified:** range with the switch on, and busy networks. The phone app has no switch yet.
 - **Added:** direct messages are private (D73). Only you and the other person's app can read them, and their app
   shows that they came from you. Your app makes a key for each radio and swaps it on the first message. If theirs hasn't

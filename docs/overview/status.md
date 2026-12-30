@@ -148,9 +148,5 @@ These all recovered, and they are inputs to future soak and interruption testing
   right after an install. The board itself kept working: it answered link tests over the radio while USB was
   silent. The cause is not known. A USB port reset from the computer brought it back each time since the first
   two; replugging the cable should too.
-- **A board takes in at most 8 Reaper messages every 2 minutes** and drops the rest without a sign, from all senders
-  together. Each of the 8 places for incoming messages (`Mesh::in_`) is held for 120 seconds after its message is
-  complete, to recognize repeats. With 100 messages sent about every 4 seconds, the V4's radio heard all of them and
-  its inbox got 32. The fix is to keep only the IDs of finished messages.
 - If the startup logo ever appears when a message arrives, the board restarted. Check the reset
   reason on the screen's Debug page.

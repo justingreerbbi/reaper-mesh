@@ -307,6 +307,27 @@ int main(int argc, char** argv) {
     std::cout << "ok longrange\n";
     return 0;
   }
+  if (scenario == "burst") {
+    // Many messages within two minutes all reach the inbox, each once (hardware lost most of them).
+    std::uint64_t now = 1;
+    for (std::uint32_t i = 1; i <= 100; ++i) {
+      m::Packet heard{};
+      heard.key.origin = 2;
+      heard.key.boot = 7;
+      heard.key.sequence = i;
+      heard.destination = i % 2 ? m::kBroadcast : 1;
+      heard.count = 1;
+      heard.total = heard.size = 2;
+      heard.bytes.fill('x');
+      for (int copy = 0; copy < 2; ++copy) {
+        inject(heard);
+        service.tick(&config, now += 500);
+        CHECK(inbox.latest() == i);
+      }
+    }
+    std::cout << "ok burst\n";
+    return 0;
+  }
   if (scenario == "linktest") {
     // The board answers a test with no agent attached, and says how well it heard it.
     packet_status = {200, std::uint8_t(-40), 236};

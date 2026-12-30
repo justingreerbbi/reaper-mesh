@@ -71,5 +71,4 @@ class MeshService {
   bool configured_ = false, pending_ = false, tx_ = false;
   reaper::mesh::Frame frame_{};
   std::uint64_t pending_at_ = 0;
-  std::array<reaper::mesh::MessageKey, 8> reported_{};
 };
