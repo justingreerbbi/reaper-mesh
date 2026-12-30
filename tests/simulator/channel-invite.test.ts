@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatInvite, parseInvite } from '../../agents/web/channel-invite.ts';
+import { findCode, formatInvite, parseInvite } from '../../agents/web/channel-invite.ts';
 import { EncryptionVault } from '../../agents/web/encryption.ts';
 import {
   ENCRYPTED_HEADER_BYTES,
@@ -109,4 +109,18 @@ test('resetting a channel deletes its keys and requirement and leaves other chan
     [...vault.encrypt('plain', 0, 'node-0000001122334455', 'broadcast')],
     [...new TextEncoder().encode('plain')],
   );
+});
+
+test('a code is found inside a message or broken over lines, and only when it is whole', () => {
+  const vault = new EncryptionVault(new MemoryStorage());
+  vault.generate(77);
+  const code = formatInvite({ id: 77, name: 'Ridge', key: vault.exportBundle(77) });
+  assert.equal(findCode(`  ${code}\n`), code);
+  assert.equal(findCode(`Here it is: ${code}. See you at 5`), code);
+  assert.equal(findCode(`${code} thanks`), code);
+  assert.equal(findCode(`> ${code.replace(/(.{40})/g, '$1\r\n')}\nBye`), code);
+  const cut = code.slice(0, -9);
+  assert.equal(findCode(cut), cut);
+  assert.throws(() => parseInvite(findCode(cut)));
+  assert.equal(findCode(' hello '), 'hello');
 });

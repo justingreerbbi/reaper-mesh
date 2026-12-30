@@ -1733,8 +1733,27 @@ small:empty {
   .stacked-only {
     display: inline-flex;
   }
+  /* The name keeps its own line, with who can read the conversation under it. */
   .thread-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 0;
     padding-left: 10px;
+  }
+  .thread-head > :first-child,
+  .thread-head > .thread-menu {
+    grid-row: 1 / span 2;
+  }
+  .thread-head > .thread-title {
+    grid-area: 1 / 2;
+  }
+  .thread-head > .thread-menu {
+    grid-column: 3;
+  }
+  #conversation-subtitle {
+    grid-area: 2 / 2;
+    white-space: normal;
   }
   .columns,
   .share-layout {
@@ -1781,5 +1800,49 @@ small:empty {
   .link-banner {
     left: 16px;
     justify-content: space-between;
+  }
+}
+
+/* What needs doing before the device can send, above the conversation list. */
+.setup-notice {
+  justify-content: space-between;
+  gap: 12px;
+  height: auto;
+  min-height: 60px;
+  padding: 10px 16px;
+  border: 1.5px solid var(--warn);
+  border-radius: 20px;
+  text-align: left;
+}
+.setup-notice small {
+  white-space: normal;
+}
+.composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.composer-actions:not(:has(> :not([hidden]))) {
+  display: none;
+}
+.share-target {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-block: 8px;
+  text-align: left;
+}
+.share-target small {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.device-page h1:focus,
+.device-page h2:focus {
+  outline: none;
+}
+@media (min-width: 721px) {
+  .narrow-only.notice {
+    display: none;
   }
 }

@@ -43,6 +43,13 @@ test('a team code carries the keys and round trips', () => {
   assert.deepEqual(parseTeamInvite(`  ${formatTeamInvite(team)}\n`), team);
 });
 
+test('a team code can be pasted with the message around it', () => {
+  const team = newTeam('Ridge');
+  const code = formatTeamInvite(team);
+  assert.deepEqual(parseTeamInvite(`Join us: ${code}, then add your radio`), team);
+  assert.deepEqual(parseTeamInvite(code.replace(/(.{60})/g, '$1\n')), team);
+});
+
 test('team names are bounded and malformed codes are refused with a message', () => {
   for (const name of ['', ' padded', 'padded ', 'x'.repeat(25), 'emoji🙂', '<b>'])
     assert.equal(validTeamName(name), false, name);

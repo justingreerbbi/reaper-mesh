@@ -265,6 +265,26 @@ export function needsSetup(config: Config | undefined, network?: NetworkChoice) 
   );
 }
 
+/**
+ * The one thing to do next on a device that can't send yet, or nothing once it can. Listen is left
+ * out, since someone who chose to only receive has nothing to finish.
+ */
+export function nextSetupStep(
+  config: Config,
+  network: NetworkChoice | undefined,
+): { id: SetupStepId; next: string } | undefined {
+  if (config.region === 'UNSET')
+    return { id: 'region', next: 'Choose your region. The radio stays off until you do.' };
+  if (network?.chosen === false)
+    return {
+      id: 'network',
+      next: 'Choose who can hear your radio: a private team, or everyone. It sends nothing until you do.',
+    };
+  if (config.radio?.mode === 'off')
+    return { id: 'mode', next: 'Turn the radio on by setting its mode to Mesh.' };
+  return undefined;
+}
+
 /** The steps to a working mesh node, in the order they depend on each other. */
 export function setupSteps(config: Config, network: NetworkChoice | undefined): SetupStep[] {
   const radio = config.radio;

@@ -4,6 +4,8 @@
  * The bundle is versioned JSON so later fields can be added; unknown fields are ignored.
  */
 export const INVITE_PREFIX = 'RMCH1.';
+/** Enough for the longest code at 40 characters a line. */
+const MAX_CODE_LINES = 128;
 const NAME = /^[A-Za-z0-9_-]{1,8}$/;
 
 export type ChannelInvite = Readonly<{ id: number; name: string; key?: string }>;
@@ -45,6 +47,31 @@ export function formatInvite(invite: ChannelInvite) {
       }),
     )
   );
+}
+
+/**
+ * Finds a Reaper Mesh code in pasted text, which may be a whole message around it, or a code a mail
+ * or chat app broke over several lines. Text without a whole code comes back trimmed but otherwise as
+ * it is, so whoever reads it can say what's wrong with it.
+ */
+export function findCode(text: string): string {
+  const start = /\bRM(?:CH|KEY|TEAM)\d+\./.exec(text);
+  if (!start) return text.trim();
+  const body = text.slice(start.index + start[0].length);
+  let value = '';
+  // A code is JSON, so it only reads back once all of it is there and nothing else is.
+  for (const part of body.split(/\s+/).slice(0, MAX_CODE_LINES)) {
+    const [piece] = /^[A-Za-z0-9_-]*/.exec(part)!;
+    value += piece;
+    try {
+      JSON.parse(fromBase64Url(value));
+      return start[0] + value;
+    } catch {
+      // Not all of it yet. Anything after punctuation belongs to the message, not the code.
+      if (piece !== part) break;
+    }
+  }
+  return text.trim();
 }
 
 export function parseInvite(text: string): ChannelInvite {

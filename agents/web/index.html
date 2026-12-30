@@ -124,6 +124,24 @@
                 Direct<span id="filter-unread-direct" class="filter-unread" hidden></span>
               </button>
             </div>
+            <button id="comms-setup" class="setup-notice" type="button" hidden>
+              <span class="setting-text"
+                ><span>Finish setting up</span><small id="comms-setup-text" class="muted"></small
+              ></span>
+              <i data-icon="chevron-right" class="faint"></i>
+            </button>
+            <p id="inbox-list-status" class="notice" data-tone="bad" role="status"></p>
+            <div id="inbox-gap" class="notice" data-tone="warn" role="status" hidden>
+              <span id="inbox-gap-text"></span>
+              <button
+                id="inbox-gap-dismiss"
+                class="round compact"
+                type="button"
+                aria-label="Dismiss"
+              >
+                <i data-icon="x"></i>
+              </button>
+            </div>
             <div
               id="conversation-results"
               class="conversation-results"
@@ -191,7 +209,12 @@
             <select id="message-channel" hidden aria-hidden="true" tabindex="-1">
               <option value="0">Public</option>
             </select>
-            <p id="inbox-status" class="notice thread-notice" data-tone="warn" role="status"></p>
+            <p
+              id="inbox-status"
+              class="notice thread-notice narrow-only"
+              data-tone="bad"
+              role="status"
+            ></p>
             <p
               id="message-management-status"
               class="notice thread-notice"
@@ -220,7 +243,22 @@
               hidden
             ></button>
             <form id="message-form" class="composer">
+              <p id="thread-other-key" class="notice" data-tone="warn" hidden></p>
               <p id="message-support" class="composer-note small" data-tone="warn"></p>
+              <div class="composer-actions">
+                <button id="message-scan" class="compact" type="button" hidden>
+                  <i data-icon="scan-line"></i>Scan its code
+                </button>
+                <button id="message-allow-clear" class="compact" type="button" hidden>
+                  Send unencrypted…
+                </button>
+                <button id="message-network" class="compact" type="button" hidden>
+                  Choose a network
+                </button>
+                <button id="thread-other-key-scan" class="compact" type="button" hidden>
+                  <i data-icon="scan-line"></i>Scan their code
+                </button>
+              </div>
               <div
                 id="quick-phrases"
                 class="quick-phrases"
@@ -617,6 +655,26 @@
                 ></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
+              <button class="setting-row" data-section-open="radio" type="button">
+                <span class="setting-icon"><i data-icon="radio"></i></span>
+                <span class="setting-text"><span>Radio</span></span>
+                <i data-icon="chevron-right" class="faint"></i>
+              </button>
+              <button class="setting-row" data-section-open="position" type="button">
+                <span class="setting-icon"><i data-icon="map-pin"></i></span>
+                <span class="setting-text"><span>Position</span></span>
+                <i data-icon="chevron-right" class="faint"></i>
+              </button>
+              <button class="setting-row" data-section-open="discovery" type="button">
+                <span class="setting-icon"><i data-icon="radar"></i></span>
+                <span class="setting-text"><span>Discovery</span></span>
+                <i data-icon="chevron-right" class="faint"></i>
+              </button>
+              <button class="setting-row" data-section-open="screen" type="button">
+                <span class="setting-icon"><i data-icon="monitor"></i></span>
+                <span class="setting-text"><span>Screen and light</span></span>
+                <i data-icon="chevron-right" class="faint"></i>
+              </button>
               <button class="setting-row" data-page-target="network" type="button">
                 <span class="setting-icon"><i data-icon="lock"></i></span>
                 <span class="setting-text"
@@ -999,6 +1057,10 @@
               <div class="card field-card">
                 <h2>This radio</h2>
                 <p id="network-summary" role="status"></p>
+                <p id="network-choices" class="muted" hidden>
+                  A team is private: only radios you add can hear each other. Open mode is for
+                  talking to anyone: every radio in range can read what this one sends.
+                </p>
                 <div class="field-stack">
                   <button id="network-add-member" class="primary" type="button" hidden></button>
                   <button id="network-add-relay" type="button" hidden></button>
@@ -1172,6 +1234,10 @@
                     ></span>
                     <h2 id="channel-status" class="grow"></h2>
                   </div>
+                  <p id="channel-other-key" class="notice" data-tone="warn" hidden></p>
+                  <button id="channel-scan" type="button">
+                    <i data-icon="scan-line"></i>Scan its QR code
+                  </button>
                   <div id="channel-unkeyed" class="field-stack">
                     <small id="channel-unkeyed-help" class="muted"></small>
                     <button id="channel-allow-clear" type="button" hidden>
@@ -1750,9 +1816,10 @@
     <dialog id="wipe-local-dialog" class="sheet" aria-labelledby="wipe-title">
       <h2 id="wipe-title">Erase everything in this browser?</h2>
       <p class="muted">
-        This permanently removes local keys, PIN, messages and settings. All open Reaper Mesh tabs
-        will disconnect. Device memory is unchanged; messages still on a device can return after
-        reconnecting.
+        This permanently deletes the messages, settings, PIN, channel keys and team keys in this
+        browser. You need each QR code again to read encrypted channels. All open Reaper Mesh tabs
+        disconnect. Your device keeps its channels and settings, and messages still on it can come
+        back when you reconnect.
       </p>
       <form id="wipe-local-form" class="field-stack">
         <div class="field">
@@ -1826,8 +1893,8 @@
         <h2 id="delete-title">Delete from this browser?</h2>
         <p id="delete-description" class="muted"></p>
         <small class="faint">
-          This does not delete messages on devices or other users' apps, cancel transmissions, or
-          change ACKs. Removed sent messages lose delivery-query recovery.
+          This does not delete messages on devices or in other people's apps, or stop anything
+          already on its way. You won't see whether a sent message you delete was delivered.
         </small>
         <div class="sheet-actions">
           <button id="confirm-delete" class="danger grow" value="delete" type="submit">

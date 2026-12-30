@@ -35,9 +35,9 @@ import {
 } from './app-state.ts';
 import { element, text } from './dom.ts';
 import { isAppStopped, onLocalAppStop } from './access-ui.ts';
-import { channelSendBlock, sendOver } from './outgoing.ts';
+import { channelSendBlock, looksEncrypted, sendOver } from './outgoing.ts';
 import { hexBytes } from './message-state.ts';
-import { chooseConversation, lastDeviceId, shareTargets } from './messages-ui.ts';
+import { chooseConversation, lastDeviceId, privacyOf, shareTargets } from './messages-ui.ts';
 import { STALE_NODE_MS } from './node-cache.ts';
 import {
   bearingDegrees,
@@ -125,6 +125,10 @@ export const mapWorkspace = new MapWorkspace(fieldMap, {
   budget: channel => (encryption?.isRequired(channel) ? 950 : 1024),
   send: sendOver,
   sendBlock: channelSendBlock,
+  privacy: row => ({
+    privacy: privacyOf(row.destination, row.channel),
+    locked: looksEncrypted(row.channel),
+  }),
   shareTargets: () => {
     const device = lastDeviceId();
     return shareTargets().filter(

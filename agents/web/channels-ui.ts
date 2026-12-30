@@ -25,7 +25,9 @@ import {
   writableConfig,
 } from './app-state.ts';
 import { element, text } from './dom.ts';
-import { preparePublicClear, publicHistoryCount, publicStillEncrypted } from './messages-ui.ts';
+import { otherKeyNotice, publicStillEncrypted } from './messages-ui.ts';
+import { clearTextBlock, looksEncrypted } from './outgoing.ts';
+import { findCode } from './channel-invite.ts';
 import { currentPage, isShowing, onPageChange, openPage, backPage } from './nav.ts';
 import { saveConfig, UncertainSave, type SaveOutcome } from './config-save.ts';
 import { confirmSheet, downloadBlob, icon, setNotice } from './ui.ts';
@@ -115,6 +117,32 @@ export async function removeChannelFromDevice(id: number) {
   if (channel) await commit(radio => withChannel(radio, channel.slot, '', 0));
 }
 
+/** Why a channel name can't be used, or nothing while it is fine or still empty. */
+function nameProblem(name: string, others: readonly { name: string }[]) {
+  if (!name) return undefined;
+  if (/\s/.test(name)) return "Names can't have spaces. Use - or _ instead.";
+  if (!CHANNEL_NAME.test(name)) return 'Use up to 8 letters, digits, - or _.';
+  if (others.some(channel => channel.name === name))
+    return `You already have a channel named ${name}.`;
+  return undefined;
+}
+
+/** Asks before sending without encryption where others encrypt, or may. The one way past the block. */
+export async function askSendUnencrypted(id: number) {
+  const name = table().find(channel => channel.id === id)?.name ?? 'this channel';
+  const yes = await confirmSheet({
+    title: `Send unencrypted on ${name}?`,
+    body:
+      clearTextBlock(id) === 'encrypted'
+        ? 'Other people encrypt this channel. Anyone in range could read what you send, and the others may see it only as a hidden message. Scan their QR code instead if you can.'
+        : "Anyone in range could read what you send. If the others here use a key, they may see your messages only as hidden ones, and you can't read theirs. Scan their QR code instead if you can.",
+    confirm: 'Send unencrypted',
+    danger: true,
+  });
+  if (yes) clearText.allow(id);
+  render();
+}
+
 function vault() {
   if (!encryption) throw new Error(encryptionError || 'Encryption state unavailable.');
   return encryption;
@@ -164,12 +192,25 @@ function renderList() {
   text(
     'channel-new-help',
     free
-      ? 'Up to 8 letters, digits, - or _.'
+      ? (nameProblem(element<HTMLInputElement>('channel-new-name').value, channels) ??
+          'Up to 8 letters, digits, - or _.')
       : 'All 8 channel slots are in use. Remove one to add another.',
   );
   setNotice('channels-blocked', blocked, 'warn');
-  const required = channels.map(channel => !!encryption?.isRequired(channel.id));
-  const signature = JSON.stringify([channels, required]);
+  const privacy = channels.map(channel => {
+    const required = !!encryption?.isRequired(channel.id);
+    const hasKey = !!encryption?.hasKey(channel.id);
+    if (required && hasKey) return { locked: true, detail: 'Encrypted' };
+    if (looksEncrypted(channel.id)) return { locked: true, detail: 'Encrypted, no key' };
+    if (!hasKey && clearText.encryptedByOthers(channel.id))
+      return { locked: false, detail: 'Others encrypt this. You send unencrypted' };
+    if (clearTextBlock(channel.id)) return { locked: false, detail: 'No key in this browser' };
+    return {
+      locked: false,
+      detail: channel.slot === 0 ? 'Open to everyone' : 'Not encrypted',
+    };
+  });
+  const signature = JSON.stringify([channels, privacy]);
   if (signature !== listSignature) {
     listSignature = signature;
     element('managed-channels').replaceChildren(
@@ -177,21 +218,14 @@ function renderList() {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'channel-row';
-        const locked = required[index];
-        button.setAttribute(
-          'aria-label',
-          `${channel.name}, ${locked ? 'encrypted' : 'not encrypted'}`,
-        );
+        const { locked, detail: words } = privacy[index];
+        button.setAttribute('aria-label', `${channel.name}, ${words}`);
         const textBox = document.createElement('span');
         textBox.className = 'channel-text';
         const name = document.createElement('strong');
         name.textContent = channel.name;
         const detail = document.createElement('small');
-        detail.textContent = locked
-          ? 'Encrypted'
-          : channel.slot === 0
-            ? 'Open to everyone'
-            : 'Not encrypted';
+        detail.textContent = words;
         textBox.append(name, detail);
         button.append(
           icon(locked ? 'lock' : 'lock-open', { className: locked ? 'is-locked' : 'is-open' }),
@@ -223,9 +257,12 @@ function renderDetail() {
   const required = !!encryption?.isRequired(channel.id);
   const hasKey = !!encryption?.hasKey(channel.id);
   const unlocked = !!encryption?.unlocked && recovery.writable;
-  const guarded = clearText.blocked(channel.id, hasKey);
-  element('channel-lock-on').hidden = !required;
-  element('channel-lock-off').hidden = required;
+  const block = clearTextBlock(channel.id);
+  const byOthers = !hasKey && (required || clearText.encryptedByOthers(channel.id));
+  const unconfirmed = block === 'unconfirmed';
+  const locked = looksEncrypted(channel.id);
+  element('channel-lock-on').hidden = !locked;
+  element('channel-lock-off').hidden = locked;
   text(
     'channel-status',
     encryptionError ||
@@ -235,12 +272,16 @@ function renderDetail() {
           ? 'Encrypted, but this browser has no key'
           : hasKey
             ? "Not encrypted. The saved key isn't used"
-            : guarded
+            : byOthers
               ? 'Encrypted by others, but this browser has no key'
-              : 'Not encrypted'),
+              : unconfirmed
+                ? 'No key in this browser'
+                : 'Not encrypted'),
   );
   element('channel-unkeyed').hidden = hasKey;
-  element('channel-allow-clear').hidden = !guarded || required;
+  element('channel-allow-clear').hidden = !block || required;
+  setNotice('channel-other-key', otherKeyNotice(channel.id), 'warn');
+  element('channel-scan').hidden = channel.id === 0 && !byOthers && !otherKeyNotice(channel.id);
   const createButton = element<HTMLButtonElement>('channel-create-key');
   createButton.disabled = !unlocked;
   // A key made here wouldn't match the one other people already use.
@@ -250,19 +291,21 @@ function renderDetail() {
     'channel-unkeyed-help',
     scan
       ? 'Other people encrypt this channel. Scan its QR code to get its key.'
-      : 'Without a key, anyone in range with a Reaper device can read this channel.',
+      : unconfirmed
+        ? 'If the others here use a key, scan its QR code. Sending is off until you do, or say that the channel isn’t encrypted. Create a key only if nobody has one yet.'
+        : 'Without a key, anyone in range with a Reaper device can read this channel.',
   );
 
   // Public can't be invited to, since every device already has it. Only its key can be shared.
-  const locked = !hasKey && (required || guarded);
-  const code = !locked && (channel.id !== 0 || hasKey);
+  const keyless = byOthers || unconfirmed;
+  const code = !keyless && (channel.id !== 0 || hasKey);
   element('channel-share-open').hidden = !code;
   element('channel-share-none').hidden = code;
   text(
     'channel-share-none',
-    locked
+    keyless
       ? encryption?.unlocked
-        ? 'This channel is encrypted. Add its key here before sharing it.'
+        ? 'Add its key here before sharing it.'
         : 'This channel is encrypted. Unlock the app to share it with its key.'
       : 'Every device already has Public. Create a key to share one.',
   );
@@ -275,11 +318,9 @@ function renderDetail() {
     !!blocked || committing || current().pending;
   text('channel-id', isPublic ? '' : `Channel ID ${formatChannelId(channel.id)}`);
   text('channel-remove-label', isPublic ? 'Reset Public' : 'Remove channel from device');
-  const hasKeys = hasKey || required;
+  const hasKeys = hasKey || required || clearText.encryptedByOthers(channel.id);
   element<HTMLButtonElement>('channel-remove').disabled = isPublic
-    ? !recovery.writable ||
-      (hasKeys && !encryption?.unlocked) ||
-      (!hasKeys && publicHistoryCount() === 0)
+    ? !recovery.writable || !hasKeys || !encryption?.unlocked
     : !!blocked || committing || current().pending;
 }
 
@@ -289,7 +330,9 @@ function renderShare() {
   const missing =
     !!channel &&
     !encryption?.hasKey(channel.id) &&
-    (encryption?.isRequired(channel.id) || clearText.blocked(channel.id, false));
+    (encryption?.isRequired(channel.id) ||
+      clearText.encryptedByOthers(channel.id) ||
+      !!clearTextBlock(channel.id));
   const code = channel && encryption && !missing ? shareCodeFor(channel, encryption) : null;
   element('share-none').hidden = !!code;
   element('share-content').hidden = !code;
@@ -367,7 +410,7 @@ export function setTeamCodeHandler(handler: (value: string) => Promise<void>) {
 function readCode(value: string | undefined) {
   if (!value || value === lastRead || found) return;
   lastRead = value;
-  if (value.trim().startsWith(TEAM_PREFIX) && teamCodeHandler) {
+  if (findCode(value).startsWith(TEAM_PREFIX) && teamCodeHandler) {
     stopCamera();
     setNotice('scan-error', undefined);
     teamCodeHandler(value).catch(error => showError('scan-error', error));
@@ -383,6 +426,8 @@ function readCode(value: string | undefined) {
 }
 
 function askJoin(code: ChannelCode) {
+  // Said before asking, so nobody agrees to something that can't happen.
+  planJoin(code, table());
   found = code;
   stopCamera();
   const onDevice = table().find(channel => channel.id === code.id);
@@ -390,6 +435,7 @@ function askJoin(code: ChannelCode) {
     ? REPLACE_NOTICES[encryption?.keyMatch(code.key, code.id) ?? 'none']
     : undefined;
   replacing = !!replaceNotice;
+  const haveKey = !code.key && !!encryption?.hasKey(code.id);
   text(
     'join-title',
     replacing
@@ -403,8 +449,10 @@ function askJoin(code: ChannelCode) {
     replaceNotice ??
       (code.key
         ? 'Encrypted. The key will be saved in this browser.'
-        : 'Not encrypted. Anyone in range with a Reaper device can read this channel.'),
-    code.key && !replacing ? 'good' : 'warn',
+        : haveKey
+          ? 'Encrypted. This code has no key in it, but this browser already has one for this channel.'
+          : 'Not encrypted. Anyone in range with a Reaper device can read this channel.'),
+    (code.key && !replacing) || haveKey ? 'good' : 'warn',
   );
   text(
     'join-detail',
@@ -429,6 +477,9 @@ async function confirmJoin() {
       clearText.clear(code.id);
     }
     if (!plan.existing) await commit(radio => withChannel(radio, plan.slot, code.name!, code.id));
+    // The person was told that this code has no key, so the channel is known to be open.
+    if (!code.key && clearText.unconfirmed(code.id, !!encryption?.hasKey(code.id)))
+      clearText.allow(code.id);
     const name = plan.existing?.name ?? code.name;
     element<HTMLDialogElement>('join-sheet').close();
     found = undefined;
@@ -547,8 +598,10 @@ export function initChannels() {
       } catch (error) {
         // Kept when the device may have the channel, which then shows up encrypted.
         if (encrypt && !(error instanceof UncertainSave)) vault().reset(id);
+        if (!encrypt && error instanceof UncertainSave) clearText.allow(id);
         throw error;
       }
+      if (!encrypt) clearText.allow(id);
       input.value = '';
     } catch (error) {
       showError('channels-error', error);
@@ -557,26 +610,30 @@ export function initChannels() {
   });
   element('channel-scan-open').addEventListener('click', () => openPage('channel-scan'));
 
-  element('channel-create-key').addEventListener('click', () => {
+  element('channel-scan').addEventListener('click', () => openPage('channel-scan'));
+  element('channel-create-key').addEventListener('click', async () => {
     setNotice('channel-error', undefined);
+    const id = selected!;
+    if (id === 0) {
+      const yes = await confirmSheet({
+        title: 'Encrypt Public?',
+        body: "Everyone uses Public, and direct messages go over it. Once you send with a key here, people without it can't read you, and their apps stop sending on Public. Anything they send unencrypted, including a call for help, stays hidden here until you choose Show. For a private group, make a new channel instead.",
+        confirm: 'Encrypt Public',
+        danger: true,
+      });
+      if (!yes) return;
+    }
     try {
-      createKey(selected!, vault(), clearText);
+      createKey(id, vault(), clearText);
     } catch (error) {
       showError('channel-error', error);
     }
     render();
   });
-  element('channel-allow-clear').addEventListener('click', async () => {
-    const id = selected!;
-    const yes = await confirmSheet({
-      title: 'Send unencrypted here?',
-      body: "Other people encrypt this channel. Anyone in range can read what you send without its key. Scan the channel's QR code instead if you can.",
-      confirm: 'Send unencrypted',
-      danger: true,
-    });
-    if (yes) clearText.allow(id);
-    render();
-  });
+  element('channel-allow-clear').addEventListener(
+    'click',
+    () => void askSendUnencrypted(selected!),
+  );
   element('channel-share-open').addEventListener('click', () => {
     qrCode = '';
     text('share-status', '');
@@ -593,8 +650,11 @@ export function initChannels() {
     const name = element<HTMLInputElement>('channel-name').value.trim();
     try {
       if (!channel || channel.slot === 0 || name === channel.name) return;
-      if (table().some(row => row.name === name && row.id !== channel.id))
-        throw new Error('Another channel already uses that name.');
+      const problem = nameProblem(
+        name,
+        table().filter(row => row.id !== channel.id),
+      );
+      if (problem) throw new Error(problem);
       await commit(radio => withChannel(radio, channel.slot, name, channel.id));
     } catch (error) {
       showError('channel-error', error);
@@ -609,18 +669,20 @@ export function initChannels() {
       if (channel.slot === 0) {
         const yes = await confirmSheet({
           title: 'Reset Public?',
-          body: 'Its messages are deleted from this browser and its encryption key is removed, so Public goes back to unencrypted. Direct messages stay, but any encrypted with this key can no longer be read.',
+          body: 'Its key is removed from this browser, so Public goes back to unencrypted and anyone in range can read what you send on it, including direct messages. Messages stay, but encrypted ones can no longer be read here.',
           confirm: 'Reset',
           danger: true,
         });
         if (!yes) return;
-        const clearChat = preparePublicClear();
         if (encryption?.hasKey(channel.id) || encryption?.isRequired(channel.id))
           encryption.reset(channel.id);
         clearText.clear(channel.id);
-        clearChat();
-        // Direct messages stay, and encrypted ones among them would turn sending off again.
-        if (publicStillEncrypted()) clearText.allow(channel.id);
+        // Messages stay, and encrypted ones among them would turn sending off again.
+        // Marked first, since only a channel known to be encrypted can be allowed past that.
+        if (publicStillEncrypted()) {
+          clearText.sawEncrypted(channel.id);
+          clearText.allow(channel.id);
+        }
         text('channel-remove-status', 'Public was reset.');
         render();
         return;

@@ -22,6 +22,10 @@ export type Incoming = Readonly<{
   payloadHex?: string;
   encryptionState?: string;
   messageId: string;
+  /** The device was already holding it when this app connected, so it arrived earlier. */
+  late?: boolean;
+  /** The words of an unencrypted message that is hidden because its channel needs a key. */
+  rejectedText?: string;
 }>;
 export type Conversation = Readonly<{
   key: string;
@@ -171,9 +175,11 @@ export function deliveryLabel(m: Outgoing) {
  * the destination device accepted it, not that anyone read it. Same wording as the mobile app.
  */
 export function deliveryOf(m: Outgoing): {
-  icon: 'pending' | 'sent' | 'done' | 'failed' | 'unknown';
+  icon: 'pending' | 'sent' | 'unconfirmed' | 'done' | 'failed' | 'unknown';
   tone: 'good' | 'muted' | 'bad' | 'warn';
   label: string;
+  /** Whether sending it again could help. */
+  again?: boolean;
 } {
   if (m.reason === 'local-delivery')
     return { icon: 'done', tone: 'good', label: 'Delivered locally, no radio transmission' };
@@ -189,17 +195,75 @@ export function deliveryOf(m: Outgoing): {
     case 'queued':
       return { icon: 'pending', tone: 'muted', label: 'Queued on device' };
     case 'transmitted':
-      return { icon: 'sent', tone: 'muted', label: 'Transmitted, delivery not confirmed' };
+      return {
+        icon: 'unconfirmed',
+        tone: 'muted',
+        label: 'Sent, but not confirmed. They may be out of range',
+        again: true,
+      };
     case 'acknowledged':
       return { icon: 'done', tone: 'good', label: 'Delivered to the destination device' };
     case 'failed':
-      return { icon: 'failed', tone: 'bad', label: `Failed${m.reason ? `: ${m.reason}` : ''}` };
+      return {
+        icon: 'failed',
+        tone: 'bad',
+        label: `Failed${m.reason ? `: ${m.reason}` : ''}`,
+        again: true,
+      };
     case 'rejected':
-      return { icon: 'failed', tone: 'bad', label: `Rejected${m.reason ? `: ${m.reason}` : ''}` };
+      return {
+        icon: 'failed',
+        tone: 'bad',
+        label: `Rejected${m.reason ? `: ${m.reason}` : ''}`,
+        again: true,
+      };
     default:
-      return { icon: 'unknown', tone: 'warn', label: 'Outcome unknown. It was not sent again' };
+      return {
+        icon: 'unknown',
+        tone: 'warn',
+        label: 'Outcome unknown. It was not sent again',
+        again: true,
+      };
   }
 }
+/** Who can read a conversation, in the same words as the mobile app. */
+export function privacyText(input: {
+  self: boolean;
+  /** This browser encrypts it. */
+  encrypted: boolean;
+  /** Others encrypt it, and this browser has no key. */
+  others: boolean;
+  /** The person chose to send there unencrypted anyway. */
+  allowed: boolean;
+  hasKey: boolean;
+  /** The radio's team, which can read everything its radios send. */
+  team?: string;
+}) {
+  const { self, encrypted, others, allowed, hasKey, team } = input;
+  if (self) return 'This device';
+  if ((encrypted || others) && !hasKey)
+    return allowed
+      ? "Others encrypt this. Your messages aren't private"
+      : 'Encrypted, no key in this browser';
+  if (encrypted) return 'Encrypted';
+  return team ? `Everyone on ${team} can read this` : 'Not private: anyone in range can read this';
+}
+
+/**
+ * Who on a channel uses a key this browser doesn't have, going by the last message from each. Two
+ * people who each make a key for one channel both look encrypted and can't read each other.
+ */
+export function otherKeySenders(incoming: readonly Incoming[], channel: number) {
+  const last = new Map<string, boolean>();
+  for (const m of incoming)
+    if (
+      m.channel === channel &&
+      (m.encryptionState === 'key-needed' || m.encryptionState === 'decrypted')
+    )
+      last.set(canonicalNode(m.origin), m.encryptionState === 'key-needed');
+  return [...last].filter(([, other]) => other).map(([node]) => node);
+}
+
 /** A channel the device uses: its on-air ID (D45) and local name. */
 export type ChannelName = Readonly<{ id: number; name: string }>;
 export function channelLabel(channels: readonly ChannelName[], id: number) {

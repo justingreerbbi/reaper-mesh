@@ -39,6 +39,8 @@ type Host = {
   send(text: string, destination: string, channel: number): string;
   /** Why nothing may be sent on this channel, such as a missing key. */
   sendBlock(channel: number): string | undefined;
+  /** Who could read something shared there, and whether that destination is encrypted. */
+  privacy(row: { destination: string; channel: number }): { privacy: string; locked: boolean };
   /** Where something can be shared: the conversations on show. */
   shareTargets(): readonly {
     key: string;
@@ -619,10 +621,11 @@ export class MapWorkspace {
     const blocked = !context.ready || !!context.block;
     const rows = this.host.shareTargets().map(row => {
       const reason = this.host.sendBlock(row.channel);
-      return { ...row, reason, disabled: blocked || !!reason };
+      const privacy = this.host.privacy(row);
+      return { ...row, ...privacy, reason, disabled: blocked || !!reason };
     });
     const signature = JSON.stringify(
-      rows.map(row => [row.key, row.name, row.reason, row.disabled]),
+      rows.map(row => [row.key, row.name, row.reason, row.disabled, row.privacy, row.locked]),
     );
     if (signature !== this.#shareSignature) {
       this.#shareSignature = signature;
@@ -631,12 +634,15 @@ export class MapWorkspace {
           const target = document.createElement('button');
           target.type = 'button';
           target.disabled = row.disabled;
-          target.setAttribute('aria-label', `Share to ${row.name}`);
+          target.setAttribute('aria-label', `Share to ${row.name}. ${row.privacy}`);
           target.title = row.reason ?? '';
-          target.append(
-            icon(row.kind === 'channel' ? 'hash' : 'user'),
-            row.reason ? `${row.name} · can't send here` : row.name,
-          );
+          const words = document.createElement('span'),
+            detail = document.createElement('small');
+          words.className = 'share-target';
+          detail.textContent = row.reason ? `Can't send here. ${row.privacy}` : row.privacy;
+          words.append(row.name, detail);
+          target.append(icon(row.kind === 'channel' ? 'hash' : 'user'), words);
+          if (row.locked) target.append(icon('lock', { className: 'row-lock' }));
           target.onclick = () => this.#send(row);
           return target;
         }),

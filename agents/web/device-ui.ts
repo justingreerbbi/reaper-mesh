@@ -14,6 +14,7 @@ import {
   setPreference,
   render,
 } from './app-state.ts';
+import type { Config } from '../../packages/agent-core/sync.ts';
 import { element, text } from './dom.ts';
 import { BUILD, buildLabel, versionLabel } from '../build-info.ts';
 import { drawDeviceArt } from './device-art.ts';
@@ -32,6 +33,7 @@ import {
   hiddenSetups,
   hideSetup,
   needsSetup,
+  nextSetupStep,
   settingsSummary,
   setupSteps,
   type SetupStepId,
@@ -229,10 +231,21 @@ const SETUP_TARGETS: Record<SetupStepId, () => void> = {
   name: () => openSection('identity'),
 };
 
+/** What keeps the device from sending, one step at a time, shown in Comms where it is noticed. */
+function renderNextStep(config: Config | undefined) {
+  const step = config && nextSetupStep(config, networkChoice());
+  const button = element<HTMLButtonElement>('comms-setup');
+  button.hidden = !step;
+  if (!step) return;
+  text('comms-setup-text', step.next);
+  button.onclick = SETUP_TARGETS[step.id];
+}
+
 /** The steps left on a device that can't take part in the mesh yet, each opening where it is set. */
 function renderSetup() {
   const { connection } = current().adapter;
   const config = connection.sync.state === 'ready' ? connection.sync.config : undefined;
+  renderNextStep(config);
   hiddenSetup ??= hiddenSetups(localStorage);
   const show =
     !!config &&

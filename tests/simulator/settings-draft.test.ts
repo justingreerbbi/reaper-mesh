@@ -11,6 +11,7 @@ import {
   hiddenSetups,
   hideSetup,
   needsSetup,
+  nextSetupStep,
   normalizeDraft,
   rangeWarnings,
   settingsSummary,
@@ -190,6 +191,18 @@ test('a new device lists its setup steps in order until it is in Mesh', () => {
   // Without a radio network the board can't send, whatever else is set.
   assert.equal(needsSetup(relay, { chosen: false, name: 'Not chosen' }), true);
   assert.equal(needsSetup(relay, { chosen: true, name: 'Open' }), false);
+});
+
+test('the next setup step is the first thing that keeps the device from sending', () => {
+  const chosen = { chosen: true, name: 'Open' },
+    unset = { chosen: false, name: 'Not chosen' };
+  const us: Config = { ...FRESH, region: 'US' };
+  assert.equal(nextSetupStep(FRESH, unset)?.id, 'region');
+  assert.equal(nextSetupStep(us, unset)?.id, 'network');
+  assert.equal(nextSetupStep(us, chosen)?.id, 'mode');
+  for (const mode of ['mesh', 'receive'] as const)
+    assert.equal(nextSetupStep({ ...us, radio: { ...us.radio!, mode } }, chosen), undefined);
+  assert.equal(nextSetupStep({ ...us, radio: undefined }, undefined), undefined);
 });
 
 test('a hidden setup card stays hidden for that device only', () => {

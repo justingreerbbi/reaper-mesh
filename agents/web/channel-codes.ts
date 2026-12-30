@@ -2,7 +2,7 @@
  * The text behind a channel QR code. These are the same RMCH1 invites and RMKEY1 key bundles the
  * mobile app uses, so a code made in either can be scanned or pasted in the other.
  */
-import { INVITE_PREFIX, formatInvite, parseInvite } from './channel-invite.ts';
+import { INVITE_PREFIX, findCode, formatInvite, parseInvite } from './channel-invite.ts';
 import { KEY_BUNDLE_PREFIX, parseKeyBundle } from './encryption.ts';
 
 export type ChannelCode = Readonly<{
@@ -15,7 +15,7 @@ export type ChannelCode = Readonly<{
 
 /** Reads a scanned or pasted code. Throws with a message fit to show the user. */
 export function parseChannelCode(text: string): ChannelCode {
-  const value = text.trim();
+  const value = findCode(text);
   if (value.startsWith(INVITE_PREFIX)) {
     const invite = parseInvite(value);
     // An invite's key gets checked now, not after the channel has been added to the device.
@@ -58,6 +58,9 @@ export function shareCodeFor(channel: { id: number; name: string }, vault?: Vaul
   });
 }
 
+export const SLOTS_FULL_REASON =
+  'All 8 channel slots are in use. Remove a channel in Device, Channels, then try again.';
+
 /** What joining a code would do, given the channels on the device. Throws if it can't be joined. */
 export function planJoin(
   code: ChannelCode,
@@ -70,6 +73,6 @@ export function planJoin(
     throw new Error(`You already have a different channel named ${code.name}.`);
   const used = new Set(channels.map(row => row.slot));
   const slot = Array.from({ length: 7 }, (_, index) => index + 1).find(index => !used.has(index));
-  if (slot === undefined) throw new Error('All 8 channel slots are in use.');
+  if (slot === undefined) throw new Error(SLOTS_FULL_REASON);
   return { existing: undefined, slot };
 }
