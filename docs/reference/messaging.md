@@ -112,7 +112,7 @@ Every frame starts with `RME`, version byte `0x03` and a kind byte.
 | --- | --- |
 | Key requests to one node | On the first message, then after 10 minutes, 1 hour and 6 hours while a message waits. **Ask again** after 1 minute |
 | Key requests in all | 12 an hour |
-| Answers and unreadable hints | 50 seconds apart for one node and kind, 4 an hour for one node, 8 an hour for strangers and 8 for known contacts |
+| Answers and unreadable hints | 50 seconds apart for one node and kind, 4 an hour for one node, 8 an hour for strangers and 8 for known contacts. A hint that has to wait names the newest message |
 | Receipts | After 3 seconds, at least 15 seconds apart and 60 an hour for one node |
 | Kept | 512 contacts, 64 waiting messages, the words of 256 sent messages |
 

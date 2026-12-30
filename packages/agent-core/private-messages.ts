@@ -1016,14 +1016,14 @@ export class PrivateMessages {
     }
   }
   #queueReply(next: Traffic, reply: Reply) {
-    // One of each kind per person is enough, however often they ask.
-    if (
-      next.replies.some(
-        row => row.me === reply.me && row.to === reply.to && row.kind === reply.kind,
-      )
-    )
-      return;
-    next.replies = [...next.replies, reply].slice(-MAX_REPLIES_QUEUED);
+    // One of each kind per person is enough, however often they ask. A hint names one message, so the
+    // newest takes the place of one that is still waiting to go.
+    const same = next.replies.find(
+      row => row.me === reply.me && row.to === reply.to && row.kind === reply.kind,
+    );
+    if (!same) next.replies = [...next.replies, reply].slice(-MAX_REPLIES_QUEUED);
+    else if (reply.kind === 'unreadable')
+      next.replies = next.replies.map(row => (row === same ? reply : row));
   }
   /** Notes that someone's key is wanted. `#nextAsk` decides when the request goes. */
   #wantKey(id: string, destination: string, channel: number) {

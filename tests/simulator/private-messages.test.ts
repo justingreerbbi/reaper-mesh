@@ -297,6 +297,28 @@ test('a lost key shows as a change, is found by asking, and nothing goes to it u
   assert.deepEqual(bob.texts(), [...held.map(row => row.text), 'Fourth']);
 });
 
+test('a new message that can not be read is reported, even when older ones could not be either', () => {
+  const { air, alice, bob } = meet();
+  for (const text of ['One', 'Two', 'Three']) {
+    alice.say(BOB, text);
+    air.run();
+  }
+  // Bob's new app finds the old messages in the radio's inbox one at a time, as a board gives them.
+  const old = bob.received;
+  bob.received = [];
+  bob.lose();
+  for (const item of old) {
+    bob.received = [...bob.received, item];
+    air.run(1000);
+  }
+  bob.engine.askAgain(BOB, ALICE);
+  air.run(20_000);
+  alice.engine.refuseChange(ALICE, BOB);
+  alice.say(BOB, 'Four');
+  air.run(90_000);
+  assert.deepEqual(alice.results(), ['delivered', 'delivered', 'delivered', 'unreadable']);
+});
+
 test('messages waiting when a key changes are held until released', () => {
   const { air, alice, bob } = meet();
   alice.say(BOB, 'First');
