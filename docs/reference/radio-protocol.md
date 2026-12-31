@@ -73,7 +73,7 @@ private channel, and for two people whose apps know each other, the packet has k
 | … | 8 | Hidden tag |
 
 The team tag and relay tag follow as before. The overhead is 57 bytes on a channel. Between two people it is 49, plus a
-[route note](#route-notes) of 4 or 12 bytes, or 9 more in an ACK that shows its route.
+[route note](#route-notes) of 4 or 12 bytes, or 21 more in an ACK that shows its route.
 
 | Hidden header field | Bytes | Meaning |
 | --- | --- | --- |
@@ -147,7 +147,7 @@ fragment. Parsers reject trailing data and impossible lengths, and no allocation
 ## Route notes
 
 A frame whose first byte is `0x23` has a route note between the clear bytes and the encrypted packet, which then
-starts 4 or 12 bytes later, or 13 or 21 when the note has names. Only [hidden packets](#hidden-packets) between two
+starts 4 or 12 bytes later, or 25 or 33 when the note has names. Only [hidden packets](#hidden-packets) between two
 people have one, and only messages and their ACKs. A radio drops a frame with a note on anything else. [Learned
 routes](#learned-routes) says how the notes are used.
 
@@ -156,10 +156,11 @@ routes](#learned-routes) says how the notes are used.
 | Kind | 1 | Low two bits: 1 learn, 2 follow, 3 answer. Bit 2: the message asks for its route. Bit 3: the ACK has names. High four bits: the radios that have joined so far, 0–7, in an answer only |
 | Label | 3 | Learn: the mark of the radio that sent this copy. Answer: the mark of the radio it names. Follow: shows which route |
 | Route key | 8 | In an answer only |
-| Names | 9 | With bit 3 only: three places of 3 bytes, for the radios on the route, filled from the recipient outward. 0 is empty |
+| Names | 21 | With bit 3 only: seven places of 3 bytes, for the radios on the route, filled from the recipient outward. 0 is empty |
 
 - **Mask.** The note is XORed with the first bytes of HMAC-SHA-256 over `reaper-v3 route note` and the frame nonce, keyed
-  with the relay tag key. Any radio of the network can read and replace it, relay-only radios included.
+  with the relay tag key. The names are XORed with the first bytes of the same HMAC over `reaper-v3 route names`
+  instead. Any radio of the network can read and replace the note, relay-only radios included.
 - **Tags.** The relay tag covers the note, and a radio that changes the note makes a new one. The team tag does not cover
   it, because relays have to change it. The rest of the packet is protected as before.
 - **Mark.** The first 3 bytes of HMAC-SHA-256 over `reaper-v3 route mark` and the frame nonce, keyed with the radio's own
@@ -255,6 +256,11 @@ within its advertised dedup horizon. Queue fullness must not produce a false des
 scheduling must include original fragments, retries, forwarded traffic, and ACKs. Regional profile selection is
 separate from logical channels and wire versions.
 
+A message can pass through up to 7 radios on Fast and 5 on Long range (D89, `hop_limit` in `regional.hpp`). The sender
+sets the limit, and a relay follows the one in the frame, up to the 7 that the header has room for. Long range allows
+fewer because its frames take so long: over six or more radios, the acknowledgment comes back after the sender has
+tried again.
+
 A relay forwards the frame's exact bytes apart from the hop count, so it needs no team key. Duplicate suppression uses
 the frame nonce, and forwarding jitter comes from the nonce and node ID. A team radio relays any valid frame of its
 team, including channels it has not joined, and delivers only channels in its table. A team radio does not forward a
@@ -266,8 +272,9 @@ the newest messages of 64 team senders bound memory. Local boot/sequence high-wa
 receipt reclamation. Reassembly expires at 20 seconds, and outgoing work at 60 seconds. [Incoming
 messages](#incoming-messages) says who gets a place. Saturation drops traffic without false ACKs. Relays decrement
 hops and use bounded 10–100 ms jitter. Origins make at most three fragment rounds separated by four seconds, each with
-a new nonce. These times are for the Fast preset; Long range uses longer ones
-([presets](radio-configuration.md#presets)), such as 180 seconds for outgoing work. Within a round, an origin waits
+a new nonce. These times are for the Fast preset. Long range uses longer ones
+([presets](radio-configuration.md#presets)), such as 180 seconds for outgoing work, and between rounds four seconds
+plus eight times the airtime of the last fragment. Within a round, an origin waits
 after each fragment so relays can forward it before the next one arrives, since a radio cannot listen while it sends:
 2T + 150 ms with a hop limit of 1 and 3T + 250 ms with a hop limit of 2 or more, where T is the fragment's airtime
 (about 86 ms for a full fragment on US915_LAB1). Hop limit 0 waits nothing. A 1,024-byte message's round takes about 4
@@ -311,11 +318,12 @@ every radio in reach: Public, private channels, and messages with an open header
 
 ### Showing the route
 
-A sender can ask which radios its message goes through (D86). `v0.16.0` or newer, and only for messages that can have
+A sender can ask which radios its message goes through (D86). `v0.17.0` or newer, because `v0.16.0` had room for three
+names, and only for messages that can have
 a route.
 
 1. The message has bit 2 set in its note. Radios that pass it on keep the bit and can't add it.
-2. The recipient's radio answers with bit 3 set and three empty places. This holds for the first answer, and for ACKs
+2. The recipient's radio answers with bit 3 set and seven empty places. This holds for the first answer, and for ACKs
    on a route.
 3. Each radio that joins the route, or passes the ACK on along it, fills the next empty place with its name for this ACK.
 4. The sender's radio turns the order round and gives the names and their key to the app, which looks for radios that fit.
@@ -338,7 +346,7 @@ No note names a radio or a person, and a route covers only messages whose header
 - **To someone with the relay key,** which in Open mode is everyone: hearing an answer gives them the route key. Until
   the route is replaced, at most 15 minutes later, they can tell that later messages belong to the same pair, and
   which radios nearby carry them. They can't tell who the two are, or what is written.
-- **When the sender asks for the route:** the ACK is 9 bytes longer, which anyone can see. Someone with the relay key
+- **When the sender asks for the route:** the ACK is 21 bytes longer, which anyone can see. Someone with the relay key
   who heard the answer can work out the path key, and test the IDs they know against the names. So they learn that a
   radio they know passed on this message. The two people never sign. With few radios around, ruling out the ones that
   did can help to guess who they are.
@@ -353,12 +361,16 @@ The C++ core and codec run in a simulation of half-duplex radios with real airti
 
 | Setting | Messages | Arrived, routes off | Arrived, routes on | Time each, off and on | Time on air, off and on |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Fast, 8 networks | 640 | 589 | 620 | 1.8 s, 0.8 s | 1,475 s, 579 s |
-| Long range, 6 networks | 240 | 195 | 213 | 8.6 s, 8.3 s | 7,153 s, 6,400 s |
+| Fast, 8 networks | 640 | 629 | 639 | 1.4 s, 0.7 s | 1,905 s, 711 s |
+| Long range, 6 networks | 240 | 225 | 229 | 9.4 s, 8.1 s | 9,145 s, 7,257 s |
 
-On Long range only 41 of 240 messages followed a route. Its frames are so long that the answers which make a route
-often collide in a network this full. In a network like the Fast ones, where every message asked, 83 of 99 that
+On Long range only 71 of 240 messages followed a route. Its frames are so long that the answers which make a route
+often collide in a network this full. In a network like the Fast ones, where every message asked, 99 of 116 that
 arrived showed their route. Each was a way that those radios could have taken.
+
+In a single row of radios with no losses, every message of up to 160 bytes was confirmed over 7 radios on Fast and 5 on
+Long range. When each link lost 5% of its frames, 86% were confirmed on Fast and 91% on Long range. Up to 4% never
+arrived, and the rest arrived without the sender hearing back.
 
 These are simulations, not radio evidence. Between real radios, only a straight route on a desk has been used, never
 one through a relay ([Status](../overview/status.md)).

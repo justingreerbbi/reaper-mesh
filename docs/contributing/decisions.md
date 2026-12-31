@@ -852,6 +852,24 @@ needs new firmware.
 Not chosen: a slideshow, which people swipe past before they can use any of it, and dimming the app around one button,
 which gets in the way of someone exploring.
 
+### D89. Up to 5 radios on Long range, 7 on Fast
+Dec 31 · **Adopted**. The owner chose the numbers after a simulation. Until now a message passed through 3 radios at most,
+on both settings.
+
+- **7 is all the header has room for.** More needs a new frame format.
+- **5 on Long range, because of time.** Its frames are ten times as long. Over six or more radios the answer came back
+  after the sender had tried again, so a quarter of the messages that arrived were reported as failed.
+- **A slightly longer wait before trying again,** on Long range only. With the old wait, 5 radios were right at the edge:
+  about one message in twenty was reported as failed with no losses at all.
+- **No setting.** The right number follows from the range setting, and a wrong one is hard to notice.
+- **Seven places for names (D86),** so a route is never shown with radios missing. An answer that shows its route is 12
+  bytes longer than before.
+- **Why firmware.** The sender's radio sets the limit in every frame (D41).
+
+Not chosen: 7 on Long range with a much longer wait, which makes every lost message slower to repair. It can be looked at
+again after a test with several real relays. This was adopted on simulation alone. Details: [Routing and resource
+acceptance gates](../reference/radio-protocol.md#routing-and-resource-acceptance-gates).
+
 ### D74. Encryption assumes a new system
 Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not
 support older apps, older keys or older encrypted data. It applies D42 to the apps' encryption, and ends at

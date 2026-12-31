@@ -5,7 +5,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-27591A?style=flat-square&labelColor=0c0e0b" alt="License: Apache 2.0"></a>
   <a href="https://github.com/justingreerbbi/reaper-mesh/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/justingreerbbi/reaper-mesh/checks.yml?branch=main&style=flat-square&labelColor=0c0e0b&label=checks" alt="Checks"></a>
-  <a href="docs/overview/changelog.md"><img src="https://img.shields.io/badge/firmware-v0.16.0-27591A?style=flat-square&labelColor=0c0e0b" alt="Firmware v0.16.0"></a>
+  <a href="docs/overview/changelog.md"><img src="https://img.shields.io/badge/firmware-v0.17.0-27591A?style=flat-square&labelColor=0c0e0b" alt="Firmware v0.17.0"></a>
   <a href="docs/overview/status.md"><img src="https://img.shields.io/badge/status-prototype-B57A1E?style=flat-square&labelColor=0c0e0b" alt="Status: prototype"></a>
 </p>
 

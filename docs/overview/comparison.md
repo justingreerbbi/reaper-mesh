@@ -25,7 +25,7 @@ something is wrong or out of date, please [tell us](https://github.com/justingre
 
 <!-- comparison:start, written by tools/comparison.ts from agents/comparison.json -->
 
-Checked on December 31, 2026, for Reaper Mesh 0.16.0, Meshtastic 2.8.4 and MeshCore 1.19.0.
+Checked on December 31, 2026, for Reaper Mesh 0.17.0, Meshtastic 2.8.4 and MeshCore 1.19.0.
 
 ### Messages
 
@@ -49,7 +49,7 @@ Checked on December 31, 2026, for Reaper Mesh 0.16.0, Meshtastic 2.8.4 and MeshC
 | Feature | Reaper Mesh | Meshtastic | MeshCore | In plain words |
 | --- | :---: | :---: | :---: | --- |
 | **Passes messages on through other radios** | ✅ | ✅ | ✅ | Reaper Mesh has only done this with three radios on a desk. The other two run in large networks. |
-| **More than 7 hops** | ❌ | ❌ | ✅ | Reaper Mesh uses 3, with no setting for it. Meshtastic allows up to 7, and MeshCore up to 64. |
+| **More than 7 hops** | ❌ | ❌ | ✅ | Reaper Mesh allows 5 on Long range and 7 on Fast, with no setting for it. More than one has only been tried in simulation. Meshtastic allows up to 7, and MeshCore up to 64. |
 | **Learns the best route** | ✅ | ✅ | ✅ | All three do this for private messages only. In Reaper Mesh it works between two real radios, but a route through a relay has only been tried in simulation. |
 | **Special mode for fixed repeaters** | ❌ | ✅ | ✅ | In Reaper Mesh, relaying is one switch and works the same on every radio. |
 | **See the route a message takes** | ✅ | ✅ | ✅ | Reaper Mesh does this for private messages, once you turn it on. It has only shown a relay in simulation. Meshtastic has traceroute, and MeshCore has path tracing. Those can also test a route without a message. |

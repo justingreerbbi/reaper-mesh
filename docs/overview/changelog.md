@@ -20,8 +20,16 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ---
 
-## Unreleased
+## v0.17.0 — December 31, 2026
 
+- **Changed:** messages can pass through more radios on the way: up to 5 on Long range and 7 on Fast, instead of 3 (D89).
+  There is nothing to set.
+- **Changed:** on Long range a radio waits a little longer before it sends an unanswered message again, so that an answer
+  from 5 radios away gets back in time.
+- **Changed:** the route of a private message can show all 7 radios. **Update every radio before you use it.** `v0.16.0`
+  drops the new answers, so with it on, messages through such a radio are not confirmed.
+- **Tested in simulation only.** This version has not been on a radio yet, and more than one radio in between has never
+  been tried for real.
 - **Added:** a getting started walkthrough in the web, desktop and phone apps (D88). It is offered once, the first time
   the app opens. Four short steps lead to a first message, with a radio or in the demo. **Skip** ends it for good, and
   **Device → This app → Getting started** brings it back.
@@ -38,7 +46,7 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   first, and can pause it, rename it and delete it.
 - **Added:** a browser that has opened the web app once can open it again without internet.
 - **Erase everything** also deletes downloaded maps. They are not encrypted.
-- **No firmware change.** Radios don't need an update for this.
+- The maps and the walkthrough need no new firmware.
 - **Tested on a computer:** real downloads in Chrome and in the iOS simulator, then used with the internet cut off and
   the app opened again. **Not tested:** a real phone, Android, Safari, Firefox, the desktop app itself, or in the
   field.

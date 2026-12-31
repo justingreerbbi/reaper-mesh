@@ -8,7 +8,7 @@ Everything Reaper Mesh can do, where to find it, and how well it has been tested
 - 🧪 **Not yet:** it is built and passes tests on a computer, but it hasn't been fully tried on real radios.
 
 Version 0.14.0 changed the radio format, and only two boards, the Heltec V4 and the T-Beam, have run it or anything
-newer. Both have run 0.16.0, the latest. Features marked ✅ worked on real radios in some version, not all of them in
+newer. Both have run 0.16.0. The latest, 0.17.0, has not been on a radio yet. Features marked ✅ worked on real radios in some version, not all of them in
 this one. [Status](status.md) has the exact evidence.
 
 ## Messages
@@ -30,7 +30,7 @@ this one. [Status](status.md) has the exact evidence.
 
 | Feature | What it does | Tested | Learn more |
 | --- | --- | :---: | --- |
-| Relaying | Passes messages on through up to 3 other radios | ✅ on a desk, before 0.14.0 | [Get more range](../guides/range.md) |
+| Relaying | Passes messages on through up to 5 other radios on Long range, or 7 on Fast | ✅ one radio on a desk, before 0.14.0. 🧪 more than one | [Get more range](../guides/range.md) |
 | Learns the best route | Private messages between two people go only through the radios they need | ✅ straight there, 🧪 through a relay | [Get more range](../guides/range.md#it-learns-the-best-route) |
 | Shows the route a message took | The name of each radio that passed on a private message, once you turn it on | ✅ straight there, 🧪 through a relay | [Get more range](../guides/range.md#see-the-route-a-message-took) |
 | Long range and Fast | Two settings: reach farther, or send faster | ✅ | [Get more range](../guides/range.md) |

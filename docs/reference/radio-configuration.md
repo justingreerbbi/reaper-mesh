@@ -22,6 +22,7 @@ same one. The apps call them Long range and Fast.
 | Spreading factor | 11 | 7 |
 | Airtime of a full frame (218 bytes) | 968 ms | 86 ms |
 | Airtime of a link test (59 bytes) | 374 ms | 28 ms |
+| Radios a message can pass through (D89) | 5 | 7 |
 | Longest wait for a delivery | 180 s | 60 s |
 | Shortest time between link tests | 5 s | 2 s |
 

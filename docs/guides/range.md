@@ -33,7 +33,12 @@ other. It needs the same **Range** and **radio network** as yours.
 Find each other in **Nodes** while you are still close. **Discover** only reaches radios yours can hear directly, and
 doesn't pass through the one in between.
 
-Relaying has been tested with three radios on a desk, not yet with radios far apart.
+A message can pass through up to 5 radios on **Long range** and 7 on **Fast**. There is nothing to set. Each radio on the
+way adds time and another chance to lose the message, so a few well-placed radios work better than a long row. Public
+and private channels are sent once and never repeated, so they lose more over a long way.
+
+Relaying has been tested with three radios on a desk, not yet with radios far apart. More than one radio in between has
+only been tried in simulation.
 
 ### It learns the best route
 
@@ -66,7 +71,7 @@ The [phone app guide](phone-app.md#reactions) has a picture of it.
   simulated busy network this happened to about one message in six.
 - After a route is learned, you see the way the answer came back. That is nearly always the way the message went.
 - The first message to someone new has no route to show. Public and private channels never do.
-- **Every radio needs firmware `v0.16.0`**, theirs and the ones between you. Older radios drop messages that ask for
+- **Every radio needs firmware `v0.17.0`**, theirs and the ones between you. Older radios drop messages that ask for
   their route.
 - It tells people nearby a little more. [What that is](security.md#what-strangers-can-see)
 

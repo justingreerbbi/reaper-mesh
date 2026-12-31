@@ -1,6 +1,6 @@
 {
   "checked": "December 31, 2026",
-  "versions": "Reaper Mesh 0.16.0, Meshtastic 2.8.4 and MeshCore 1.19.0",
+  "versions": "Reaper Mesh 0.17.0, Meshtastic 2.8.4 and MeshCore 1.19.0",
   "groups": [
     {
       "name": "Messages",
@@ -106,7 +106,7 @@
           "reaper": false,
           "meshtastic": false,
           "meshcore": true,
-          "note": "Reaper Mesh uses 3, with no setting for it. Meshtastic allows up to 7, and MeshCore up to 64."
+          "note": "Reaper Mesh allows 5 on Long range and 7 on Fast, with no setting for it. More than one has only been tried in simulation. Meshtastic allows up to 7, and MeshCore up to 64."
         },
         {
           "feature": "Learns the best route",
