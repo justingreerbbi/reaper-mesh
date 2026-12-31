@@ -1,6 +1,6 @@
 {
   "checked": "December 31, 2026",
-  "versions": "Reaper Mesh 0.17.0, Meshtastic 2.8.4 and MeshCore 1.19.0",
+  "versions": "Reaper Mesh 0.18.0, Meshtastic 2.8.4 and MeshCore 1.19.0",
   "groups": [
     {
       "name": "Messages",
@@ -117,10 +117,10 @@
         },
         {
           "feature": "Special mode for fixed repeaters",
-          "reaper": false,
+          "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "In Reaper Mesh, relaying is one switch and works the same on every radio."
+          "note": "In Reaper Mesh it is one switch, and new. It can't be set up or changed from a distance, and has no sleep mode."
         },
         {
           "feature": "See the route a message takes",

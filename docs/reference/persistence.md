@@ -144,6 +144,13 @@ Record 10 (D75, `v0.14.0`) has the record 9 layout. Its LED byte now holds two s
 for Public with other networks. Readers accept records 1–10. Earlier records load with the other networks off.
 Firmware that reads only records 1–9 fails closed on a record 10 after a downgrade, without erasing it.
 
+## Repeater record 11
+
+Record 11 (D90, `v0.18.0`) has the record 10 layout, and its switch byte adds 4 for repeater mode. Readers accept records
+1–11. Earlier records load with it off. The other settings are stored as they were before the switch, and `effective()`
+works out the fixed ones each time, so nothing has to be restored when it is turned off. Firmware that reads only records
+1–10 fails closed on a record 11 after a downgrade, without erasing it.
+
 ## Boot counter
 
 The application keeps a 4-byte boot counter in `reaper_nvs` under the key `boot`, separate from the configuration

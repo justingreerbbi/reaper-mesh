@@ -42,9 +42,11 @@ Everyone also needs the same **Range** setting.
 
 A relay passes your team's messages on, but can't read them. It suits a radio you leave somewhere on its own.
 
-1. Connect to that radio, and scan the team's code.
-2. Choose **Add as a relay only**.
-3. In its radio settings, choose **Mesh** and turn on **Relay**.
+1. Connect to that radio with an app that has your team. If it doesn't, scan the team's code first.
+2. Open **Device → Use as a repeater**, name it, and choose your team under **Who it works for**.
+3. Press **Use as a repeater**.
+
+It needs firmware `v0.18.0`. Where to put it and how to look after it are in [Set up a repeater](repeater.md).
 
 ## Keep it working
 

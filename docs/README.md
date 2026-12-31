@@ -33,6 +33,7 @@
 | [Private channels](guides/private-channels.md) | Make a group chat only your people can read, and let them join |
 | [Private direct messages](guides/direct-messages.md) | Text one person, check who they are, and use one radio with a phone and a browser |
 | [Set up a team](guides/teams.md) | Make a private radio network, add people and relays, and what to do if you lose a radio |
+| [Set up a repeater](guides/repeater.md) | Leave a radio somewhere high to pass messages on: one switch, and how to check on it |
 | [Share your location](guides/sharing-location.md) | Show chosen people where you are, or let the radio announce it |
 | [Use the map](guides/map.md) | Find people, mark places, share them, and prepare for no signal |
 | [Get more range](guides/range.md) | Placement, antennas, settings, relays and the field test |

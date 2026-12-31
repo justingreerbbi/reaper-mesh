@@ -34,6 +34,7 @@ versions a build can read (see [Persistence](persistence.md)).
 | `v0.15.0` | 1–10 | **Breaking for private messages.** Direct messages with a hidden header, and their acknowledgments, carry a route note (D85) that `v0.14.0` drops, so update every radio together. Public, private channels and teams still work with `v0.14.0`. Settings are kept. Adds optional `route` to `messageStatus`, which older apps ignore |
 | `v0.16.0` | 1–10 | Works with `v0.15.0` as long as nobody asks for the route of a message (D86), which is off at first. A `v0.15.0` radio drops messages that ask, and their acknowledgments, so update every radio before turning it on. Settings are kept. Adds feature bit 23, optional `trace` to `submit`, and optional `pathKey` and `path` to `messageStatus`, which older apps ignore |
 | `v0.17.0` | 1–10 | Messages pass through up to 5 radios on Long range and 7 on Fast instead of 3 (D89). `v0.15.0` and `v0.16.0` radios pass them on too, but their own messages still stop after 3. **Breaking for messages that ask for their route:** the acknowledgment has room for 7 names instead of 3, and `v0.16.0` drops it, so update every radio before turning that on. Settings are kept |
+| `v0.18.0` | 1–11 | Adds repeater mode (D90) in record 11: `repeater` on `snapshot`, `event` and `configure`, health on `radioStatus` and `linkTestStatus`, and `detail` on `linkTest` (feature bit 24). Works with `v0.17.0` on the air. Older radios ignore the longer link test, so they can neither ask nor answer it. Settings are kept |
 
 ## Rules
 

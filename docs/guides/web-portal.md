@@ -205,6 +205,7 @@ then a list in three groups. The groups say where a setting lives:
 | | **Channels** | See [Channels](#channels) |
 | | **Private messages** | Your code for others to scan, scanning theirs, and copying your private key to your other device. See [Private direct messages](direct-messages.md) |
 | | **Share my location** | Your place, encrypted, for chosen people and private channels. See [Sharing your location](#sharing-your-location) |
+| | **Use as a repeater** | Makes this radio a repeater with one switch, and checks on others. See [Set up a repeater](repeater.md) |
 | | **Bluetooth** | Start pairing over USB, see the passkey, pair this browser |
 | **This app** | **This app** | Theme, units, coordinate format, bearings in degrees or mils, true or magnetic heading, keeping the screen on, message notifications, your location source (this browser or a USB GPS), Rejoin on load, your devices, PIN lock, erasing local data, the getting started steps, and which version this is |
 | | **Plugins** | JSON plugins |
@@ -257,7 +258,7 @@ each one that is done, and the place to do it one click away:
 
 1. **Region** (General, Identity).
 2. **Radio mode** (General, Radio). Choose **Mesh**, and turn **Relay** on for a board that should
-   forward other nodes' messages, such as a repeater.
+   forward other nodes' messages. For one you leave somewhere, use [Use as a repeater](repeater.md) instead.
 3. **Radio network** (its own page). A board sends nothing until one is chosen.
 4. **Device name** (General, Identity).
 

@@ -441,8 +441,9 @@ control frames. A radio drops any other shape.
 
 | Frame | Body | Total |
 | --- | --- | ---: |
-| Link test (6) | version 1 | 59 bytes, or 65 hidden |
+| Link test (6) | version 1, or 2 to ask how a repeater is | 59 bytes, or 65 hidden |
 | Link test answer (7) | version 1; the tester's boot counter and sequence, 4 bytes each; RSSI and SNR of the test as this radio heard it, 1 byte each; whole seconds until this radio can answer again, 1 byte | 70 bytes, or 65 hidden |
+| Repeater's answer (7) | version 2; the same; battery percent (255 if unknown) and voltage in 20 mV (0 if unknown), 1 byte each; seconds running and frames passed on since it started, 4 bytes each | 80 bytes |
 
 RSSI is dBm + 200 and SNR is quarter-decibels + 128, as over [USB](protocol.md#link-tests-d66).
 
@@ -451,6 +452,9 @@ RSSI is dBm + 200 and SNR is quarter-decibels + 128, as over [USB](protocol.md#l
   discovery is on, so a board that keeps quiet can't be found by testing for it (D77). It answers the way it was
   asked: a hidden test gets a hidden answer. The answer says nothing beyond that the board is in range and how it
   heard the test.
+- **Repeaters.** Version 2 (D90) always goes in the open, because a repeater that restarted holds nobody's address key.
+  Only a repeater answers with version 2. Another radio on `v0.18.0` answers with version 1, and an older one drops it.
+  A team relay has no team key, so it can't read or answer a test.
 - **Limits.** A board answers each tester at most once per test interval, tracks eight testers, and
   answers only when its airtime budget has room for the answer and a full frame after it (with Boost,
   for the answer alone). It drops a test it cannot answer soon.

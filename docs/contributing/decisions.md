@@ -870,6 +870,28 @@ Not chosen: 7 on Long range with a much longer wait, which makes every lost mess
 again after a test with several real relays. This was adopted on simulation alone. Details: [Routing and resource
 acceptance gates](../reference/radio-protocol.md#routing-and-resource-acceptance-gates).
 
+### D90. One switch for a repeater
+Dec 31 · **Adopted**. The owner asked for a simplified fixed mode that makes a repeater easy to set up, configure and
+maintain. The details are Claude's choices. Before it, a repeater took settings on several pages, and a wrong
+one was only noticed when nothing got through.
+
+- **One switch in the radio, not a preset in the app.** It survives power cuts and works the same from every app.
+- **Fixed settings, worked out and not stored.** The stored ones wait, so turning it off gives everything back.
+- **Only what can't be guessed is asked:** its name, and who it works for if there is a team. Range is shown, because a
+  mismatch is the likeliest mistake.
+- **High power, no Boost.** Boost allows only 1% of the time for sending, which would stop a busy repeater.
+- **It takes no messages.** Nobody is there to read them, and a delivery tick would be false.
+- **A team's repeater is a relay only (D50),** so a stolen one gives no messages away.
+- **It repairs itself.** A radio chip that stopped used to stay silent until someone came. That repair is on every radio.
+- **Check** asks for battery, running time and packets passed on. It reuses the link test (D66), so it reaches one hop
+  and costs one short frame each way. It goes in the open, because a repeater that restarted has nobody's key.
+- **It replies to discovery with no app attached,** in Open mode. Without that, its owner couldn't find it.
+- **Why firmware.** Only the radio can hold to this with no app near.
+
+Not chosen: changing its settings from a distance, which needs a way to prove who is asking; a check through other
+radios; and a check on a team's repeater, which needs the relay status in the [rotation
+design](rotation-design.md). A sleep mode is separate work.
+
 ### D74. Encryption assumes a new system
 Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not
 support older apps, older keys or older encrypted data. It applies D42 to the apps' encryption, and ends at

@@ -30,6 +30,9 @@ They are in **Device → Radio** in the phone app, and **Device → General → 
 A radio with **Relay** on passes messages along, so a third radio on high ground can join two people who can't hear each
 other. It needs the same **Range** and **radio network** as yours.
 
+For a radio that you leave there, one switch does it all: [Set up a repeater](repeater.md). A radio someone carries only
+needs **Relay**, in its radio settings.
+
 Find each other in **Nodes** while you are still close. **Discover** only reaches radios yours can hear directly, and
 doesn't pass through the one in between.
 

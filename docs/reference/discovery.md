@@ -20,6 +20,9 @@ stays the same until someone resets it; an empty name falls back to the node ID.
 Replying to discovery also decides who can measure the range to a radio in Open mode. With it off, only people whose
 apps have your key get an answer to a [link test](radio-protocol.md#link-tests). On a team, every member does.
 
+A [repeater](radio-configuration.md#repeater-mode) always replies to discovery and never beacons, whatever is stored. In
+Open mode it replies with no app attached, so its owner can find and check it (D90).
+
 ## Bounds
 
 | Rule | Value |

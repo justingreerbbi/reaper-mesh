@@ -632,5 +632,18 @@ relayed or repeated.
 
 `heard…` is how the other board heard the test, and `reply…` is how this device heard the answer. RSSI is sent as dBm + 200 and SNR as quarter-decibels + 128, each 0 to 255. Agents poll about every 400 ms while a test is in progress and never start one again after a lost link: the outcome is then unknown. `packages/agent-core/link-test.ts` does this, and `field-test.ts` repeats tests and records where each was sent.
 
+### Repeaters (D90)
+
+Welcome feature bit 24 (16777216) means the device can be a repeater and can ask one how it is.
+
+- `repeater` in `snapshot`, `event` and `configure` is 0 or 1. A configure without it keeps the device's value. What it
+  changes is in [Radio configuration](radio-configuration.md#repeater-mode).
+- While it is on, `radioStatus` has the reason `repeater` instead of `ready`, and adds `uptime` (seconds), `forwarded`
+  (frames passed on since it started), and `batteryPercent` and `batteryMv` when the board can measure them. `submit` is
+  refused.
+- `linkTest` with `detail` 1 asks for the same four fields. `linkTestStatus` has them only when the other radio is a
+  repeater. An answer without `uptime` means that it is an ordinary radio. `packages/agent-core/repeater.ts` asks up to
+  three times.
+
 Tags 35 and 36, the new preset and the appended `radioStatus` fields have fixtures appended to the frozen list. The
 radio frames are in [Radio protocol](radio-protocol.md#link-tests).

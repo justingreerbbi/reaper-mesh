@@ -65,7 +65,9 @@ restores each board's radio settings. With the same arguments,
 direct and broadcast checks with B as a full member, then with B holding only the relay key, then
 rotates A through epochs 1 to 4 with B's radio off for 2 and 3; it writes
 `build/relay-team-smoke.json` and puts each board back in Open mode. It refuses boards already in
-a team. Reinstall normal firmware on A and C afterwards. This tests
+a team. `tools/hardware-repeater.ts` does the same for repeater mode (D90):
+`path` with the test build on A and C, then `check` with normal firmware on all three. Reinstall normal firmware on A and
+C afterwards. This tests
 the relay logic over real radios; the separated-boards test below is still needed for range.
 
 **Procedure**

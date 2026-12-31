@@ -99,7 +99,24 @@ send must never leak into the new policy. Label-only edits do not cancel queued 
 temporary config resync; polling pauses until the new authoritative snapshot is ready, while incomplete uploads become
 uncertain.
 
+## Repeater mode
+
+With `repeater` on and region US, a device works by fixed settings (D90), whatever is stored: Mesh, relaying on, High
+power without Boost, no beacons, answers to discovery, no shared position, no other networks, and no waking the screen
+for messages. Its label, region, preset, channels, screen timeout and LED stay its owner's. `effective()` in
+`configuration.cpp` is the only place this is decided. Agents write the stored values, and show the fixed ones with
+`workingRadio()`. Saving any other region turns the mode off.
+
+It takes no messages in, confirms none and accepts none from an agent (`radioStatus` says `repeater`). It answers
+discovery and link tests with no agent attached. The guide is [Set up a repeater](../guides/repeater.md).
+
+**Recovery.** On every device, a radio chip that stops working is set up again every 30 seconds. A repeater whose chip
+hasn't worked for 10 minutes restarts the board, unless an agent is attached. The ESP32 boards also restart when the main
+loop stops for 30 seconds, as the nRF52 boards already did.
+
 ## Persistent record migration
+
+Record 11 (`v0.18.0`) stores the repeater switch; see [persistence](persistence.md#repeater-record-11).
 
 Record 10 (`v0.14.0`) stores the switch for [Public with other
 networks](radio-protocol.md#public-with-other-networks); see [persistence](persistence.md#other-networks-record-10).

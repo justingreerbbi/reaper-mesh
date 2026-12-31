@@ -20,6 +20,20 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ---
 
+## v0.18.0 — December 31, 2026
+
+- **Added:** repeater mode, in the web, desktop and phone apps (D90). **Device → Use as a repeater** turns a radio into one
+  you can leave somewhere high. Name it, press one button, and it takes care of its own settings. Your earlier settings
+  come back when you turn it off. [Set up a repeater](../guides/repeater.md)
+- **Added:** **Check** asks a repeater nearby for its battery, how long it has been running, and how much it has passed on.
+  Both radios need this version.
+- **Added:** a repeater's screen says **REPEATER** and counts the packets it passed on.
+- **Fixed:** a radio whose radio chip stopped working stayed silent until someone restarted it. Now every radio tries
+  again every 30 seconds, and a repeater restarts itself after 10 minutes. The Heltec boards and the T-Beam also restart if their
+  program freezes.
+- Works with `v0.17.0` on the air. Installing an older version after this one loses access to the saved settings.
+- **Tested on a computer only** so far.
+
 ## v0.17.0 — December 31, 2026
 
 - **Changed:** messages can pass through more radios on the way: up to 5 on Long range and 7 on Fast, instead of 3 (D89).

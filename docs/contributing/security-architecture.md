@@ -43,7 +43,7 @@ table after this one says what has changed since.
 | --- | --- |
 | Readable header in Open mode | Fixed for private channels, and for people who have each other's keys. Public, discovery and first contact stay readable |
 | Beacons and positions in the open | A choice. The place can be rounded, and people can [share privately](../reference/messaging.md#private-locations) instead (D76) |
-| Replies to anyone | Discovery replies are off by default. Link tests from strangers follow the same switch |
+| Replies to anyone | Discovery replies are off by default. Link tests from strangers follow the same switch. A repeater in Open mode always replies, and also tells its battery, running time and how much it passed on (D90) |
 | Forged node reports in Open mode | Still possible. They no longer shut out the real radio |
 | Forged ACKs in Open mode | Fixed where the header is hidden |
 | Injection by channel ID | Fixed: a private channel needs its key |

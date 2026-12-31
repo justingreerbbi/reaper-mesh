@@ -55,6 +55,7 @@ The USB link and radio start at the same time; nothing waits for the screen.
 | Page | Contents |
 | --- | --- |
 | Main | Device name (the node ID if no name is set), radio state `RX`, `TX`, `OFF` or `FAULT`, `NEW n` (inbox messages that arrived after the screen last turned off), `NODES n` (nodes heard), and the firmware version in the bottom-right corner. Top right: the battery (see below), when measured. The name is drawn at 2× when it fits beside the battery (10 characters with no battery shown), otherwise at 1× on the battery's line. |
+| Main, on a repeater | `REPEATER` at 2×, the name, the battery, `PASSED ON n` (packets since it started), the radio state and the version. The 64 x 32 panel shows `REPEATER` and `SENT n`. |
 | Nodes | Up to five heard nodes: name (or node ID), `*` when it shared a position, and last-heard age. |
 | Debug | Node ID, USB state and configuration revision, NVS health, radio mode and transmit power in dBm, RX/TX counters, free heap and minimum stack, uptime and the ESP-IDF reset reason (`R1` power-on, `R3` software, `R4` panic, `R5`/`R6`/`R7` watchdog, `R9` brownout). After a Bluetooth failure, a `BLE` line shows the last disconnect (`D`), host reset (`S`) and notification (`N`) reason codes. |
 
