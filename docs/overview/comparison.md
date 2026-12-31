@@ -18,14 +18,14 @@ what it doesn't, so you can choose the right one.
 - The three use different radio formats. Radios running one can't talk to radios running another, apart from
   [Public on a Heltec V4](../guides/meshtastic-and-meshcore.md).
 
-We make Reaper Mesh, so check anything that matters to you in the other projects' own docs, linked at the end. If something
-is wrong or out of date, please [tell us](https://github.com/justingreerbbi/reaper-mesh/issues).
+We make Reaper Mesh, so check anything that matters to you in the other projects' own docs, linked at the end. If
+something is wrong or out of date, please [tell us](https://github.com/justingreerbbi/reaper-mesh/issues).
 
 ## The comparison
 
 <!-- comparison:start, written by tools/comparison.ts from agents/comparison.json -->
 
-Checked on December 30, 2026, for Reaper Mesh 0.16.0, Meshtastic 2.8.4 and MeshCore 1.19.0.
+Checked on December 31, 2026, for Reaper Mesh 0.16.0, Meshtastic 2.8.4 and MeshCore 1.19.0.
 
 ### Messages
 
@@ -40,7 +40,7 @@ Checked on December 30, 2026, for Reaper Mesh 0.16.0, Meshtastic 2.8.4 and MeshC
 | **Tells you a group message was picked up** | ❌ | ✅ | ✅ | Meshtastic and MeshCore show when another radio repeats it. Reaper Mesh only says that your radio sent it. |
 | **Catch up on group messages you missed** | ❌ | ✅ | ✅ | Meshtastic has Store and Forward, and MeshCore has room servers. A Reaper Mesh radio keeps only the last 8 messages it received. |
 | **Reactions** | ✅ | ✅ | ❌ | Reaper Mesh has six, not yet tried between real radios. MeshCore has none of its own. Some apps made by others send one as a short text. |
-| **Replies to one message** | ❌ | ✅ | ❌ | MeshCore's docs and app notes do not mention them. Some apps made by others mention the person instead. |
+| **Replies to one message** | ❌ | ✅ | ❌ | A Reaper Mesh reply is just a new message. In MeshCore's app you can tag the person, but it does not show which message you mean. |
 | **Quick ready-made messages** | ✅ | ✅ | ✅ | Reaper Mesh has six fixed ones. You can write your own in the other two. |
 | **Voice** | ❌ | ✅ | ❌ | Experimental on Meshtastic, and only on 2.4 GHz radios. |
 
@@ -50,9 +50,9 @@ Checked on December 30, 2026, for Reaper Mesh 0.16.0, Meshtastic 2.8.4 and MeshC
 | --- | :---: | :---: | :---: | --- |
 | **Passes messages on through other radios** | ✅ | ✅ | ✅ | Reaper Mesh has only done this with three radios on a desk. The other two run in large networks. |
 | **More than 7 hops** | ❌ | ❌ | ✅ | Reaper Mesh uses 3, with no setting for it. Meshtastic allows up to 7, and MeshCore up to 64. |
-| **Learns the best route** | ✅ | ✅ | ✅ | All three do this for private messages only. Reaper Mesh has only done it through a relay in simulation, not yet with real radios. |
+| **Learns the best route** | ✅ | ✅ | ✅ | All three do this for private messages only. In Reaper Mesh it works between two real radios, but a route through a relay has only been tried in simulation. |
 | **Special mode for fixed repeaters** | ❌ | ✅ | ✅ | In Reaper Mesh, relaying is one switch and works the same on every radio. |
-| **See the route a message takes** | ✅ | ✅ | ✅ | Reaper Mesh does this for private messages, once you turn it on, and has only shown a relay in simulation. Meshtastic has traceroute, and MeshCore has path tracing. Those can also test a route without a message. |
+| **See the route a message takes** | ✅ | ✅ | ✅ | Reaper Mesh does this for private messages, once you turn it on. It has only shown a relay in simulation. Meshtastic has traceroute, and MeshCore has path tracing. Those can also test a route without a message. |
 | **Tools to test your range** | ✅ | ✅ | ✅ | Reaper Mesh has a field test with a map. Meshtastic has a range test. MeshCore has pings and traces. |
 | **More than two range settings** | ❌ | ✅ | ✅ | Reaper Mesh has Long range and Fast. The others have many presets and custom settings. |
 | **Works outside the US** | ❌ | ✅ | ✅ | Reaper Mesh only supports the US 915 MHz band. |
@@ -67,7 +67,7 @@ Checked on December 30, 2026, for Reaper Mesh 0.16.0, Meshtastic 2.8.4 and MeshC
 | **Share a point in a chat** | ✅ | ✅ | ✅ | Meshtastic calls these waypoints. MeshCore can share a position. |
 | **Uses the GPS in the radio** | ❌ | ✅ | ✅ | Reaper Mesh uses your phone, your computer or a fixed point, even if the board has GPS. |
 | **Share your location with chosen people only** | ✅ | ✅ | ✅ | Reaper Mesh sends live updates to up to four people or private channels, but this has not been tried on real radios. Meshtastic sets it for each channel. MeshCore can send a position in a private chat. |
-| **Download a map area ahead of time** | ✅ | ✅ | ✅ | New in Reaper Mesh, and not yet used in the field. Streets work worldwide, and topo and satellite in the United States. MeshCore does this on its standalone devices, with map files on a memory card. |
+| **Download a map area ahead of time** | ✅ | ✅ | ✅ | New in Reaper Mesh, and only tried on a computer so far. Streets work worldwide, and topo and satellite in the United States. MeshCore does this on its standalone devices, with map files on a memory card. It is coming to its phone app. |
 
 ### Security and privacy
 
@@ -101,7 +101,7 @@ Checked on December 30, 2026, for Reaper Mesh 0.16.0, Meshtastic 2.8.4 and MeshC
 | Feature | Reaper Mesh | Meshtastic | MeshCore | In plain words |
 | --- | :---: | :---: | :---: | --- |
 | **Install from a web page** | ✅ | ✅ | ✅ | Plug in the radio and pick it in the browser. |
-| **Runs on dozens of boards** | ❌ | ✅ | ✅ | Reaper Mesh runs on six. Only two of them have run 0.14.0 on real hardware, and none has run 0.15.0 or 0.16.0 yet. |
+| **Runs on dozens of boards** | ❌ | ✅ | ✅ | Reaper Mesh runs on six. Only two of them, the Heltec V4 and the T-Beam, have run 0.16.0 on real hardware. |
 | **Update the radio without a cable** | ❌ | ✅ | ✅ | Reaper Mesh needs USB for every update. |
 | **Change a distant radio over the air** | ❌ | ✅ | ✅ | Reaper Mesh needs USB or Bluetooth next to the radio. |
 | **Saves battery by sleeping** | ❌ | ✅ | ✅ | Reaper Mesh radios stay awake, so batteries run down faster. MeshCore documents this for repeaters. |
@@ -111,16 +111,16 @@ Checked on December 30, 2026, for Reaper Mesh 0.16.0, Meshtastic 2.8.4 and MeshC
 
 | Feature | Reaper Mesh | Meshtastic | MeshCore | In plain words |
 | --- | :---: | :---: | :---: | --- |
-| **Used by many people for real** | ❌ | ✅ | ✅ | Reaper Mesh is a prototype used by its maker. Its farthest answered test is 1,184 m, from a truck. |
+| **Used by many people for real** | ❌ | ✅ | ✅ | Reaper Mesh is a prototype used by its maker. Its farthest answered test is 1,521 m, from a truck. |
 | **Everything is open source** | ❌ | ✅ | ❌ | The Reaper Mesh phone app is not public. MeshCore's firmware is open, but its main apps are not. |
 | **All features are free** | ✅ | ✅ | ❌ | Some extras in MeshCore's apps and standalone firmware are paid. |
 
 ### Where this comes from
 
-The Meshtastic and MeshCore columns come from these pages, read on December 30, 2026:
+The Meshtastic and MeshCore columns come from these pages, read on December 31, 2026:
 
 - **Meshtastic:** [Encryption](https://meshtastic.org/docs/overview/encryption/), [How the mesh works](https://meshtastic.org/docs/overview/mesh-algo/), [Messages and channels](https://meshtastic.org/docs/software/android/user/messages-and-channels/), [Radio settings](https://meshtastic.org/docs/configuration/radio/lora/), [Device roles](https://meshtastic.org/docs/configuration/radio/device/), [Store and Forward](https://meshtastic.org/docs/configuration/module/store-and-forward-module/), [Audio](https://meshtastic.org/docs/configuration/module/audio/), [Remote administration](https://meshtastic.org/docs/configuration/remote-admin/), [Map](https://meshtastic.org/docs/software/apple/user/map/), [Lockdown](https://meshtastic.org/docs/software/apple/user/lockdown/), [Integrations](https://meshtastic.org/docs/software/integrations/), [Devices](https://meshtastic.org/docs/hardware/devices/)
-- **MeshCore:** [Questions and answers](https://docs.meshcore.io/faq/), [Packet format](https://docs.meshcore.io/packet_format/), [Message contents](https://docs.meshcore.io/payloads/), [Commands](https://docs.meshcore.io/cli_commands/), [Companion protocol](https://docs.meshcore.io/companion_protocol/), [Sensor nodes](https://blog.meshcore.io/2026/09/14/sensor-intro), [App 1.44 notes](https://meshcore.at/en/news/app-1-44-0), [App 1.51 notes](https://meshamerica.com/2026/11/06/meshcore-app-1-51/)
+- **MeshCore:** [Questions and answers](https://docs.meshcore.io/faq/), [Packet format](https://docs.meshcore.io/packet_format/), [Message contents](https://docs.meshcore.io/payloads/), [Commands](https://docs.meshcore.io/cli_commands/), [Companion protocol](https://docs.meshcore.io/companion_protocol/), [Sensor nodes](https://blog.meshcore.io/2026/09/14/sensor-intro), [App changes](https://app.meshcore.nz/assets/CHANGELOG.md)
 
 <!-- comparison:end -->
 

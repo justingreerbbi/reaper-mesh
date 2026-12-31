@@ -1,5 +1,5 @@
 {
-  "checked": "December 30, 2026",
+  "checked": "December 31, 2026",
   "versions": "Reaper Mesh 0.16.0, Meshtastic 2.8.4 and MeshCore 1.19.0",
   "groups": [
     {
@@ -73,7 +73,7 @@
           "reaper": false,
           "meshtastic": true,
           "meshcore": false,
-          "note": "MeshCore's docs and app notes do not mention them. Some apps made by others mention the person instead."
+          "note": "A Reaper Mesh reply is just a new message. In MeshCore's app you can tag the person, but it does not show which message you mean."
         },
         {
           "feature": "Quick ready-made messages",
@@ -113,7 +113,7 @@
           "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "All three do this for private messages only. Reaper Mesh has only done it through a relay in simulation, not yet with real radios."
+          "note": "All three do this for private messages only. In Reaper Mesh it works between two real radios, but a route through a relay has only been tried in simulation."
         },
         {
           "feature": "Special mode for fixed repeaters",
@@ -127,7 +127,7 @@
           "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "Reaper Mesh does this for private messages, once you turn it on, and has only shown a relay in simulation. Meshtastic has traceroute, and MeshCore has path tracing. Those can also test a route without a message."
+          "note": "Reaper Mesh does this for private messages, once you turn it on. It has only shown a relay in simulation. Meshtastic has traceroute, and MeshCore has path tracing. Those can also test a route without a message."
         },
         {
           "feature": "Tools to test your range",
@@ -202,7 +202,7 @@
           "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "New in Reaper Mesh, and not yet used in the field. Streets work worldwide, and topo and satellite in the United States. MeshCore does this on its standalone devices, with map files on a memory card."
+          "note": "New in Reaper Mesh, and only tried on a computer so far. Streets work worldwide, and topo and satellite in the United States. MeshCore does this on its standalone devices, with map files on a memory card. It is coming to its phone app."
         }
       ]
     },
@@ -350,7 +350,7 @@
           "reaper": false,
           "meshtastic": true,
           "meshcore": true,
-          "note": "Reaper Mesh runs on six. Only two of them have run 0.14.0 on real hardware, and none has run 0.15.0 or 0.16.0 yet."
+          "note": "Reaper Mesh runs on six. Only two of them, the Heltec V4 and the T-Beam, have run 0.16.0 on real hardware."
         },
         {
           "feature": "Update the radio without a cable",
@@ -390,7 +390,7 @@
           "reaper": false,
           "meshtastic": true,
           "meshcore": true,
-          "note": "Reaper Mesh is a prototype used by its maker. Its farthest answered test is 1,184 m, from a truck."
+          "note": "Reaper Mesh is a prototype used by its maker. Its farthest answered test is 1,521 m, from a truck."
         },
         {
           "feature": "Everything is open source",
@@ -442,8 +442,7 @@
         ["Commands", "https://docs.meshcore.io/cli_commands/"],
         ["Companion protocol", "https://docs.meshcore.io/companion_protocol/"],
         ["Sensor nodes", "https://blog.meshcore.io/2026/09/14/sensor-intro"],
-        ["App 1.44 notes", "https://meshcore.at/en/news/app-1-44-0"],
-        ["App 1.51 notes", "https://meshamerica.com/2026/11/06/meshcore-app-1-51/"]
+        ["App changes", "https://app.meshcore.nz/assets/CHANGELOG.md"]
       ]
     }
   ]
