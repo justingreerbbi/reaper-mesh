@@ -17,8 +17,9 @@ to bug fixes, testing on real devices, and keeping the portal in step with the m
 ## Next, in order
 
 1. **Finish the three-node relay test with separated boards.** The desk runs pass in Open mode,
-   in Team mode, with a relay-key-only relay and for key rotation through a relay. Do it with `v0.15.0`, and check
-   that the second private message follows a [learned route](../reference/radio-protocol.md#learned-routes) (D85).
+   in Team mode, with a relay-key-only relay and for key rotation through a relay. Do it with `v0.16.0`, and check
+   that the second private message follows a [learned route](../reference/radio-protocol.md#learned-routes) (D85), and that the app
+   shows the relay's name on it (D86).
 2. **Outdoor range test**, on Fast and then Long range, with the portal's Field test (D66). The first
    walk, on Fast before the receiver fixes, stopped at 223 m. Long range with `v0.13.1` on the V4 has reached 1,184 m from a truck; next is the T-Beam higher up with a better antenna.
 3. **Power-loss, interrupted-flash and 24-hour soak tests.**

@@ -1,6 +1,6 @@
 # Current status
 
-Last updated: December 30, 2026.
+Last updated: December 31, 2026.
 
 This page answers one question: **what works right now, and how do we know?** Edit it in place
 when that changes. Plans belong in the [roadmap](roadmap.md) and release notes in the
@@ -28,7 +28,7 @@ when that changes. Plans belong in the [roadmap](roadmap.md) and release notes i
 | USB link and settings | Versioned handshake, capability checks, revision-checked atomic saves, query-only recovery | Saves and reconnects from a real browser; recovery from a lost reply, a duplicate and a reset | Power cut, pulling the cable at random, long soak |
 | Messages | 1,024-byte text, bounded queue, five distinct outcomes, inbox, browser journal | Direct delivery with acknowledgment in both directions between two boards | Long-term loss and latency; field use |
 | Mesh relay | Bounded managed flooding with hop limits and duplicate suppression; origins space fragments so relays can forward them; a desk relay test build (D56) | Three boards on a desk: in Open mode nothing passes with relaying off; one-frame and 1,024-byte direct messages acknowledged both ways and broadcasts delivered once both ways through the relay. The same in Team mode with the relay as a member and holding only the relay key, and key rotation through the relay, including catching up after it was away | More than one relay; separated boards and range |
-| Learned routes | Private messages between two people find a route and then go only through the radios on it, with a fall back to every radio (D85). Shown in the apps | Nothing yet. Simulated with up to 40 radios, on both range settings | Any learned route between real radios, straight or through a relay; `v0.15.0` on any board |
+| Learned routes | Private messages between two people find a route and then go only through the radios on it, with a fall back to every radio (D85). The sender can turn on seeing which radios a message went through (D86) | Nothing yet. Simulated with up to 40 radios, on both range settings | Any learned route between real radios, straight or through a relay, and the names shown for it; `v0.15.0` or `v0.16.0` on any board |
 | Radio | Radio format version 3 (D77), SX1262, SX1276 and LR1110 drivers, shared airtime budget, low/medium/high power, T-Beam boost | Direct delivery at every power level, with and without boost; settings kept across a reset | Range, coexistence, measured output power |
 | Channels | 8 slots with 32-bit on-air IDs, QR invites, remove and reset | Joining by invite into different slots; a non-member cannot see or send; channels survive a reset | Relay on a channel; the channel screens in a native browser over USB |
 | Discovery and position | Beacons, manual discovery, rate-limited replies, saved fixed position, opt-in sharing | Two-board discovery, silence when opted out, periodic beacons, position exchange and persistence | Native browser QA of these controls |
@@ -117,7 +117,7 @@ New portal features are paused until these pass. Procedures are in the
 
 ## Automated checks
 
-`npm run check` passes all 678 tests on macOS (December 31): strict TypeScript, generated-schema
+`npm run check` passes all 686 tests on macOS (December 31): strict TypeScript, generated-schema
 and vendor checks, compiler-backed host tests and the web and installer builds. CI runs these plus the
 standalone firmware tests, formatting, shell lint and all six board builds. It passed on `main` at
 `ecc33a5`, because the site deploys only after it does; see

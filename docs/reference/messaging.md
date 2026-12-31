@@ -144,6 +144,7 @@ Calculated airtime for one frame, from the firmware's own formula and not measur
 | Key request or answer | 95 | 517 ms | 41 ms |
 | Radio acknowledgment, hidden, on a learned route | 53 | 354 ms | 26 ms |
 | Radio acknowledgment, hidden, that makes a route | 61 | 395 ms | 29 ms |
+| The same two, when the message asked for its route | 62 and 70 | 395 ms and 415 ms | 30 ms and 33 ms |
 | Radio acknowledgment, open header | 58 | 374 ms | 28 ms |
 | Private location to a person | 149 | 722 ms | 62 ms |
 | Private location to a channel | 201 | 906 ms | 79 ms |

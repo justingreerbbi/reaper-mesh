@@ -768,6 +768,25 @@ answer longer. Also not chosen: no routes in Open mode, which is where most radi
 It has only run in simulation, and new radio features were meant to wait for field tests ([D37](#d37-field-qualification-before-new-portal-features)).
 Details: [Learned routes](../reference/radio-protocol.md#learned-routes).
 
+### D86. Seeing the route
+Dec 31 · **Adopted**. Owner request: show the route a message takes, as Meshtastic's traceroute and MeshCore's path tracing do. The
+details are Claude's choices.
+
+- **The acknowledgment carries it.** A message can ask, and then each radio on the route signs the answer with 3 bytes. There is no
+  separate trace message, so nothing extra is sent. The answer grows by 9 bytes, only when asked.
+- **Marks, not names.** The 3 bytes come from the radio's ID and a key that belongs to that one message. The app tries the radios it knows
+  and sees which fit. A list of IDs or fixed short hashes would undo what D77 and D85 hide.
+- **Off until someone turns it on.** In Open mode anyone who heard the answer can test a radio they already know against the marks. They
+  learn that it passed on a private message, never whose. With only a few radios around, that could help them guess, by ruling
+  radios out. So it is the sender's choice, explained where it is turned on.
+- **Only what someone wrote.** Receipts, reactions, keys and positions never ask. Neither does a first message, whose header is open.
+- **A hint, not proof.** Anyone with the relay key can sign as any radio they know. No decision is made from it.
+- **Breaking only when used.** With it off, every frame is the same as in `v0.15.0`. A `v0.15.0` radio drops a message that asks.
+
+Not chosen: showing the strength of each hop, which costs more time on air and tells a listener more. Also not chosen: a trace without a
+message, which would let anyone make a network answer. Simulated only, like D85.
+Details: [Showing the route](../reference/radio-protocol.md#showing-the-route).
+
 ### D74. Encryption assumes a new system
 Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not
 support older apps, older keys or older encrypted data. It applies D42 to the apps' encryption, and ends at

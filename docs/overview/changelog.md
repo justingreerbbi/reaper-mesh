@@ -22,6 +22,17 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+## v0.16.0 — December 31, 2026
+
+- **Added:** see the route a private message took, such as **You → Relay Ridge → Alpha 1** (D86). Turn it on under **Device**,
+  **Private messages**, or from a message you sent. It is off at first, because in Open mode it tells people nearby a little more:
+  that a radio they know passed on a private message, though never whose.
+- **Update every radio before you turn it on.** Radios on `v0.15.0` or earlier drop messages that ask for their route. With it
+  off, `v0.15.0` and `v0.16.0` work together.
+- **Tested in simulation only.** Every route shown was one the radios could have taken. In a network of 40 made-up radios, about one message
+  in six arrived without its route. Neither this nor a learned route has been tried between real radios.
+- **Not included:** Public, private channels and a first message to someone new have no route to show.
+
 ## v0.15.0 — December 31, 2026
 
 - **Breaking:** private messages between two people now learn the best route (D85). The first one is passed on by every

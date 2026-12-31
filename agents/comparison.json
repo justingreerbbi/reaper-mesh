@@ -1,6 +1,6 @@
 {
   "checked": "December 30, 2026",
-  "versions": "Reaper Mesh 0.15.0, Meshtastic 2.8.4 and MeshCore 1.19.0",
+  "versions": "Reaper Mesh 0.16.0, Meshtastic 2.8.4 and MeshCore 1.19.0",
   "groups": [
     {
       "name": "Messages",
@@ -124,10 +124,10 @@
         },
         {
           "feature": "See the route a message takes",
-          "reaper": false,
+          "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "Meshtastic has traceroute, and MeshCore has path tracing."
+          "note": "Reaper Mesh does this for private messages, once you turn it on, and has only done it in simulation. Meshtastic has traceroute, and MeshCore has path tracing. Those can also test a route without a message."
         },
         {
           "feature": "Tools to test your range",
@@ -350,7 +350,7 @@
           "reaper": false,
           "meshtastic": true,
           "meshcore": true,
-          "note": "Reaper Mesh runs on six. Only two of them have run 0.14.0 on real hardware, and none has run 0.15.0 yet."
+          "note": "Reaper Mesh runs on six. Only two of them have run 0.14.0 on real hardware, and none has run 0.15.0 or 0.16.0 yet."
         },
         {
           "feature": "Update the radio without a cable",

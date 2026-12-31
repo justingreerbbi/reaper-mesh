@@ -106,7 +106,7 @@ The exact contract is in [Protocol](../reference/protocol.md) and
   hop budget and fragment metadata. All metadata is validated before allocating memory.
 - Forwarding is bounded managed flooding: randomized forwarding delay, duplicate suppression, hop
   limit, queue limits, expiry and airtime scheduling. Private messages between two people learn a route
-  and fall back to flooding (D85).
+  and fall back to flooding (D85). The sender can ask to see it (D86).
 - A unicast destination ACK means the destination fully reassembled and accepted the message, not
   that a person read it. Broadcasts have no all-recipient guarantee, and nodes never ACK every
   broadcast.

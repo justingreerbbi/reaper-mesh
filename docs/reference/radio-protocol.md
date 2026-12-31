@@ -68,7 +68,7 @@ private channel, and for two people whose apps know each other, the packet has k
 | … | 8 | Hidden tag |
 
 The team tag and relay tag follow as before. The overhead is 57 bytes on a channel. Between two people it is 49, plus a
-[route note](#route-notes) of 4 or 12 bytes.
+[route note](#route-notes) of 4 or 12 bytes, or 9 more in an ACK that shows its route.
 
 | Hidden header field | Bytes | Meaning |
 | --- | --- | --- |
@@ -131,14 +131,15 @@ Field rules: a nonzero sender that is not broadcast, a nonzero destination, a no
 ## Route notes
 
 A frame whose first byte is `0x23` has a route note between the clear bytes and the encrypted packet, which then starts
-4 or 12 bytes later. Only [hidden packets](#hidden-packets) between two people have one, and only messages and their ACKs.
+4 or 12 bytes later, or 13 or 21 when the note has names. Only [hidden packets](#hidden-packets) between two people have one, and only messages and their ACKs.
 A radio drops a frame with a note on anything else. [Learned routes](#learned-routes) says how the notes are used.
 
 | Note field | Bytes | Meaning |
 | --- | --- | --- |
-| Kind | 1 | Low four bits: 1 learn, 2 follow, 3 answer. High four bits: the radios that have joined so far, 0–7, in an answer only |
+| Kind | 1 | Low two bits: 1 learn, 2 follow, 3 answer. Bit 2: the message asks for its route. Bit 3: the ACK has names. High four bits: the radios that have joined so far, 0–7, in an answer only |
 | Label | 3 | Learn: the mark of the radio that sent this copy. Answer: the mark of the radio it names. Follow: shows which route |
 | Route key | 8 | In an answer only |
+| Names | 9 | With bit 3 only: three places of 3 bytes, for the radios on the route, filled from the recipient outward. 0 is empty |
 
 - **Mask.** The note is XORed with the first bytes of HMAC-SHA-256 over `reaper-v3 route note` and the frame nonce, keyed
   with the relay tag key. Any radio of the network can read and replace it, relay-only radios included.
@@ -244,6 +245,23 @@ every radio in reach: Public, private channels, and messages with an open header
 `messageStatus` tells the app when a message followed a route, and through how many radios
 ([Messages](protocol.md#typed-payload-draft-v1)).
 
+### Showing the route
+
+A sender can ask which radios its message goes through (D86). `v0.16.0` or newer, and only for messages that can have a route.
+
+1. The message has bit 2 set in its note. Radios that pass it on keep the bit and can't add it.
+2. The recipient's radio answers with bit 3 set and three empty places. This holds for the first answer, and for ACKs on a route.
+3. Each radio that joins the route, or passes the ACK on along it, fills the next empty place with its name for this ACK.
+4. The sender's radio turns the order round and gives the names and their key to the app, which looks for radios that fit.
+
+- **Path key.** HMAC-SHA-256 over `reaper-v3 route path` and the frame nonce of the ACK, keyed with the route key.
+- **Name.** The first 3 bytes of HMAC-SHA-256 over the radio's 8-byte ID, little-endian, keyed with the path key. 0 is written as 1.
+- **Which way it is.** For the message that finds the route, it is the way that message went. For one that follows a route, it is the way
+  the ACK came back over the same radios.
+- **When there is none.** Where a link is too weak for a route, a route failed, or the answer got back some other way, the route stays
+  unknown. The message still counts as delivered.
+- **A wrong name.** Among 100 known radios, a stranger's mark fits one of them by chance about once in 170,000.
+
 #### What a route gives away
 
 No note names a radio or a person, and a route covers only messages whose header is already hidden. What is left:
@@ -253,8 +271,12 @@ No note names a radio or a person, and a route covers only messages whose header
 - **To someone with the relay key,** which in Open mode is everyone: hearing an answer gives them the route key. Until the route is
   replaced, at most 15 minutes later, they can tell that later messages belong to the same pair, and which radios nearby carry
   them. They can't tell who the two are, or what is written.
+- **When the sender asks for the route:** the ACK is 9 bytes longer, which anyone can see. Someone with the relay key who heard the
+  answer can work out the path key, and test the IDs they know against the names. So they learn that a radio they know
+  passed on this message. The two people never sign. With few radios around, ruling out the ones that did can help to guess
+  who they are.
 - **Disturbing it.** In Open mode anyone can change a note or make a radio join a route that leads nowhere. That costs one round,
-  and then the message goes through everyone.
+  and then the message goes through everyone. They can also sign with the name of any radio they know, so a shown route is a hint.
 
 #### What has been tested
 
@@ -263,11 +285,14 @@ The C++ core and codec run in a simulation of half-duplex radios with real airti
 
 | Setting | Messages | Arrived, routes off | Arrived, routes on | Time each, off and on | Time on air, off and on |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Fast, 8 networks | 640 | 591 | 619 | 1.7 s, 0.8 s | 1,453 s, 581 s |
-| Long range, 6 networks | 240 | 195 | 213 | 8.4 s, 8.3 s | 7,097 s, 6,401 s |
+| Fast, 8 networks | 640 | 589 | 620 | 1.8 s, 0.8 s | 1,475 s, 579 s |
+| Long range, 6 networks | 240 | 195 | 213 | 8.6 s, 8.3 s | 7,153 s, 6,400 s |
 
-On Long range only 44 of 240 messages followed a route. Its frames are so long that the answers which make a route often collide
-in a network this full. These are simulations, not radio evidence. No learned route has been used between real radios.
+On Long range only 41 of 240 messages followed a route. Its frames are so long that the answers which make a route often collide
+in a network this full. In a network like the Fast ones, where every message asked, 83 of 99 that arrived showed their route. Each was
+a way that those radios could have taken.
+
+These are simulations, not radio evidence. No learned route has been used between real radios.
 
 ### Recorded frames
 

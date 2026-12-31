@@ -195,6 +195,11 @@ because those keys are only in the apps.
   both radios, and discovery and announced positions are readable by anyone in range.
 - **Learned routes leave a trace** (D85). Your private messages go through a few chosen radios, so someone who listens in
   several places can see which radios are passing something on. Nothing says who it is from or for.
+- **Showing the route tells a little more** (D86). It is off until you turn it on. The radios on the way then mark the answer to
+  your message. The marks change every time and hold no names. In Open mode, a stranger who hears the answer and already
+  knows a radio's ID can tell that it passed on a private message. You and the other person are never marked. But with only
+  a few radios around, ruling some out could help them guess who is writing. In Team mode only your team, and
+  radios you gave the relay key, can do this. The route is a hint and not proof, because any of them could fake a mark.
 - **Open mode can be disturbed.** Anyone can send made-up names, positions and Public messages there, or start a
   conversation as someone new. They can't write on your private channels, or confirm your messages in someone's
   place once your apps have each other's keys. Nothing stops someone from jamming the radio.

@@ -22,6 +22,7 @@ The steps are the same in the phone app and the web app.
 | **Reached their radio** | Sam's radio has the whole message |
 | **Delivered** | Sam's app has opened it. It doesn't mean Sam has read it |
 | **learned route** | Added to the two above when it went only through the radios it needed. [How that works](range.md#it-learns-the-best-route) |
+| **You → Relay Ridge → Alpha 1** | The radios it went through, if you [turned that on](range.md#see-the-route-a-message-took) |
 | **Sent, but not confirmed** | Your radio sent it, and no answer came. Sam may be out of range. **Send again** makes a new message |
 
 ## Waiting for a key

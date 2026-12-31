@@ -45,7 +45,26 @@ The next ones go only through the radios they need. That leaves more room on the
 - A route is learned again after 15 minutes, because people move.
 - Public and private channels always go through every radio.
 
-Every radio needs firmware `v0.15.0`. This has been tested in simulation, not yet between real radios.
+Every radio needs firmware `v0.15.0` or newer. This has been tested in simulation, not yet between real radios.
+
+### See the route a message took
+
+You can see the name of each radio that passed on a private message. This is off until you turn it on:
+
+1. Open **Device**, then **Private messages**, and turn on **Show the route of my private messages**. Or tap a private message
+   you sent, and choose **Show routes**.
+2. Send a private message.
+3. Tap it once it has arrived. It shows the way, such as **You → Relay Ridge → Alpha 1**.
+
+- **A radio you haven't met** is one that your app has no name for yet.
+- It may say that the route isn't known. The message still arrived, but its answer came back without the route. In a simulated busy
+  network this happened to about one message in six.
+- After a route is learned, you see the way the answer came back. That is nearly always the way the message went.
+- The first message to someone new has no route to show. Public and private channels never do.
+- **Every radio needs firmware `v0.16.0`**, theirs and the ones between you. Older radios drop messages that ask for their route.
+- It tells people nearby a little more. [What that is](security.md#what-strangers-can-see)
+
+This has been tested in simulation, not yet between real radios.
 
 ## Measure it
 

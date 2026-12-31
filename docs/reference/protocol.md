@@ -51,8 +51,8 @@ The payload begins with one byte for payload version (`01`) and one for message 
 | 9 result | link, boot, id, outcome, revision | Command receipt or query result |
 | 10 query | link, boot, id | Read-only lookup of a retained command result |
 | 11 error | link, boot, code | Explicit logical-session failure |
-| 12 submit | link, boot, id, channel, destination, part, count, data | Bounded message chunk upload |
-| 13 messageStatus | link, boot, id, state, received, messageId?, reason?, route? | Queue/delivery state and received bitmap. `route` is there when an acknowledged message followed a [learned route](radio-protocol.md#learned-routes): 1, plus the number of radios it went through |
+| 12 submit | link, boot, id, channel, destination, part, count, data, open?, trace? | Bounded message chunk upload. `trace` 1 asks which radios a private message goes through |
+| 13 messageStatus | link, boot, id, state, received, messageId?, reason?, route?, pathKey?, path? | Queue/delivery state and received bitmap. `route` is there when an acknowledged message followed a [learned route](radio-protocol.md#learned-routes): 1, plus the number of radios it went through. `pathKey` and `path` are there when it asked for its route and the answer brought it ([Showing the route](radio-protocol.md#showing-the-route)) |
 | 14 messageQuery | link, boot, id | Read-only message recovery |
 
 The hello additionally appends optional field 4 `owner` (agent incarnation). Welcome appends optional metadata at tags 6–18, preserving all original required fields. Older v1 peers can still exchange snapshots, but cannot configure through the new agent without the complete safety metadata.
@@ -290,6 +290,9 @@ A message ID starts with `1` if its header was hidden and `0` if it was open, so
 ## Radio reset (D78)
 
 Feature bit 22 (4194304) means the device can be given a new ID or erased.
+Feature bit 23 (8388608) means `submit` takes `trace`. Then `pathKey` is 32 bytes as hex, and `path` has 3 bytes for each radio, in order from
+this one. A `pathKey` without a `path` means that the message went straight there. Without either, the route isn't known. They can
+arrive shortly after the acknowledgment, so an agent asks again a few times.
 
 - `deviceReset` (tag 39) carries `link`, `boot`, `request` and `action`. Action 1 gives the device a new random [node ID](radio-protocol.md#node-id) and keeps everything else. Action 2 erases settings, network keys, position, paired phones, boot counter and ID.
 - `deviceResetStatus` (tag 40) answers with `state` `ok`, `refused` or `invalid`. After `ok` the device restarts.

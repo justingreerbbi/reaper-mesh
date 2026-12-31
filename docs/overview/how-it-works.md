@@ -40,7 +40,7 @@ settings: the app shows a copy and can only change them through checked, all-or-
 4. **Other boards relay it** if relaying is on, a limited number of hops, ignoring copies they
    have already seen. A private message to one person also finds the best route on the way. The next ones are
    relayed only by the boards on that route, which keeps the channel free. If the route stops working, everyone
-   relays again.
+   relays again. You can turn on a setting that shows which boards passed it on.
 5. **The destination board receives it,** reassembles it and stores it in its inbox. For a
    direct message it sends back an acknowledgment.
 6. **The other person's app reads the inbox,** decrypts the message if it has the key, and
