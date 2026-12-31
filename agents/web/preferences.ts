@@ -22,6 +22,8 @@ export type Preferences = {
   connectOnLoad: boolean;
   /** Sign messages on Public, which lets anyone tell that they come from the same person (D80). */
   signPublic: boolean;
+  /** Ask the radios on the way to sign private messages, to show their route (D86). */
+  showRoutes: boolean;
 };
 
 export const DEFAULT_PREFERENCES: Readonly<Preferences> = Object.freeze({
@@ -36,6 +38,7 @@ export const DEFAULT_PREFERENCES: Readonly<Preferences> = Object.freeze({
   basemap: 'dark',
   connectOnLoad: true,
   signPublic: false,
+  showRoutes: false,
 });
 
 const ALLOWED: { [K in keyof Preferences]: readonly Preferences[K][] } = {
@@ -50,6 +53,7 @@ const ALLOWED: { [K in keyof Preferences]: readonly Preferences[K][] } = {
   basemap: ['dark', 'topo', 'imagery'],
   connectOnLoad: [true, false],
   signPublic: [true, false],
+  showRoutes: [true, false],
 };
 
 /** Unknown or damaged saved values fall back to the default, one field at a time. */

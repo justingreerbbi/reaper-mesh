@@ -4,6 +4,7 @@ import type { BleBluetooth } from '../../packages/agent-core/ble.ts';
 import { ChannelKeys } from '../../packages/agent-core/channel-keys.ts';
 import { SerialAdapter } from '../../packages/agent-core/serial.ts';
 import type { Config } from '../../packages/agent-core/sync.ts';
+import { pathName } from '../../packages/agent-core/route-path.ts';
 import { PrivateLocations } from '../../packages/agent-core/private-location.ts';
 import { Reactions } from '../../packages/agent-core/reactions.ts';
 import { PrivateMessages } from '../../packages/agent-core/private-messages.ts';
@@ -19,6 +20,7 @@ import { MemoryPrivateStore, PrivateVault, sodiumPrimitives } from './private-cr
 import { NodeCache } from './node-cache.ts';
 import { SealedStorage } from './sealed-storage.ts';
 import { TrackStore } from './track-store.ts';
+import { hmacSha256 } from './team.ts';
 import { readPreferences, writePreferences, type Preferences } from './preferences.ts';
 
 /** Which model the app is showing: a real device (USB or Bluetooth), or the simulated one. */
@@ -41,6 +43,7 @@ export const bluetoothHelp = desktopApp
 export const app = document.querySelector('.app') as HTMLElement;
 
 export const demo = new FieldDevice();
+demo.signPath = (pathKey, node) => pathName(hmacSha256, pathKey, node);
 export const demoPeople = new PrivatePeers(demo, sodiumPrimitives);
 export let recovery: BrowserRecovery;
 try {

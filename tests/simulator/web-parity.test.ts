@@ -416,6 +416,11 @@ test('delivery wording stays honest about what each state means', () => {
     deliveryOf({ ...base, state: 'acknowledged', result: 'delivered', route: 3 }).label,
     /^Delivered · learned route, through 2 radios$/,
   );
+  // With its radios named below, they aren't counted here as well.
+  assert.match(
+    deliveryOf({ ...base, state: 'acknowledged', route: 2, pathKey: 'ab' }).label,
+    /· learned route$/,
+  );
   assert.ok(!deliveryOf({ ...base, state: 'acknowledged' }).label.includes('read'));
   assert.equal(deliveryOf({ ...base, state: 'failed', reason: 'x' }).label, 'Failed: x');
   assert.equal(deliveryOf({ ...base, state: 'unknown' }).icon, 'unknown');

@@ -2,6 +2,7 @@
 // notices above a direct conversation, and the two codes. The rules are in agent-core.
 import type { ChannelReading } from '../../packages/agent-core/channel-keys.ts';
 import type { ReceivedItem } from '../../packages/agent-core/private-messages.ts';
+import { pathNodes } from '../../packages/agent-core/route-path.ts';
 import type { SerialAdapter } from '../../packages/agent-core/serial.ts';
 import type { Content } from '../../packages/protocol/content.ts';
 import { channelList } from '../../packages/protocol/radio-config.ts';
@@ -17,14 +18,22 @@ import {
   knownConfig,
   mode,
   nodeCache,
+  preferences,
   privateVault,
   recovery,
   render,
+  setPreference,
   showError,
 } from './app-state.ts';
 import { chooseConversation, lastDeviceId, messageTime } from './messages-ui.ts';
 import { rescan, setCodeHandler, showScanDone } from './channels-ui.ts';
-import { canonicalNode, distinctLabel, plainName, shortNode } from './conversations.ts';
+import {
+  canonicalNode,
+  distinctLabel,
+  plainName,
+  shortNode,
+  type Outgoing,
+} from './conversations.ts';
 import { element, text } from './dom.ts';
 import {
   isShowing,
@@ -54,7 +63,10 @@ import {
   waitingText,
 } from './private-words.ts';
 import { openReceived } from './outgoing.ts';
+import { readDevices } from './remembered-devices.ts';
+import { ROUTES_HELP, ROUTES_OLD_RADIO, ROUTES_TITLE } from './route-words.ts';
 import { isDirect } from './send-rules.ts';
+import { hmacSha256 } from './team.ts';
 import { confirmSheet, setNotice } from './ui.ts';
 import { qrSvg } from './qr.ts';
 
@@ -71,6 +83,30 @@ export const personName = (node: string) =>
     nodeCache.nodes,
   );
 
+/**
+ * The radios a sent private message went through (D86), or undefined when that isn't known. Tries every
+ * radio this browser knows, its own ones included, since a relay on a roof is never discovered.
+ */
+export function routeNames(message: Outgoing) {
+  const { pathKey, path } = message;
+  if (!pathKey) return undefined;
+  const own = mode.value === 'demo' ? [] : readDevices(localStorage);
+  const ends = [message.device, message.destination].map(canonicalNode);
+  const known = [...nodeCache.nodes.map(row => row.node), ...own.map(row => row.id)].filter(
+    node => !ends.includes(canonicalNode(node)),
+  );
+  return pathNodes(hmacSha256, { pathKey, path }, known).map(node => {
+    if (!node || nodeCache.nodes.some(row => canonicalNode(row.node) === canonicalNode(node)))
+      return node && personName(node);
+    return distinctLabel(own.find(row => row.id === node)?.label, node, nodeCache.nodes);
+  });
+}
+/** Turns routes on for the next messages, after saying what that shows to others. */
+export async function offerRoutes() {
+  const yes = await confirmSheet({ title: ROUTES_TITLE, body: ROUTES_HELP, confirm: 'Turn on' });
+  if (yes) setPreference('showRoutes', true);
+}
+
 /** What this app may do with its connected radio, for private messages and positions. */
 export const linkOf = (adapter: SerialAdapter) => {
   const { connection } = adapter;
@@ -85,13 +121,21 @@ export const linkOf = (adapter: SerialAdapter) => {
       !connection.messageBlockReason &&
       !connection.messaging.sendBlockReason,
     // Someone who may not have this radio's key can't recognize a packet that doesn't name them.
-    send: (payload: Uint8Array, destination: string, channel: number, open?: boolean) =>
+    send: (
+      payload: Uint8Array,
+      destination: string,
+      channel: number,
+      open?: boolean,
+      written?: boolean,
+    ) =>
       adapter.sendMessagePayload(
         payload,
         destination,
         channel,
         open ??
           (isDirect(destination) && currentPrivate().needsOpen(connection.device!, destination)),
+        // Only what someone wrote. Receipts and reactions would tell a listener more for nothing.
+        !!written && preferences.showRoutes,
       ),
     received: connection.inbox.history,
     sent: connection.messaging.history,
@@ -239,6 +283,12 @@ export function renderPrivate() {
   const label = plainName(knownConfig()?.label) || 'This radio';
   text('private-name', `${label} · ${shortNode(device!)}`);
   const value = formatContactCode(code);
+  const canTrace = current().adapter.connection.supportsRoutePaths;
+  const routes = element<HTMLInputElement>('private-routes');
+  routes.checked = preferences.showRoutes;
+  // It can always be turned off.
+  routes.disabled = !canTrace && !preferences.showRoutes;
+  text('private-routes-help', canTrace ? ROUTES_HELP : `${ROUTES_OLD_RADIO} ${ROUTES_HELP}`);
   if (value === contactQr) return;
   contactQr = value;
   element('private-code').replaceChildren(qrSvg(value, `Contact code for ${label}`));
@@ -375,6 +425,10 @@ export function initPrivate() {
     settleChange(() => currentPrivate().refuseChange(lastDeviceId()!, thread())),
   );
 
+  text('private-routes-title', ROUTES_TITLE);
+  element('private-routes').addEventListener('change', event =>
+    setPreference('showRoutes', (event.target as HTMLInputElement).checked),
+  );
   element('private-scan').addEventListener('click', () => {
     openPageOver('channel-scan');
     render();

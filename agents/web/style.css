@@ -762,6 +762,17 @@ button.message-bubble {
   color: var(--text-muted);
   font-size: 13px;
 }
+.delivery-detail:has(.delivery-route) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.delivery-detail button {
+  white-space: nowrap;
+}
+.delivery-route {
+  flex-basis: 100%;
+  text-align: right;
+}
 .new-messages {
   position: absolute;
   top: 60px;

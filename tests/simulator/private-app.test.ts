@@ -5,8 +5,10 @@ import { AppAccess } from '../../agents/web/app-access.ts';
 import { deliveryOf } from '../../agents/web/conversations.ts';
 import { EncryptionVault } from '../../agents/web/encryption.ts';
 import { alertFor } from '../../agents/web/notifications.ts';
+import { hmacSha256 } from '../../agents/web/team.ts';
 import { waitingText } from '../../agents/web/private-words.ts';
 import { PrivateVault, sodiumPrimitives } from '../../agents/web/private-crypto.ts';
+import { pathName, pathNodes } from '../../packages/agent-core/route-path.ts';
 import { PrivateMessages } from '../../packages/agent-core/private-messages.ts';
 import { SerialAdapter } from '../../packages/agent-core/serial.ts';
 import { FieldDevice, FIELD_DEVICE_ID as ME } from '../../packages/simulator/field-device.ts';
@@ -26,7 +28,7 @@ const vaultStore = () => {
 };
 
 /** The portal's engine on a simulated radio, over the real link and codec. */
-async function portal(options: { now?: () => number } = {}) {
+async function portal(options: { now?: () => number; routes?: boolean } = {}) {
   const device = new FieldDevice({ pace: 0, scenario: false });
   const people = new PrivatePeers(device, sodiumPrimitives);
   const adapter = new SerialAdapter();
@@ -45,7 +47,8 @@ async function portal(options: { now?: () => number } = {}) {
             connection.sync.state === 'ready' &&
             !connection.messageBlockReason &&
             !connection.messaging.sendBlockReason,
-          send: (payload, to, channel) => adapter.sendMessagePayload(payload, to, channel),
+          send: (payload, to, channel, open, written) =>
+            adapter.sendMessagePayload(payload, to, channel, open, written && options.routes),
           received: connection.inbox.history,
           sent: connection.messaging.history,
           forgetReceived: item =>
@@ -76,6 +79,24 @@ test('the portal swaps keys and messages with another person over a simulated ra
   // Everything that went to one node was private, and none of the key traffic is left.
   const sent = connection.messaging.history.filter(m => m.destination !== 'broadcast');
   assert.ok(sent.every(m => m.payloadHex?.startsWith('524d4503') && !m.text));
+  await adapter.disconnect();
+});
+
+test('a message someone wrote shows its route when asked, and nothing else asks', async () => {
+  const { device, adapter, connection, engine, until } = await portal({ routes: true });
+  device.signPath = (key, node) => pathName(hmacSha256, key, node);
+  // The first one names both of them, so it has no route to show (D77).
+  engine.send(ME, ALPHA, 0, 'North gate at nine');
+  await until(() => connection.messaging.history.some(m => engine.sentText(m.id)?.result));
+  engine.send(ME, ALPHA, 0, 'Make it ten');
+  await until(() => connection.messaging.history.some(m => m.pathKey));
+  const asked = connection.messaging.history.filter(m => m.trace);
+  assert.deepEqual(
+    asked.map(m => engine.sentText(m.id)?.text),
+    ['Make it ten'],
+  );
+  const { pathKey, path } = asked[0]!;
+  assert.deepEqual(pathNodes(hmacSha256, { pathKey: pathKey!, path }, [ALPHA, RIDGE]), [RIDGE]);
   await adapter.disconnect();
 });
 

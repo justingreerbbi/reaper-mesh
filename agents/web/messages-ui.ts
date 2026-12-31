@@ -97,7 +97,14 @@ import {
   signsPublic,
 } from './outgoing.ts';
 import { PRIVATE_NOTES, privateText } from './private-words.ts';
-import { personName, renderThreadPrivate, scanContact } from './private-ui.ts';
+import {
+  offerRoutes,
+  personName,
+  renderThreadPrivate,
+  routeNames,
+  scanContact,
+} from './private-ui.ts';
+import { ROUTE_UNKNOWN, routeLine } from './route-words.ts';
 import { isPublic } from './public-open.ts';
 import { canReact, receivedTarget } from './reaction-share.ts';
 import {
@@ -1196,6 +1203,19 @@ export function renderMessages() {
         row.append(detail);
         thread.append(row);
         continue;
+      }
+      const reached = entry.state === 'acknowledged' || !!entry.result;
+      if (reached && entry.isPrivate && entry.reason !== 'local-delivery') {
+        const names = routeNames(entry);
+        if (names || entry.trace) {
+          const line = document.createElement('span');
+          line.className = 'delivery-route';
+          line.textContent = names
+            ? routeLine(names, personName(entry.destination))
+            : ROUTE_UNKNOWN;
+          detail.append(line);
+        } else if (!preferences.showRoutes && connection.supportsRoutePaths)
+          detail.append(smallButton('Show routes', () => void offerRoutes()));
       }
       if (entry.state === 'unknown') {
         const check = document.createElement('button');

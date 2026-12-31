@@ -19,7 +19,8 @@ import {
 await sodium.ready;
 
 export const TEAM_PREFIX = 'RMTEAM2.';
-const hmac: Hmac = (key, message) => sodium.crypto_auth_hmacsha256(message, key);
+export const hmacSha256: Hmac = (key, message) => sodium.crypto_auth_hmacsha256(message, key);
+const hmac = hmacSha256;
 export const DEFAULT_ROTATION_HOURS = 24;
 const NAME = /^[A-Za-z0-9 _-]{1,24}$/;
 const CHAIN = /^[0-9a-f]{64}$/;
