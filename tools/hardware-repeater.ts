@@ -85,8 +85,10 @@ async function shownRoute(label: string, sender: Board, receiver: Board, relay: 
   const nodes = pathKey
     ? pathNodes(hmacSha256, { pathKey, ...(path ? { path } : {}) }, bench.boards.map(id))
     : undefined;
-  const arrived = receiver.connection.inbox.history.some(
-    item => item.messageId === entry()!.messageId,
+  // The inbox is read every half second or so, after the sender may already have its answer.
+  const arrived = await bench.happens(
+    () => bench.count(receiver, item => item.messageId === entry()!.messageId) > 0,
+    10000,
   );
   pass(label, state === 'acknowledged' && arrived && nodes?.join() === id(relay), {
     from: id(sender),
