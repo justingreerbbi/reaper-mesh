@@ -69,9 +69,10 @@ Bytes stranger_view(const Bytes& frame) {
   auto clear = Bytes(frame.begin(), frame.begin() + m::kFrameClearBytes);
   clear[m::kFrameHopsAt] &= 0x70;
   // A private message's note about routes comes first.
-  const std::size_t start =
-      m::kFrameClearBytes +
-      (frame[0] == m::kRoutedFrameByte ? m::route_note_bytes(m::RouteKind::Learn) : 0);
+  m::RouteNote note;
+  if (frame[0] == m::kRoutedFrameByte)
+    note.kind = m::RouteKind::Learn;
+  const std::size_t start = m::kFrameClearBytes + m::route_note_bytes(note);
   const auto sealed = frame.size() - start - 12;
   Bytes plain(sealed);
   if (!c::aes256_ccm_open(frame_key, nonce.data(), clear.data(), clear.size(), frame.data() + start,
