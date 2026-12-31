@@ -113,7 +113,7 @@
           "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "All three do this for private messages only. In Reaper Mesh it works between two real radios, but a route through a relay has only been tried in simulation."
+          "note": "All three do this for private messages only. In Reaper Mesh a route through one relay has worked on a desk. Longer ones have only been tried in simulation."
         },
         {
           "feature": "Special mode for fixed repeaters",
@@ -127,7 +127,7 @@
           "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "Reaper Mesh does this for private messages, once you turn it on. It has only shown a relay in simulation. Meshtastic has traceroute, and MeshCore has path tracing. Those can also test a route without a message."
+          "note": "Reaper Mesh does this for private messages, once you turn it on. It has shown one relay on a desk, and more only in simulation. Meshtastic has traceroute, and MeshCore has path tracing. Those can also test a route without a message."
         },
         {
           "feature": "Tools to test your range",

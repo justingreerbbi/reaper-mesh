@@ -32,7 +32,12 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   again every 30 seconds, and a repeater restarts itself after 10 minutes. The Heltec boards and the T-Beam also restart if their
   program freezes.
 - Works with `v0.17.0` on the air. Installing an older version after this one loses access to the saved settings.
-- **Tested on a computer only** so far.
+- **Tested on a desk** with a Heltec V3 as the repeater between a V4 and a T-Beam that ignored each other. Every direct,
+  private and Public message arrived once, both ways, and the route shown named the V3. **Check** worked from both. This
+  is also the first relay test since `v0.14.0`, and the first real one for learned routes.
+- **Not tested:** any distance, a repeater for a team, solar, the new screens with a real radio, the T1000-E and the
+  RAK4631. During the tests the USB link of the V4 and of the T-Beam stopped until they were plugged in again. The
+  cause isn't known. The V4 itself kept working.
 
 ## v0.17.0 — December 31, 2026
 

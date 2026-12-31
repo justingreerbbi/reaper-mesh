@@ -30,10 +30,10 @@ this one. [Status](status.md) has the exact evidence.
 
 | Feature | What it does | Tested | Learn more |
 | --- | --- | :---: | --- |
-| Relaying | Passes messages on through up to 5 other radios on Long range, or 7 on Fast | ✅ one radio on a desk, before 0.14.0. 🧪 more than one | [Get more range](../guides/range.md) |
-| Repeater mode | One switch for a radio you leave somewhere, and a check on how it is doing from nearby | 🧪 | [Set up a repeater](../guides/repeater.md) |
-| Learns the best route | Private messages between two people go only through the radios they need | ✅ straight there, 🧪 through a relay | [Get more range](../guides/range.md#it-learns-the-best-route) |
-| Shows the route a message took | The name of each radio that passed on a private message, once you turn it on | ✅ straight there, 🧪 through a relay | [Get more range](../guides/range.md#see-the-route-a-message-took) |
+| Relaying | Passes messages on through up to 5 other radios on Long range, or 7 on Fast | ✅ one radio on a desk, 🧪 more than one | [Get more range](../guides/range.md) |
+| Repeater mode | One switch for a radio you leave somewhere, and a check on how it is doing from nearby | ✅ on a desk, 🧪 over distance | [Set up a repeater](../guides/repeater.md) |
+| Learns the best route | Private messages between two people go only through the radios they need | ✅ straight there and through one relay on a desk | [Get more range](../guides/range.md#it-learns-the-best-route) |
+| Shows the route a message took | The name of each radio that passed on a private message, once you turn it on | ✅ straight there and through one relay on a desk | [Get more range](../guides/range.md#see-the-route-a-message-took) |
 | Long range and Fast | Two settings: reach farther, or send faster | ✅ | [Get more range](../guides/range.md) |
 | Transmit power | Low, medium or high, with Boost on the T-Beam | ✅ | [Hardware](../guides/hardware.md#transmit-power) |
 | Team networks | A private radio network that outsiders can't read, use or relay | ✅ on a desk, before 0.14.0 | [Set up a team](../guides/teams.md) |

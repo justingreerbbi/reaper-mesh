@@ -18,7 +18,7 @@ controls (D52) and the field test (D66).
 ## Next, in order
 
 1. **Finish the three-node relay test with separated boards.** The desk runs pass in Open mode, in Team mode, with a
-   relay-key-only relay and for key rotation through a relay. Do it with `v0.17.0`, and check that the second private
+   relay-key-only relay and for key rotation through a relay. Do it with `v0.18.0` and a [repeater](../guides/repeater.md), and check that the second private
    message follows a [learned route](../reference/radio-protocol.md#learned-routes) (D85), and that the app shows the
    relay's name on it (D86).
 2. **Outdoor range test**, on Fast and then Long range, with the portal's Field test (D66). The first
