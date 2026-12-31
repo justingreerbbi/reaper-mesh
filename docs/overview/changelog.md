@@ -30,8 +30,8 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 - **Update every radio before you turn it on.** Radios on `v0.15.0` or earlier drop messages that ask for their route. With it
   off, `v0.15.0` and `v0.16.0` work together.
 - **Tested mostly in simulation.** Every route shown was one the radios could have taken. In a network of 40 made-up radios, about one message
-  in six arrived without its route. Between two real radios on a desk, answers brought their
-  route back and one message followed a learned route straight there. Neither has been tried through a real relay.
+  in six arrived without its route. Between two real radios on a desk, messages followed a learned
+  route straight there in both directions, and answers brought it back. Neither has been tried through a real relay.
 - **Not included:** Public, private channels and a first message to someone new have no route to show.
 
 ## v0.15.0 — December 31, 2026
