@@ -73,6 +73,8 @@ type Vector = {
   body: string;
   // The address key of the pair or the channel. Present on hidden frames only.
   address?: string;
+  // A route note, on some private messages and their answers.
+  route?: { kind: number; label: number; key?: string; relays?: number };
   frame: string;
 };
 const NONCE_AT = 2;
@@ -132,10 +134,19 @@ function hiddenPacket(vector: Vector, address: Uint8Array) {
   const seal = label(address, 'reaper-v3 header');
   return Buffer.concat([prefix, ccm(seal, Buffer.concat([nonce, Buffer.alloc(5)]), prefix, plain)]);
 }
+function routeNote(vector: Vector, tagKey: Uint8Array) {
+  if (!vector.route) return Buffer.alloc(0);
+  const { kind, label: mark, key = '', relays = 0 } = vector.route;
+  const note = Buffer.concat([Buffer.alloc(4), Buffer.from(key, 'hex')]);
+  note[0] = kind | (relays << 4);
+  note.writeUIntLE(mark, 1, 3);
+  const mask = hmac(tagKey, Buffer.from('reaper-v3 route note'), Buffer.from(vector.nonce, 'hex'));
+  return note.map((byte, i) => byte ^ mask[i]!);
+}
 function reference(vector: Vector) {
   const relayChain = ratchet(Buffer.from(vector.relayChain, 'hex'), vector.epoch);
   const teamChain = ratchet(Buffer.from(vector.teamChain, 'hex'), vector.epoch);
-  const clear = clearHeader(3, vector);
+  const clear = clearHeader(vector.route ? 0x23 : 3, vector);
   clear[1] = vector.limit << 4;
   const plain = vector.address
     ? hiddenPacket(vector, Buffer.from(vector.address, 'hex'))
@@ -144,10 +155,12 @@ function reference(vector: Vector) {
   epoch.writeUInt16LE(vector.epoch);
   const nonce = Buffer.concat([Buffer.from(vector.nonce, 'hex'), epoch]);
   const sealed = ccm(label(teamChain, 'reaper-v3 frame'), nonce, clear, plain);
-  const relayTag = hmac(label(relayChain, 'reaper-v3 relay tag'), clear, sealed);
+  const tagKey = label(relayChain, 'reaper-v3 relay tag');
+  const note = routeNote(vector, tagKey);
+  const relayTag = hmac(tagKey, clear, note, sealed);
   const header = Buffer.from(clear);
   header[1] = (vector.limit << 4) | vector.hops;
-  return Buffer.concat([header, sealed, relayTag.subarray(0, 4)]).toString('hex');
+  return Buffer.concat([header, note, sealed, relayTag.subarray(0, 4)]).toString('hex');
 }
 type ProofVector = {
   relayChain: string;
@@ -163,7 +176,15 @@ const fixture = JSON.parse(readFileSync(path, 'utf8')) as {
   vectors: Vector[];
   proofChain: { seed: string; proofs: string[] };
   proofFrames: ProofVector[];
+  route: { address: string; nonce: string; key: string; followLabel: number };
 };
+function routeKey({ address, nonce }: typeof fixture.route) {
+  const find = label(Buffer.from(address, 'hex'), 'reaper-v3 find');
+  const at = Buffer.from(nonce, 'hex');
+  const key = hmac(find, Buffer.from('reaper-v3 route key'), at).subarray(0, 8);
+  const followLabel = hmac(key, Buffer.from('reaper-v3 follow'), at).readUIntLE(0, 3);
+  return { key: key.toString('hex'), followLabel };
+}
 const previousProof = (proof: Uint8Array) => label(proof, 'reaper-v3 epoch proof');
 function proofFrame(vector: ProofVector) {
   const relayChain = ratchet(Buffer.from(vector.relayChain, 'hex'), vector.epoch);
@@ -185,6 +206,7 @@ if (process.env.REAPER_WRITE_VECTORS === '1') {
     return at;
   });
   for (const vector of fixture.proofFrames) vector.frame = proofFrame(vector);
+  Object.assign(fixture.route, routeKey(fixture.route));
   writeFileSync(path, `${JSON.stringify(fixture, null, 2)}\n`);
 }
 
@@ -198,6 +220,14 @@ test('A hidden frame shows no ID, channel or length to someone with the network 
   assert.equal(back!.frame.length, direct!.frame.length);
   assert.equal(ack!.frame.length / 2, 14 + 3 + 12 + 8 + 12);
   assert.equal(channel!.frame.length / 2, 14 + 3 + 20 + 16 + 8 + 12);
+});
+test('A route key and the labels made from it match an independent Node implementation', () => {
+  const { key, followLabel } = fixture.route;
+  assert.deepEqual(routeKey(fixture.route), { key, followLabel });
+  assert.deepEqual(
+    execFileSync(binary, ['golden-route'], { encoding: 'utf8', timeout: 10000 }).trim().split('\n'),
+    [key, String(followLabel)],
+  );
 });
 test('Radio version 3 Open mode chains are the published derivation', () => {
   const key = Buffer.from('reaper-v3 open', 'ascii');
@@ -243,6 +273,8 @@ for (const [scenario, description] of Object.entries({
   relay: 'lets a relay forward without the team key, and team members reject a relay-key forgery',
   keys: 'separates epochs and chains',
   tamper: 'rejects every changed bit, leaving only current hops changeable within the limit',
+  route:
+    'keeps route notes to this network, lets a relay replace one, and refuses any other change',
   malformed: 'rejects truncation and invalid fields without publishing partial output',
   link: 'keeps relays from reading or originating, and team members from forwarding forgeries',
 })) {

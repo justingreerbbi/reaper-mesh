@@ -16,6 +16,11 @@ struct Outbound {
   std::uint8_t part = 0, rounds = 0, failures = 0;
   std::uint64_t due = 0, deadline = 0;
   bool early_ack = false, hidden = false;
+  // Whether this round follows a learned route, and whether one has been tried. A message tries at
+  // most one, before its three ordinary rounds (D85).
+  bool routed = false, tried_route = false;
+  std::uint8_t relays = 0;  // How many radios the route goes through.
+  RouteKey route{};
   SendState state = SendState::Queued;
 };
 // How long an origin waits after sending one fragment before the next, so relays can forward it.
@@ -53,6 +58,12 @@ struct Finished {
 // No register I/O, RF claims, heap allocation or wall-clock ownership.
 class Mesh {
  public:
+  // How long a learned route is used before the best one is looked for again. The radios on it
+  // remember it a little longer. After one fails, that person's next messages go to everyone for a
+  // while, and for twice as long after each failure in a row, so an unreliable route can't keep
+  // costing time.
+  static constexpr std::uint64_t kRouteMs = 15 * 60000, kRelayRouteMs = 20 * 60000,
+                                 kRouteHoldMs = 60000;
   explicit Mesh(std::uint64_t node, bool relay = false, ChannelSet channels = {},
                 std::uint8_t hops = 3)
       : node_(node), relay_(relay), channels_(channels), hops_(hops <= 7 ? hops : 0) {
@@ -62,14 +73,17 @@ class Mesh {
   // sends it `open`, for someone who has no address key for this node yet (D77).
   bool enqueue(const MessageKey&, std::uint64_t destination, std::uint32_t channel,
                const std::uint8_t*, std::size_t, std::uint64_t now, bool open = true);
-  Received receive(const std::uint8_t*, std::size_t, std::uint64_t now, Packet& control);
-  bool receive(const std::uint8_t* bytes, std::size_t size, std::uint64_t now) {
+  // `signal` is how the frame was heard. A weak link never becomes part of a route.
+  Received receive(const std::uint8_t*, std::size_t, std::uint64_t now, Packet& control,
+                   const Signal& signal = {});
+  bool receive(const std::uint8_t* bytes, std::size_t size, std::uint64_t now,
+               const Signal& signal = {}) {
     Packet ignored{};
-    return receive(bytes, size, now, ignored) == Received::Handled;
+    return receive(bytes, size, now, ignored, signal) == Received::Handled;
   }
   // Forwards a frame the caller has finished checking.
   bool forward(const std::uint8_t* bytes, std::size_t size, std::uint64_t now) {
-    return relay_frame(bytes, size, now);
+    return relay_frame(bytes, size, now, false);
   }
   // Announces an epoch this radio's agent has started.
   bool send_proof(std::uint16_t epoch, const crypto::Key& proof, std::uint64_t now);
@@ -83,7 +97,12 @@ class Mesh {
     profile_ = profile;
     relay_ = relay;
     channels_ = channels;
+    trails_ = {};
+    carried_ = {};
+    routes_ = {};
   }
+  // Whether this radio has a route to a node to follow now.
+  bool has_route(std::uint64_t node, std::uint64_t now) const;
   const std::array<Outbound, 8>& outgoing() const { return out_; }
   // Places for incoming messages. The first is only for messages of one fragment, so long messages
   // can't keep short ones out. The caller must release each complete message once it has read it.
@@ -108,6 +127,29 @@ class Mesh {
     std::uint64_t node = 0, heard = 0, done = 0;
     std::uint32_t boot = 0, highest = 0, scope = 0;
   };
+  // One private message this radio sent or passed on while everyone was passing it on: its own mark
+  // on it, and the mark of the radio it came from. Enough to send the answer back the same way.
+  struct Trail {
+    std::uint32_t mark = 0, from = 0;  // Zero is unused.
+    std::uint8_t hops = 0;
+    bool own = false, weak = false;
+  };
+  // A route this radio passes messages along. It can't tell whose it is.
+  struct Carried {
+    RouteKey key{};
+    std::uint64_t until = 0;
+  };
+  // Routes to one person: the one to follow, and the one offered in answer to their last message,
+  // which is followed only once they have used it, because the offer may not have reached them.
+  struct Route {
+    std::uint64_t node = 0, until = 0, offered_until = 0, hold = 0, used = 0;
+    RouteKey key{}, offered{};
+    std::uint8_t relays = 0, failures = 0;
+  };
+  std::array<Trail, 64> trails_{};
+  std::array<Carried, 32> carried_{};
+  std::array<Route, 16> routes_{};
+  std::size_t next_trail_ = 0;
   FrameLink link_{};
   std::uint64_t node_;
   bool relay_;
@@ -132,8 +174,18 @@ class Mesh {
   std::size_t flight_size_ = 0;
   std::size_t next_out_ = 0;
   const Timing& timing() const { return radio_timing(profile_); }
-  bool queue_frame(const Frame&, std::uint64_t now);
-  bool relay_frame(const std::uint8_t*, std::size_t, std::uint64_t now);
+  bool queue_frame(const Frame&, std::uint64_t now, bool first = false);
+  bool relay_frame(const std::uint8_t*, std::size_t, std::uint64_t now, bool weak);
+  // Updates a frame's note as this radio passes it on. False if it is not this radio's to pass on.
+  bool carry(Frame&, std::uint8_t hops, std::uint64_t now, bool weak);
+  bool join(Frame&, std::uint64_t now, bool weak);
+  void retrace(const std::uint8_t*, std::size_t, bool weak);
+  Trail* trail(std::uint32_t mark);
+  void leave_trail(const Trail&);
+  Route* route(std::uint64_t node);
+  Route& make_route(std::uint64_t node, std::uint64_t now);
+  void learn(const std::uint8_t*, const Packet&, std::uint64_t now);
+  void begin_round(Outbound&, std::uint64_t now);
   bool known(const std::uint8_t* frame) const;
   bool seen(const std::uint8_t* frame);  // Also remembers it.
   Sender* sender(const Packet&);
@@ -143,6 +195,7 @@ class Mesh {
   void hear(const Packet&, std::uint64_t now);
   Inbound* place(const Packet&, std::uint64_t now);
   Finished& finish(const Inbound&, std::uint64_t now);
-  void ack(Finished&, std::uint64_t now);
+  void ack(Finished&, const Packet& heard, const std::uint8_t* frame, std::size_t size, bool weak,
+           std::uint64_t now);
 };
 }  // namespace reaper::mesh

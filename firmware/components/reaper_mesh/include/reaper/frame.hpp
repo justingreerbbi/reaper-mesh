@@ -43,6 +43,13 @@ struct SendKeys {
   crypto::Key frame{}, cover{};
   std::uint16_t epoch = 0;
 };
+// A frame's route note (D85) is under a mask from the relay tag key, so only this network's radios
+// can read and replace it. False unless the frame has one. Check the relay tag first.
+bool read_route_note(const std::uint8_t*, std::size_t, const RelayKeys&, RouteNote& out);
+// Puts another note of the same length in its place, with a new relay tag.
+bool write_route_note(std::uint8_t*, std::size_t, const RelayKeys&, const RouteNote&);
+// What a Follow label must be for a route's key and this frame.
+bool follow_label(const RouteKey&, const std::uint8_t* frame, std::uint32_t& label);
 // The packet's hops set both the remaining hops and the authenticated hop limit. A hidden packet
 // needs the address book and this radio's own node ID.
 bool seal_frame(const Packet&, const Nonce&, const SendKeys&, AddressBook*, std::uint64_t self,
@@ -59,7 +66,8 @@ bool verify_relay_tag(const std::uint8_t*, std::size_t, const RelayKeys&);
 // someone else or of a kind this firmware doesn't know, so it can only be passed on.
 enum class OpenResult { Rejected, Opened, Other };
 OpenResult open_frame(const std::uint8_t*, std::size_t, const crypto::Key& frame_key,
-                      std::uint16_t epoch, AddressBook*, std::uint64_t self, Packet& out);
+                      std::uint16_t epoch, AddressBook*, std::uint64_t self, Packet& out,
+                      const RouteNote& note = {});
 // The relay tag and team tag exclude current hops, so both stay valid.
 bool decrement_hops(std::uint8_t*, std::size_t);
 // Proof: a valid epoch proof frame, which the caller checks against the proof it holds.
@@ -94,7 +102,16 @@ class FrameLink {
   void clear();
   bool can_originate() const { return seeded_ && relay_ready_ && team_ready_; }
   // Refuses unless this radio holds the team key and, for a hidden packet, its address key.
+  // A note's label and key are filled in here where they depend on the frame: a Learn's label, an
+  // Answer's key, and a Follow's label from the route key it is given.
   bool seal(const Packet&, Frame&);
+  // For a frame `receive` has accepted.
+  bool route_note(const std::uint8_t*, std::size_t, RouteNote& out);
+  bool replace_note(std::uint8_t*, std::size_t, const RouteNote&);
+  // This radio's own mark on one frame. It means nothing to anyone else, and never repeats.
+  bool route_mark(const std::uint8_t* frame, std::uint32_t& mark) const;
+  // The key an Answer to or from `node` must carry.
+  bool route_key(std::uint64_t node, const std::uint8_t* frame, RouteKey& out) const;
   // Needs only the relay key, for a proof this radio's agent has already had accepted.
   bool seal_proof(std::uint16_t epoch, const crypto::Key& proof, std::uint8_t hops, Frame&);
   // Rejected: not this team's, or a relay-key forgery. RelayOnly: valid, and this radio cannot read
@@ -134,6 +151,7 @@ class FrameLink {
   void wipe_slot(EpochSlot&);
   bool derive_into(EpochSlot&, std::uint16_t epoch);
   const RelayKeys* relay_keys(std::uint32_t epoch, bool budgeted, std::uint64_t now);
+  const RelayKeys* frame_keys(const std::uint8_t* frame);
   bool next_nonce(Nonce&);
   bool walk_team(std::uint16_t epoch, crypto::Key& chain, crypto::Key& frame,
                  crypto::Key& previous) const;

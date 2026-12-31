@@ -31,7 +31,7 @@ bool valid_frame_layout(const std::uint8_t* bytes, std::size_t size) {
   if (!bytes || size < kMinFrameBytes || size > kMaxPacketBytes)
     return false;
   const bool sized =
-      bytes[0] == kFrameByte ||
+      bytes[0] == kFrameByte || (bytes[0] == kRoutedFrameByte && size >= kMinRoutedBytes) ||
       (bytes[0] == kNetworkFrameByte && size == kProofFrameBytes && bytes[14] == kNetworkTypeProof);
   const auto hops = bytes[kFrameHopsAt];
   return sized && !(hops & 0x88) && (hops & 7) <= ((hops >> 4) & 7);
@@ -45,6 +45,12 @@ bool valid_packet(const Packet& p) {
   if (p.hidden && ((p.kind != PacketKind::Data && p.kind != PacketKind::Ack &&
                     p.kind != PacketKind::LinkTest && p.kind != PacketKind::LinkTestReply) ||
                    (p.channel == 0) == (p.destination == kBroadcast)))
+    return false;
+  // An ACK never asks for a route, and a message never answers one.
+  if (p.route.kind != RouteKind::None &&
+      (!p.hidden || p.channel || p.route.kind > RouteKind::Answer ||
+       (p.kind != PacketKind::Data && p.kind != PacketKind::Ack) ||
+       p.route.kind == (p.kind == PacketKind::Ack ? RouteKind::Learn : RouteKind::Answer)))
     return false;
   if (p.kind == PacketKind::Ack)
     return !p.channel && p.destination != kBroadcast && !p.count && !p.index && !p.total && !p.size;

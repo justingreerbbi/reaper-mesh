@@ -162,29 +162,158 @@ void Mesh::hear(const Packet& p, std::uint64_t now) {
   }
   s->heard = now;
 }
-bool Mesh::queue_frame(const Frame& frame, std::uint64_t now) {
+Mesh::Trail* Mesh::trail(std::uint32_t mark) {
+  for (auto& t : trails_)
+    if (mark && t.mark == mark)
+      return &t;
+  return nullptr;
+}
+void Mesh::leave_trail(const Trail& t) {
+  trails_[next_trail_] = t;
+  next_trail_ = (next_trail_ + 1) % trails_.size();
+}
+Mesh::Route* Mesh::route(std::uint64_t node) {
+  for (auto& r : routes_)
+    if (r.node == node)
+      return &r;
+  return nullptr;
+}
+Mesh::Route& Mesh::make_route(std::uint64_t node, std::uint64_t now) {
+  auto* r = route(node);
+  if (!r) {
+    r = &routes_[0];
+    for (auto& other : routes_)
+      if (other.used < r->used)
+        r = &other;
+    *r = {};
+    r->node = node;
+  }
+  r->used = now;
+  return *r;
+}
+bool Mesh::has_route(std::uint64_t node, std::uint64_t now) const {
+  for (const auto& r : routes_)
+    if (r.node == node)
+      return now < r.until;
+  return false;
+}
+// An answer came back to this radio, over every radio it names. So a message can go that way.
+void Mesh::learn(const std::uint8_t* bytes, const Packet& p, std::uint64_t now) {
+  auto* t = trail(p.route.label);
+  RouteKey key{};
+  // Only the person it was written to can make the key. Someone who changed it on the way gains
+  // nothing.
+  if (!t || !t->own || !link_.route_key(p.destination, bytes, key) || key != p.route.key)
+    return;
+  *t = {};
+  auto& r = make_route(p.destination, now);
+  if (now < r.hold)
+    return;
+  r.key = key;
+  r.until = now + kRouteMs;
+  r.relays = p.route.relays;
+}
+// A better copy of a message this radio has already passed on. The first copy is the fastest, but
+// if it was hard to hear, one from a radio no farther from the sender replaces it. Radios farther
+// away never do, so the way back can't run in a circle.
+void Mesh::retrace(const std::uint8_t* bytes, std::size_t size, bool weak) {
+  RouteNote note{};
+  std::uint32_t mark = 0;
+  if (weak || !link_.route_note(bytes, size, note) || note.kind != RouteKind::Learn ||
+      !note.label || !link_.route_mark(bytes, mark))
+    return;
+  auto* t = trail(mark);
+  if (t && !t->own && t->weak && (bytes[kFrameHopsAt] & 7) >= t->hops) {
+    t->from = note.label;
+    t->weak = false;
+  }
+}
+bool Mesh::carry(Frame& frame, std::uint8_t hops, std::uint64_t now, bool weak) {
+  RouteNote note{};
+  if (!link_.route_note(frame.bytes.data(), frame.size, note))
+    return false;
+  if (note.kind == RouteKind::Follow) {
+    for (const auto& c : carried_) {
+      std::uint32_t label = 0;
+      if (now < c.until && follow_label(c.key, frame.bytes.data(), label) && label == note.label)
+        return true;
+    }
+    return false;
+  }
+  if (note.kind == RouteKind::Learn) {
+    Trail t{};
+    if (!link_.route_mark(frame.bytes.data(), t.mark))
+      return false;
+    t.from = note.label;
+    t.hops = hops;
+    t.weak = weak;
+    leave_trail(t);
+    note.label = t.mark;
+    return link_.replace_note(frame.bytes.data(), frame.size, note);
+  }
+  return true;
+}
+// Joins the route an answer is marking out, if it names this radio, and names the next one back.
+bool Mesh::join(Frame& frame, std::uint64_t now, bool weak) {
+  RouteNote note{};
+  if (weak || !link_.route_note(frame.bytes.data(), frame.size, note) ||
+      note.kind != RouteKind::Answer || note.relays >= 7)
+    return false;
+  auto* t = trail(note.label);
+  if (!t || t->own || t->weak || !t->from)
+    return false;
+  auto* slot = &carried_[0];
+  for (auto& c : carried_)
+    if (c.until < slot->until)
+      slot = &c;
+  *slot = {note.key, now + kRelayRouteMs};
+  note.label = t->from;
+  ++note.relays;
+  *t = {};
+  return link_.replace_note(frame.bytes.data(), frame.size, note);
+}
+bool Mesh::queue_frame(const Frame& frame, std::uint64_t now, bool first) {
   std::uint64_t jitter = node_;
   for (unsigned i = 0; i < 8; ++i)
     jitter ^= std::uint64_t(frame.bytes[kFrameNonceAt + i]) << (i * 8);
+  // One that joined a route takes the place of the copy that hadn't gone out yet.
+  if (first)
+    for (auto& f : forward_)
+      if (f.used && !std::memcmp(f.frame.bytes.data() + kFrameNonceAt,
+                                 frame.bytes.data() + kFrameNonceAt, sizeof(Nonce)))
+        f.used = false;
   for (auto& f : forward_)
     if (!f.used) {
       f.used = true;
       f.frame = frame;
       f.due = now + 10 + jitter % (timing().jitter_ms - 9);
+      if (first)
+        f.due = now + 10;
       return true;
     }
   return false;
 }
-bool Mesh::relay_frame(const std::uint8_t* bytes, std::size_t size, std::uint64_t now) {
-  if (seen(bytes))
-    return true;
+bool Mesh::relay_frame(const std::uint8_t* bytes, std::size_t size, std::uint64_t now, bool weak) {
+  const bool again = seen(bytes);
   FrameRoute route{};
-  if (!relay_ || !parse_route(bytes, size, route) || !route.hops)
+  if (!relay_ || !parse_route(bytes, size, route))
     return true;
   Frame frame{};
   std::memcpy(frame.bytes.data(), bytes, size);
   frame.size = size;
-  return decrement_hops(frame.bytes.data(), size) && queue_frame(frame, now);
+  // An answer that names this radio goes on at once, ahead of the copies that don't lead anywhere.
+  // It may arrive after one of those, so it goes on even if this radio has sent one already. That
+  // happens once, because joining uses up the mark it was named by.
+  const bool routed = bytes[0] == kRoutedFrameByte;
+  const bool joined = routed && route.hops && join(frame, now, weak);
+  if (again && !joined) {
+    if (routed)
+      retrace(bytes, size, weak);
+    return true;
+  }
+  if (!route.hops || (routed && !joined && !carry(frame, route.hops, now, weak)))
+    return true;
+  return decrement_hops(frame.bytes.data(), size) && queue_frame(frame, now, joined);
 }
 bool Mesh::send_proof(std::uint16_t epoch, const crypto::Key& proof, std::uint64_t now) {
   Frame frame{};
@@ -255,7 +384,10 @@ Finished& Mesh::finish(const Inbound& r, std::uint64_t now) {
   slot->until = now + timing().complete_ms;
   return *slot;
 }
-void Mesh::ack(Finished& r, std::uint64_t now) {
+// The ACK goes back the way the message came: along the route it followed, or, for one that is
+// looking for a route, to everyone with the way back marked on it.
+void Mesh::ack(Finished& r, const Packet& heard, const std::uint8_t* frame_heard, std::size_t size,
+               bool weak, std::uint64_t now) {
   if (r.destination == kBroadcast || now < r.next_ack)
     return;
   Packet p{};
@@ -265,16 +397,45 @@ void Mesh::ack(Finished& r, std::uint64_t now) {
   p.key = r.key;
   p.destination = r.destination;
   p.hops = hops_;
+  if (heard.route.kind == RouteKind::Learn && !weak && heard.route.label) {
+    p.route.kind = RouteKind::Answer;
+    p.route.label = heard.route.label;
+  } else if (heard.route.kind == RouteKind::Follow) {
+    if (auto* known = route(r.key.origin)) {
+      const auto follows = [&](const RouteKey& key, std::uint64_t until) {
+        std::uint32_t label = 0;
+        return now < until && follow_label(key, frame_heard, label) && label == heard.route.label;
+      };
+      FrameRoute hops{};
+      if (follows(known->offered, known->offered_until) && parse_route(frame_heard, size, hops)) {
+        // They have it and it works, so this radio can use it too.
+        p.route = {RouteKind::Follow, 0, known->offered, 0};
+        if (now >= known->until && now >= known->hold) {
+          known->key = known->offered;
+          known->until = known->offered_until;
+          known->relays = hops.limit - hops.hops;
+        }
+      } else if (follows(known->key, known->until)) {
+        p.route = {RouteKind::Follow, 0, known->key, 0};
+      }
+    }
+  }
   Frame frame{};
   if (!link_.seal(p, frame))
     return;
+  if (p.route.kind == RouteKind::Answer) {
+    auto& offer = make_route(r.key.origin, now);
+    if (link_.route_key(r.key.origin, frame.bytes.data(), offer.offered))
+      offer.offered_until = now + kRouteMs;
+  }
   seen(frame.bytes.data());  // An ACK names the original sender, so an echo needs this mark.
   if (queue_frame(frame, now))
     r.next_ack = now + timing().ack_ms;
 }
 Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_t now,
-                       Packet& control) {
+                       Packet& control, const Signal& signal) {
   tick(now);
+  const bool weak = weak_signal(signal, radio_profile(profile_).spreading_factor);
   if (!node_ || node_ == kBroadcast)
     return Received::Dropped;
   Packet p{};
@@ -284,10 +445,13 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
   if (result == FrameResult::Proof)
     return Received::Proof;
   const auto relayed = [&] {
-    return relay_frame(bytes, size, now) ? Received::Handled : Received::Dropped;
+    return relay_frame(bytes, size, now, weak) ? Received::Handled : Received::Dropped;
   };
   if (result == FrameResult::RelayOnly)
     return relayed();
+  // A copy that left the route can arrive before the one that didn't, so this comes first.
+  if (p.route.kind == RouteKind::Answer && p.key.origin == node_ && !weak)
+    learn(bytes, p, now);
   // The same frame again is an echo or a recording. A sender's own repeats are new frames.
   if (known(bytes))
     return Received::Dropped;
@@ -314,6 +478,8 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
           r.hidden == p.hidden && !terminal(r)) {
         // Exact timeout takes precedence. ACK arriving just before final TX completion
         // is retained, but publication waits for the adapter's full transmit result.
+        if (auto* known = r.routed ? route(r.destination) : nullptr)
+          known->failures = 0;
         if (r.state == SendState::Transmitted)
           r.state = SendState::Acknowledged;
         else if (in_flight_ && flight_index_ >= 0 && &out_[flight_index_] == &r)
@@ -329,7 +495,7 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
       if (f.used && f.key == p.key && f.hidden == p.hidden) {
         if (f.destination != p.destination || f.channel != p.channel || f.size != p.total)
           return Received::Dropped;
-        ack(f, now);
+        ack(f, p, bytes, size, weak, now);
         if (p.destination != node_)
           return relayed();
         seen(bytes);
@@ -381,7 +547,7 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
         r.complete = true;
         if (auto* s = sender(p))
           s->done |= std::uint64_t(1) << (s->highest - p.key.sequence);
-        ack(finish(r, now), now);
+        ack(finish(r, now), p, bytes, size, weak, now);
       }
     }
     if (p.destination == node_) {
@@ -390,6 +556,33 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
     }
   }
   return relayed();
+}
+// Chooses how a round goes out. A route that got no ACK is given up, and everyone passes the
+// message on from then.
+void Mesh::begin_round(Outbound& r, std::uint64_t now) {
+  if (!r.hidden || r.destination == kBroadcast)
+    return;
+  auto* known = route(r.destination);
+  if (r.tried_route) {
+    if (r.routed && known) {
+      if (known->key == r.route)
+        known->until = 0;
+      if (known->offered == r.route)
+        known->offered_until = 0;
+      const auto hold = kRouteHoldMs << known->failures;
+      known->hold = now + (hold < kRouteMs ? hold : kRouteMs);
+      if (hold < kRouteMs)
+        ++known->failures;
+    }
+    r.routed = false;
+  } else if (known && now < known->until && !r.rounds) {
+    r.routed = true;
+    r.route = known->key;
+    r.relays = known->relays;
+    known->used = now;
+  } else {
+    r.routed = false;
+  }
 }
 bool Mesh::next_tx(std::uint64_t now, Frame& frame) {
   tick(now);
@@ -408,11 +601,17 @@ bool Mesh::next_tx(std::uint64_t now, Frame& frame) {
     auto& r = out_[index];
     if (!r.used || terminal(r) || r.rounds >= 3 || now < r.due)
       continue;
+    if (!r.part)
+      begin_round(r, now);
     Packet p{};
     p.key = r.key;
     p.destination = r.destination;
     p.channel = r.channel;
     p.hidden = r.hidden;
+    if (r.routed)
+      p.route = {RouteKind::Follow, 0, r.route, 0};
+    else if (r.hidden && r.destination != kBroadcast)
+      p.route.kind = RouteKind::Learn;
     p.total = r.size;
     p.count = (r.size + kFragmentBytes - 1) / kFragmentBytes;
     p.index = r.part;
@@ -423,6 +622,12 @@ bool Mesh::next_tx(std::uint64_t now, Frame& frame) {
     if (!link_.seal(p, frame)) {
       r.state = SendState::Failed;  // Fails closed: nothing goes out without its keys.
       continue;
+    }
+    if (p.route.kind == RouteKind::Learn) {
+      Trail t{};
+      t.own = link_.route_mark(frame.bytes.data(), t.mark);
+      if (t.own)
+        leave_trail(t);
     }
     in_flight_ = true;
     flight_index_ = static_cast<int>(index);
@@ -458,14 +663,18 @@ void Mesh::complete_tx(bool success, std::uint64_t now) {
   const auto airtime = airtime_us(flight_size_, radio_profile(profile_));
   if (++r.part == (r.size + kFragmentBytes - 1) / kFragmentBytes) {
     r.part = 0;
-    ++r.rounds;
+    if (r.routed)
+      r.tried_route = true;
+    else
+      ++r.rounds;
     r.state = r.early_ack ? SendState::Acknowledged : SendState::Transmitted;
     r.due =
         now + timing().retry_ms + std::uint64_t(timing().retry_airtimes) * ((airtime + 999) / 1000);
   } else {
     // Leave the air to relays forwarding this fragment; otherwise a relay is still sending it
     // when the next one arrives, and misses it the same way every round.
-    r.due = now + fragment_gap_ms(airtime, hops_, timing());
+    r.due =
+        now + fragment_gap_ms(airtime, r.routed && r.relays < hops_ ? r.relays : hops_, timing());
   }
 }
 }  // namespace reaper::mesh

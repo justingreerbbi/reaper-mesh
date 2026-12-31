@@ -12,7 +12,7 @@ export type Message =
   | Readonly<{ type: 'query'; link: string; boot: string; id: string }>
   | Readonly<{ type: 'error'; link: string; boot: string; code: string }>
   | Readonly<{ type: 'submit'; link: string; boot: string; id: string; channel: number; destination: string; part: number; count: number; data: string; open?: number }>
-  | Readonly<{ type: 'messageStatus'; link: string; boot: string; id: string; state: 'receiving' | 'queued' | 'transmitted' | 'acknowledged' | 'failed' | 'rejected' | 'unknown'; received: number; messageId?: string; reason?: string }>
+  | Readonly<{ type: 'messageStatus'; link: string; boot: string; id: string; state: 'receiving' | 'queued' | 'transmitted' | 'acknowledged' | 'failed' | 'rejected' | 'unknown'; received: number; messageId?: string; reason?: string; route?: number }>
   | Readonly<{ type: 'messageQuery'; link: string; boot: string; id: string }>
   | Readonly<{ type: 'radioQuery'; link: string; boot: string; request: number }>
   | Readonly<{ type: 'radioStatus'; link: string; boot: string; request: number; state: string; reason: string; probe: number; transmitted: number; received: number; revision: number; heapFree: number; stackFree: number; lastRssi?: number; lastSnr?: number }>

@@ -37,6 +37,7 @@ type Sent = {
   state: string;
   messageId?: string;
   reason?: string;
+  route?: number;
 };
 type InboxItem = {
   sequence: number;
@@ -113,6 +114,7 @@ export class FieldDevice {
     },
   ];
   #messages = new Map<string, Sent>();
+  #routes = new Set<string>();
   #inbox: InboxItem[] = [];
   #receipts = new Map<string, string>();
   #counter = 0;
@@ -576,6 +578,9 @@ export class FieldDevice {
         if (sent.destination !== 'broadcast')
           this.#later(() => {
             sent.state = 'acknowledged';
+            // As on a radio, the first message finds the route and later ones follow it.
+            if (this.#routes.has(sent.destination)) sent.route = 2;
+            this.#routes.add(sent.destination);
             this.#messageStatus(message.id, send);
           }, 300);
         this.#messageStatus(message.id, send);
@@ -594,6 +599,7 @@ export class FieldDevice {
       received: entry?.received ?? 0,
       ...(entry?.messageId ? { messageId: entry.messageId } : {}),
       ...(entry?.reason ? { reason: entry.reason } : {}),
+      ...(entry?.route ? { route: entry.route } : {}),
     });
   }
 

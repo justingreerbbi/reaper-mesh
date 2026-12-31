@@ -68,11 +68,14 @@ Bytes stranger_view(const Bytes& frame) {
   std::memcpy(nonce.data(), frame.data() + m::kFrameNonceAt, 8);
   auto clear = Bytes(frame.begin(), frame.begin() + m::kFrameClearBytes);
   clear[m::kFrameHopsAt] &= 0x70;
-  const auto sealed = frame.size() - m::kFrameClearBytes - 12;
+  // A private message's note about routes comes first.
+  const std::size_t start =
+      m::kFrameClearBytes +
+      (frame[0] == m::kRoutedFrameByte ? m::route_note_bytes(m::RouteKind::Learn) : 0);
+  const auto sealed = frame.size() - start - 12;
   Bytes plain(sealed);
-  if (!c::aes256_ccm_open(frame_key, nonce.data(), clear.data(), clear.size(),
-                          frame.data() + m::kFrameClearBytes, sealed, plain.data(),
-                          frame.data() + m::kFrameClearBytes + sealed))
+  if (!c::aes256_ccm_open(frame_key, nonce.data(), clear.data(), clear.size(), frame.data() + start,
+                          sealed, plain.data(), frame.data() + start + sealed))
     std::abort();
   return plain;
 }
@@ -103,7 +106,8 @@ int main(int argc, char** argv) {
       const auto me = from == &alice ? kAlice : kBob, them = from == &alice ? kBob : kAlice;
       CHECK(from->enqueue(key(me), them, 0, text, sizeof(text), 0, false));
       CHECK(take(*from, 0, frame));
-      CHECK(frame.size() == 49 + 32);
+      // Four bytes more than its ordinary form, for the note that learns or follows a route.
+      CHECK(frame.size() == 53 + 32);
       CHECK(to->receive(frame.data(), frame.size(), 1) && completed(*to) == 1);
       for (std::size_t i = 0; i < to->incoming().size(); ++i) {
         const auto& got = to->incoming()[i];
@@ -113,7 +117,7 @@ int main(int argc, char** argv) {
               got.size == sizeof(text) && !std::memcmp(got.bytes.data(), text, sizeof(text)));
         to->release(i);
       }
-      CHECK(take(*to, 500, answer) && answer.size() == 49);
+      CHECK(take(*to, 500, answer) && answer.size() == 61);
       CHECK(from->receive(answer.data(), answer.size(), 501));
       CHECK(from->outgoing()[0].state == m::SendState::Acknowledged);
     }
@@ -153,7 +157,7 @@ int main(int argc, char** argv) {
       CHECK(!contains(seen, kAlice, 8) && !contains(seen, kBob, 8) &&
             !contains(seen, kChannel, 4) && !contains(frame, kAlice, 8));
       // Lengths from 21 to 28 all look like 32.
-      CHECK(frame.size() == (direct ? 49u : 57u) + 32);
+      CHECK(frame.size() == (direct ? 53u : 57u) + 32);
       addresses.insert(Bytes(seen.begin() + 1, seen.begin() + 3));
       alice.quiesce();
     }

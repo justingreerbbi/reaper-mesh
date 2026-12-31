@@ -350,7 +350,7 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
     info_.heard = true;
     info_.signal = event.signal;
     m::Packet control{};
-    const auto result = mesh_.receive(event.bytes.data(), event.size, now, control);
+    const auto result = mesh_.receive(event.bytes.data(), event.size, now, control, event.signal);
     if (result == m::Received::Control) {
       if (control.kind == m::PacketKind::LinkTest || control.kind == m::PacketKind::LinkTestReply)
         link_test_.receive(control, event.signal, now);
@@ -446,7 +446,8 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
              known->state == m::SendState::Acknowledged) {
       messages_.transmitted(message.message_id, now);
       if (known->state == m::SendState::Acknowledged)
-        messages_.acknowledge(message.message_id, message.destination, now);
+        messages_.acknowledge(message.message_id, message.destination, now,
+                              known->routed ? 1u + known->relays : 0u);
     }
   }
   if (may_transmit() && settings_.radio.mode == d::RadioMode::Mesh && !tx_) {

@@ -28,6 +28,8 @@ type Entry = {
   state: Status['state'];
   messageId?: string;
   reason?: string;
+  /** Set when it arrived along a learned route: 1, plus the radios it went through (D85). */
+  route?: number;
 };
 export const MAX_MESSAGE_HISTORY = 160;
 const MAX_UNRESOLVED_MESSAGES = 32;
@@ -141,6 +143,7 @@ export class Messaging {
         throw new Error('invalid recovery message sequence/channel');
       const messageId = item.messageId !== undefined ? recovery.id(item.messageId) : undefined;
       const reason = item.reason !== undefined ? recovery.id(item.reason) : undefined;
+      const route = item.route !== undefined ? recovery.u32(item.route) : undefined;
       if (status === 'acknowledged' && !messageId)
         throw new Error('acknowledged recovery message lacks identity');
       entries.set(identity.id, {
@@ -167,6 +170,7 @@ export class Messaging {
             : (status as Entry['state']),
         messageId,
         reason,
+        ...(route ? { route } : {}),
       });
     }
     this.#counter = counter;
@@ -285,6 +289,7 @@ export class Messaging {
     entry.state = status.state;
     entry.messageId = status.messageId ?? entry.messageId;
     entry.reason = status.reason;
+    if (status.route) entry.route = status.route;
     entry.pollAt = now + 2000;
   }
   tick(now: number, device?: string): (Upload | MessageQuery)[] {

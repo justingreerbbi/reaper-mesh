@@ -55,6 +55,14 @@ m::Packet ack() {
   p.total = 0;
   return p;
 }
+m::RouteNote answer_note() {
+  m::RouteNote note{};
+  note.kind = m::RouteKind::Answer;
+  note.label = 0x0c0b0a;
+  note.relays = 2;
+  note.key = {1, 2, 3, 4, 5, 6, 7, 8};
+  return note;
+}
 using Bytes = std::array<std::uint8_t, m::kMaxFrameBytes>;
 bool seal(const m::Packet& p, const Keys& k, Bytes& frame, std::size_t& size,
           m::AddressBook* book = nullptr) {
@@ -119,6 +127,35 @@ int main(int argc, char** argv) {
     p.total = 165;
     CHECK(seal(p, k, frame, size, &book));
     hex(frame, size);
+    // Route notes (D85): a message looking for a route, one following it, and an answer.
+    p = data();
+    p.hidden = true;
+    p.route.kind = m::RouteKind::Learn;
+    p.route.label = 0x0c0b0a;
+    CHECK(seal(p, k, frame, size, &book));
+    hex(frame, size);
+    p.route.kind = m::RouteKind::Follow;
+    CHECK(seal(p, k, frame, size, &book));
+    hex(frame, size);
+    p = ack();
+    p.hidden = true;
+    p.route = answer_note();
+    CHECK(seal(p, k, frame, size, &book));
+    hex(frame, size);
+    return 0;
+  }
+  if (scenario == "golden-route") {
+    // How the two ends agree on a route's key, and the label a frame that follows it carries.
+    m::AddressBook book;
+    CHECK(book.set_peer(0x1112131415161718ULL, filled(0x55)));
+    m::RouteKey key{};
+    CHECK(book.route_key(0x1112131415161718ULL, kNonce, key));
+    std::uint32_t label = 0;
+    CHECK(seal(data(), k, frame, size) && m::follow_label(key, frame.data(), label));
+    constexpr char digits[] = "0123456789abcdef";
+    for (auto byte : key)
+      std::cout << digits[byte >> 4] << digits[byte & 15];
+    std::cout << '\n' << label << '\n';
     return 0;
   }
   if (scenario == "golden-proof") {
@@ -247,6 +284,69 @@ int main(int argc, char** argv) {
     }
     frame = original;
     CHECK(open(frame.data(), size, k, out));
+  } else if (scenario == "route") {
+    m::AddressBook book;
+    CHECK(book.set_peer(0x1112131415161718ULL, filled(0x55)));
+    const auto open_at = [&](const m::Packet& sent, const m::RouteNote& note, m::Packet& out) {
+      return m::open_frame(frame.data(), size, k.frame, k.epoch, &book, sent.key.origin, out,
+                           note) == m::OpenResult::Opened;
+    };
+    auto learn = data(), follow = data(), answer = ack();
+    learn.hidden = follow.hidden = answer.hidden = true;
+    learn.route.kind = m::RouteKind::Learn;
+    follow.route.kind = m::RouteKind::Follow;
+    learn.route.label = follow.route.label = 0xabcdef;
+    answer.route = answer_note();
+    for (const auto& p : {learn, follow, answer}) {
+      CHECK(seal(p, k, frame, size, &book));
+      CHECK(frame[0] == m::kRoutedFrameByte && m::verify_relay_tag(frame.data(), size, k.relay));
+      // The note is under a mask: it can't be seen without the relay key.
+      m::RouteNote note{}, wrong{};
+      CHECK(m::read_route_note(frame.data(), size, k.relay, note));
+      CHECK(note.kind == p.route.kind && note.label == p.route.label && note.key == p.route.key &&
+            note.relays == p.route.relays);
+      const auto stranger = keys(0x77, 0x77, 3);
+      CHECK(!m::read_route_note(frame.data(), size, stranger.relay, wrong) ||
+            wrong.label != note.label);
+      m::Packet out{};
+      CHECK(open_at(p, note, out) && same(p, out));
+      // The first byte is authenticated, so a frame can't be passed off as the other form.
+      const auto original = frame;
+      frame[0] = m::kFrameByte;
+      CHECK(!m::verify_relay_tag(frame.data(), size, k.relay) && !open_at(p, {}, out));
+      // Every bit is covered by the relay tag, the note's included.
+      for (std::size_t bit = 0; bit < size * 8; ++bit) {
+        if (bit / 8 == m::kFrameHopsAt && bit % 8 < 3)
+          continue;
+        frame = original;
+        frame[bit / 8] ^= static_cast<std::uint8_t>(1u << (bit % 8));
+        CHECK(!m::verify_relay_tag(frame.data(), size, k.relay));
+      }
+      // A radio that holds only the relay key replaces the note, and the message still opens.
+      frame = original;
+      auto next = note;
+      next.label = 0x112233;
+      CHECK(m::write_route_note(frame.data(), size, k.relay, next));
+      CHECK(m::verify_relay_tag(frame.data(), size, k.relay));
+      CHECK(m::read_route_note(frame.data(), size, k.relay, note) && note.label == 0x112233);
+      CHECK(open_at(p, note, out) && same(p, out));
+      // It can't change what kind of note it is.
+      next.kind = p.route.kind == m::RouteKind::Learn ? m::RouteKind::Follow : m::RouteKind::Learn;
+      CHECK(!m::write_route_note(frame.data(), size, k.relay, next));
+    }
+    // Only private messages and their answers can have one, and only of the right kind.
+    learn.hidden = false;
+    CHECK(!seal(learn, k, frame, size, &book));
+    learn.hidden = true;
+    learn.route = answer_note();
+    CHECK(!seal(learn, k, frame, size, &book));
+    answer.route.kind = m::RouteKind::Learn;
+    CHECK(!seal(answer, k, frame, size, &book));
+    // An ordinary frame has none to read or replace.
+    CHECK(seal(data(), k, frame, size));
+    m::RouteNote none{};
+    CHECK(!m::read_route_note(frame.data(), size, k.relay, none));
+    CHECK(!m::write_route_note(frame.data(), size, k.relay, none));
   } else if (scenario == "malformed") {
     CHECK(seal(data(), k, frame, size));
     m::FrameRoute r{};

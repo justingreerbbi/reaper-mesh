@@ -49,9 +49,9 @@ int main(int argc, char** argv) {
     CHECK(!queue.acknowledge(r.message_id, dest, 1));
     CHECK(queue.transmitted(r.message_id, 2));
     CHECK(!queue.acknowledge(r.message_id, text<64>("other"), 3));
-    CHECK(queue.acknowledge(r.message_id, dest, 59999));
+    CHECK(queue.query(id).route == 0 && queue.acknowledge(r.message_id, dest, 59999, 3));
     queue.tick(60000);
-    CHECK(queue.query(id).state == d::MessageState::Acknowledged);
+    CHECK(queue.query(id).state == d::MessageState::Acknowledged && queue.query(id).route == 3);
     auto r2 = queue.submit(owner, text<75>("owner:2"), 0, dest, 0, 1, chunk.data(), 2, 0);
     CHECK(queue.transmitted(r2.message_id, 1));
     CHECK(!queue.acknowledge(r2.message_id, dest, 60000));

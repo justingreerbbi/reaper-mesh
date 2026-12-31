@@ -154,7 +154,7 @@ inline constexpr std::size_t kSubmitPart = 5;
 inline constexpr std::size_t kSubmitCount = 6;
 inline constexpr std::size_t kSubmitData = 7;
 inline constexpr std::size_t kSubmitOpen = 8;
-inline constexpr FieldDescriptor kMessageStatusFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::CommandId, false}, {Kind::MessageState, false}, {Kind::U32, false}, {Kind::Id, true}, {Kind::Id, true} };
+inline constexpr FieldDescriptor kMessageStatusFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::CommandId, false}, {Kind::MessageState, false}, {Kind::U32, false}, {Kind::Id, true}, {Kind::Id, true}, {Kind::U32, true} };
 inline constexpr std::size_t kMessageStatusLink = 0;
 inline constexpr std::size_t kMessageStatusBoot = 1;
 inline constexpr std::size_t kMessageStatusId = 2;
@@ -162,6 +162,7 @@ inline constexpr std::size_t kMessageStatusState = 3;
 inline constexpr std::size_t kMessageStatusReceived = 4;
 inline constexpr std::size_t kMessageStatusMessageId = 5;
 inline constexpr std::size_t kMessageStatusReason = 6;
+inline constexpr std::size_t kMessageStatusRoute = 7;
 inline constexpr FieldDescriptor kMessageQueryFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::CommandId, false} };
 inline constexpr std::size_t kMessageQueryLink = 0;
 inline constexpr std::size_t kMessageQueryBoot = 1;
@@ -371,7 +372,7 @@ inline constexpr MessageDescriptor kMessages[] = {
   {MessageType::Query, kQueryFields, 3},
   {MessageType::Error, kErrorFields, 3},
   {MessageType::Submit, kSubmitFields, 9},
-  {MessageType::MessageStatus, kMessageStatusFields, 7},
+  {MessageType::MessageStatus, kMessageStatusFields, 8},
   {MessageType::MessageQuery, kMessageQueryFields, 3},
   {MessageType::RadioQuery, kRadioQueryFields, 3},
   {MessageType::RadioStatus, kRadioStatusFields, 13},

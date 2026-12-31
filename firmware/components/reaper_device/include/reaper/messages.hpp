@@ -10,6 +10,7 @@ struct MessageReceipt {
   MessageState state = MessageState::Unknown;
   std::uint32_t received = 0;
   Text<64> message_id{}, reason{};
+  std::uint32_t route = 0;
 };
 struct MessageRecord {
   bool used = false;
@@ -23,6 +24,8 @@ struct MessageRecord {
   std::uint64_t deadline = 0;
   MessageState state = MessageState::Receiving;
   Text<64> reason{};
+  // For an acknowledged message that followed a learned route: 1, plus the radios it went through.
+  std::uint32_t route = 0;
 };
 // Single serialized execution context, no allocation, no implicit radio success.
 // The boot part of a message ID. Sender and receiver must build the same ID from a frame's boot
@@ -51,7 +54,8 @@ class MessageQueue {
   bool fail(const Text<64>& message_id, const char* reason);
   bool local_accept(const Text<64>& message_id);
   bool transmitted(const Text<64>& message_id, std::uint64_t now);
-  bool acknowledge(const Text<64>& message_id, const Text<64>& destination, std::uint64_t now);
+  bool acknowledge(const Text<64>& message_id, const Text<64>& destination, std::uint64_t now,
+                   std::uint32_t route = 0);
   const std::array<MessageRecord, kCapacity>& records() const { return records_; }
 
  private:

@@ -25,6 +25,9 @@ class AddressBook {
   bool has_peer(std::uint64_t node) const;
   std::size_t channels() const { return count(channels_); }
   std::size_t peers() const { return count(peers_); }
+  // The key of a route between this radio and `node`, set by the frame that answers for it (D85).
+  // Both ends can work it out, so neither takes a stranger's word for it.
+  bool route_key(std::uint64_t node, const Nonce&, RouteKey& out) const;
   // Writes a hidden packet, from its kind byte to its tag. `self` is this radio.
   bool seal(const Packet&, std::uint64_t self, const Nonce&, std::uint8_t* out, std::size_t& size);
   // Whether this radio knows who the packet is for. Only then is `out` set, and its sender really
@@ -49,6 +52,7 @@ class AddressBook {
   bool try_open(const Entry&, bool channel, const std::uint8_t* hidden, std::size_t size,
                 std::uint64_t self, const Nonce&, Packet& out);
   Entry* peer(std::uint64_t node);
+  const Entry* peer(std::uint64_t node) const;
   std::array<Entry, kChannels> channels_{};
   std::array<Entry, kPeers> peers_{};
   std::uint32_t clock_ = 0;

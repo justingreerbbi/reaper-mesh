@@ -16,6 +16,9 @@ inline constexpr std::uint8_t kFrameByte = 0x03;
 // 3 with flag bit 4 set. The only type so far is an epoch proof: 14 clear bytes, the type, a
 // 32-byte proof and the relay tag.
 inline constexpr std::uint8_t kNetworkFrameByte = 0x13, kNetworkTypeProof = 1;
+// A private message between two nodes, or its ACK, with a route note after the clear bytes (D85).
+// Its first byte is version 3 with flag bit 5 set.
+inline constexpr std::uint8_t kRoutedFrameByte = 0x23;
 // The shortest a frame can be: the clear bytes, a kind and both tags. Radio drivers filter on it.
 inline constexpr std::size_t kProofFrameBytes = 51, kMinFrameBytes = 27;
 // Where the hops and the nonce are, for relays.
@@ -43,6 +46,25 @@ struct MessageKey {
     return origin == other.origin && boot == other.boot && sequence == other.sequence;
   }
 };
+// How a private message finds its way (D85). Learn: everyone passes the message on, and `label` is
+// the mark of the radio that sent this copy. Answer: the ACK of one, passed on by everyone, which
+// names in `label` the radio whose copy arrived and hands the radios it goes back through the
+// route's key. Follow: only radios holding the route's key pass it on, and `label` proves the route
+// to them. Labels are 3 bytes and differ in every frame.
+enum class RouteKind : std::uint8_t { None = 0, Learn = 1, Follow = 2, Answer = 3 };
+using RouteKey = std::array<std::uint8_t, 8>;
+struct RouteNote {
+  RouteKind kind = RouteKind::None;
+  std::uint32_t label = 0;
+  // On air only in an Answer: the route's key, and how many radios have joined the route so far.
+  RouteKey key{};
+  std::uint8_t relays = 0;
+};
+constexpr std::size_t route_note_bytes(RouteKind kind) {
+  return kind == RouteKind::None ? 0 : kind == RouteKind::Answer ? 12 : 4;
+}
+// Clear bytes, the shortest note, a hidden ACK between two nodes, and both tags.
+inline constexpr std::size_t kMinRoutedBytes = 53;
 struct Packet {
   PacketKind kind = PacketKind::Data;
   std::uint32_t channel = 0;
@@ -54,6 +76,8 @@ struct Packet {
   // Whether its header is under an address key (address_book.hpp), so only the people it concerns
   // can read it. When sealing, a hidden packet is never sent any other way.
   bool hidden = false;
+  // Only on a hidden message between two nodes and its ACK.
+  RouteNote route{};
 };
 // How much a hidden body takes on air.
 constexpr std::size_t padded(std::size_t size) {
@@ -83,6 +107,13 @@ struct ChannelSet {
 struct Signal {
   std::uint8_t rssi = 0, snr = 0;
 };
+// Whether a frame was heard too close to the limit to build a route on (D85). Zero is unknown.
+constexpr bool weak_signal(const Signal& signal, std::uint8_t spreading_factor) {
+  // The weakest a LoRa receiver can read is -7.5 dB at SF7, and 2.5 dB less for each step up.
+  constexpr int kMarginQuarterDb = 20;
+  const int floor = -30 - 10 * (spreading_factor - 7);
+  return signal.snr && signal.snr - 128 < floor + kMarginQuarterDb;
+}
 constexpr Signal make_signal(int rssi_dbm, int snr_quarter_db) {
   const auto byte = [](int value) {
     return static_cast<std::uint8_t>(value < 0 ? 0 : value > 255 ? 255 : value);

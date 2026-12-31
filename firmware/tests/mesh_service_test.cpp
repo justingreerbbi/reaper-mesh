@@ -151,7 +151,7 @@ int main(int argc, char** argv) {
                           scenario == "unset" || scenario == "teamrelay" ||
                           scenario == "detached" || scenario == "rotation" ||
                           scenario == "linktest" || scenario == "longrange" ||
-                          scenario == "networks");
+                          scenario == "networks" || scenario == "route");
   service.begin();
   CHECK(info.probe);
   d::Snapshot config{};
@@ -281,6 +281,57 @@ int main(int argc, char** argv) {
     return 0;
   }
 #endif
+  if (scenario == "route") {
+    // The second message follows the route the first one found, and the agent is told so. A person
+    // who is barely heard gets no route, so the driver's signal reading has to reach the mesh.
+    config.settings.radio.profile = m::kFastProfile;
+    ++config.revision;
+    service.tick(&config, 1);
+    reaper::crypto::Key between{}, seed{};
+    between.fill(0x31);
+    seed.fill(9);
+    std::uint64_t now = 1;
+    std::uint32_t number = 0;
+    for (const bool weak : {false, true}) {
+      const std::uint64_t node = weak ? 10 : 9;
+      ++seed[0];
+      ++between[0];  // Each person has their own key.
+      m::Mesh them(node, true);
+      them.link().seed(seed);
+      them.policy(true, {}, m::kFastProfile);
+      CHECK(them.link().use_open_mode() && them.link().addresses().set_peer(1, between) &&
+            service.addresses().set_peer(node, between));
+      packet_status = {100, std::uint8_t(weak ? -28 : 40), 100};  // In quarters of a decibel.
+      for (const bool second : {false, true}) {
+        const auto id = text<75>(("agent:" + std::to_string(++number)).c_str());
+        const std::uint8_t body[] = {'h', 'i'};
+        messages.submit(text<64>("agent"), id, 0,
+                        text<64>(weak ? "node-000000000000000a" : "node-0000000000000009"), 0, 1,
+                        body, sizeof(body), now);
+        for (unsigned i = 0; i < 3000 && messages.query(id).state != d::MessageState::Acknowledged;
+             ++i) {
+          transmitted = false;
+          service.tick(&config, now += 10);
+          if (transmitted) {
+            them.receive(sent.data(), sent.size(), now, m::make_signal(-80, 40));
+            irq = 1;
+            continue;
+          }
+          them.tick(now);
+          m::Frame answer{};
+          if (them.next_tx(now, answer)) {
+            them.complete_tx(true, now);
+            received.assign(answer.bytes.begin(), answer.bytes.begin() + answer.size);
+            irq = 2;
+          }
+        }
+        CHECK(messages.query(id).state == d::MessageState::Acknowledged);
+        CHECK(messages.query(id).route == (second && !weak ? 1u : 0u));
+      }
+    }
+    std::cout << "ok route\n";
+    return 0;
+  }
   if (scenario == "longrange") {
     // The radio is set up for the stored preset, and a change of preset cancels what was queued.
     CHECK(info.reason.length == 5 && modulation == 11);

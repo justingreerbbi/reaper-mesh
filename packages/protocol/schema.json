@@ -202,7 +202,8 @@
       "state": "messageState",
       "received": "u32",
       "messageId": "id?",
-      "reason": "id?"
+      "reason": "id?",
+      "route": "u32?"
     }
   },
   "messageQuery": {

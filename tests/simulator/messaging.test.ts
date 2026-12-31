@@ -173,6 +173,16 @@ test('confirmed broadcast transmission survives receipt eviction, disconnect, ex
   assert.equal(restored.history[0].state, 'transmitted');
   assert.deepEqual(restored.tick(100000), []);
 });
+test('a learned route is kept with the message it carried', () => {
+  const { messages, send, status, session, sync } = setup();
+  const packet = send();
+  messages.receive(session, { ...status(packet.id, 'acknowledged', 1), route: 2 }, 1);
+  assert.equal(messages.history[0]!.route, 2);
+  sync.disconnect();
+  const restored = new Messaging(new Synchronizer(), 'owner');
+  restored.restoreState(JSON.parse(JSON.stringify(messages.exportState())));
+  assert.equal(restored.history[0]!.route, 2);
+});
 test('local outgoing deletion frees history without sending or resetting the request counter', () => {
   const { messages, send, status, session } = setup();
   const packet = send();

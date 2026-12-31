@@ -24,7 +24,7 @@ bool terminal(const MessageRecord& r) {
          (r.state == MessageState::Transmitted && broadcast(r.destination));
 }
 MessageReceipt receipt(const MessageRecord& record) {
-  return {record.state, record.received, record.message_id, record.reason};
+  return {record.state, record.received, record.message_id, record.reason, record.route};
 }
 MessageReceipt reject(const char* why) {
   MessageReceipt r{};
@@ -214,12 +214,14 @@ bool MessageQueue::transmitted(const Text<64>& id, std::uint64_t now) {
     }
   return false;
 }
-bool MessageQueue::acknowledge(const Text<64>& id, const Text<64>& destination, std::uint64_t now) {
+bool MessageQueue::acknowledge(const Text<64>& id, const Text<64>& destination, std::uint64_t now,
+                               std::uint32_t route) {
   tick(now);
   for (auto& r : records_)
     if (r.used && equal(r.message_id, id) && equal(r.destination, destination) &&
         !broadcast(destination) && r.state == MessageState::Transmitted) {
       r.state = MessageState::Acknowledged;
+      r.route = route;
       return true;
     }
   return false;

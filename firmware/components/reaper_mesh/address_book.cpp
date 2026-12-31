@@ -85,14 +85,28 @@ bool AddressBook::has_channel(std::uint32_t channel) const {
       return true;
   return false;
 }
-AddressBook::Entry* AddressBook::peer(std::uint64_t node) {
-  for (auto& entry : peers_)
+const AddressBook::Entry* AddressBook::peer(std::uint64_t node) const {
+  for (const auto& entry : peers_)
     if (node && entry.name == node)
       return &entry;
   return nullptr;
 }
+AddressBook::Entry* AddressBook::peer(std::uint64_t node) {
+  return const_cast<Entry*>(static_cast<const AddressBook*>(this)->peer(node));
+}
 bool AddressBook::has_peer(std::uint64_t node) const {
-  return const_cast<AddressBook*>(this)->peer(node) != nullptr;
+  return peer(node) != nullptr;
+}
+bool AddressBook::route_key(std::uint64_t node, const Nonce& nonce, RouteKey& out) const {
+  static constexpr char kLabel[] = "reaper-v3 route key";
+  const auto* entry = peer(node);
+  const crypto::Slice parts[]{{reinterpret_cast<const std::uint8_t*>(kLabel), sizeof(kLabel) - 1},
+                              {nonce.data(), nonce.size()}};
+  crypto::Key digest{};
+  if (!entry || !crypto::hmac_sha256(entry->find.data(), entry->find.size(), parts, 2, digest))
+    return false;
+  std::memcpy(out.data(), digest.data(), out.size());
+  return true;
 }
 bool AddressBook::seal(const Packet& p, std::uint64_t self, const Nonce& nonce, std::uint8_t* out,
                        std::size_t& size) {

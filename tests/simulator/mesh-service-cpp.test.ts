@@ -93,6 +93,7 @@ for (const [scenario, description] of Object.entries({
   rotation: 'keeps messages going across an epoch change, and forwards each proof at most once',
   linktest: 'answers link tests with no agent attached, and measures its own',
   burst: 'puts every message of a busy network in the inbox, once',
+  route: 'follows a learned route, says so, and builds none on a weak signal',
   longrange: 'follows the stored preset, and its longer waits',
   detached: 'sends no beacons or discovery replies without an agent attached',
 })) {

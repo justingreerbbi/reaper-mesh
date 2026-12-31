@@ -51,6 +51,82 @@ bool relay_tag(const std::uint8_t* frame, std::size_t size, const crypto::Key& k
   return true;
 }
 }  // namespace
+namespace {
+Nonce nonce_of(const std::uint8_t* frame) {
+  Nonce nonce{};
+  std::memcpy(nonce.data(), frame + kFrameNonceAt, nonce.size());
+  return nonce;
+}
+// The first 3 bytes of an HMAC over a label and the frame's nonce, and never zero.
+constexpr std::size_t kLabelBytes = 3;
+bool short_mark(const std::uint8_t* key, std::size_t key_size, const char* label,
+                const std::uint8_t* frame, std::uint32_t& out) {
+  const crypto::Slice parts[]{{reinterpret_cast<const std::uint8_t*>(label), std::strlen(label)},
+                              {frame + kFrameNonceAt, 8}};
+  crypto::Key digest{};
+  if (!crypto::hmac_sha256(key, key_size, parts, 2, digest))
+    return false;
+  const auto value = static_cast<std::uint32_t>(read(digest.data(), kLabelBytes));
+  out = value ? value : 1;
+  return true;
+}
+bool note_mask(const RelayKeys& relay, const std::uint8_t* frame, crypto::Key& mask) {
+  static constexpr char kLabel[] = "reaper-v3 route note";
+  const crypto::Slice parts[]{{reinterpret_cast<const std::uint8_t*>(kLabel), sizeof(kLabel) - 1},
+                              {frame + kFrameNonceAt, 8}};
+  return crypto::hmac_sha256(relay.tag.data(), relay.tag.size(), parts, 2, mask);
+}
+// Writes a note after the clear bytes, without touching the relay tag.
+bool put_note(std::uint8_t* frame, const RelayKeys& relay, const RouteNote& note) {
+  crypto::Key mask{};
+  if (!note_mask(relay, frame, mask))
+    return false;
+  std::uint8_t plain[route_note_bytes(RouteKind::Answer)]{};
+  plain[0] = static_cast<std::uint8_t>(static_cast<unsigned>(note.kind) | note.relays << 4);
+  write(plain + 1, note.label, kLabelBytes);
+  std::memcpy(plain + 1 + kLabelBytes, note.key.data(), note.key.size());
+  for (std::size_t i = 0; i < route_note_bytes(note.kind); ++i)
+    frame[kFrameClearBytes + i] = plain[i] ^ mask[i];
+  return true;
+}
+}  // namespace
+bool read_route_note(const std::uint8_t* frame, std::size_t size, const RelayKeys& relay,
+                     RouteNote& out) {
+  crypto::Key mask{};
+  if (!valid_frame_layout(frame, size) || frame[0] != kRoutedFrameByte ||
+      !note_mask(relay, frame, mask))
+    return false;
+  std::uint8_t plain[route_note_bytes(RouteKind::Answer)]{};
+  for (std::size_t i = 0; i < sizeof(plain); ++i)
+    plain[i] = frame[kFrameClearBytes + i] ^ mask[i];
+  const auto kind = static_cast<RouteKind>(plain[0] & 15);
+  const std::uint8_t relays = plain[0] >> 4;
+  if (kind != RouteKind::Learn && kind != RouteKind::Follow && kind != RouteKind::Answer)
+    return false;
+  // An answer is always one length, because it carries an ACK.
+  constexpr std::size_t kLonger =
+      route_note_bytes(RouteKind::Answer) - route_note_bytes(RouteKind::Learn);
+  if (kind == RouteKind::Answer ? size != kMinRoutedBytes + kLonger || relays > 7 : relays != 0)
+    return false;
+  RouteNote note{};
+  note.kind = kind;
+  note.label = static_cast<std::uint32_t>(read(plain + 1, kLabelBytes));
+  note.relays = relays;
+  if (kind == RouteKind::Answer)
+    std::memcpy(note.key.data(), plain + 1 + kLabelBytes, note.key.size());
+  out = note;
+  return true;
+}
+bool write_route_note(std::uint8_t* frame, std::size_t size, const RelayKeys& relay,
+                      const RouteNote& note) {
+  RouteNote old{};
+  return read_route_note(frame, size, relay, old) && old.kind == note.kind &&
+         put_note(frame, relay, note) &&
+         relay_tag(frame, size, relay.tag, frame + size - kFrameRelayTagBytes);
+}
+bool follow_label(const RouteKey& key, const std::uint8_t* frame, std::uint32_t& label) {
+  return short_mark(key.data(), key.size(), "reaper-v3 follow", frame, label);
+}
 bool ratchet_chain(crypto::Key& chain) {
   crypto::Key next{};
   if (!labeled(chain.data(), chain.size(), "reaper-v3 ratchet", next))
@@ -158,15 +234,18 @@ bool seal_frame(const Packet& p, const Nonce& nonce_bytes, const SendKeys& keys,
   } else {
     write_open(p, plain);
   }
-  const std::size_t total = kFrameClearBytes + sealed + kFrameTeamTagBytes + kFrameRelayTagBytes;
-  bool ok = capacity >= total &&
-            start_frame(kFrameByte, p.hops, nonce_bytes, keys.epoch, keys.cover, frame.data());
+  const std::size_t start = kFrameClearBytes + route_note_bytes(p.route.kind);
+  const std::size_t total = start + sealed + kFrameTeamTagBytes + kFrameRelayTagBytes;
+  const bool routed = p.route.kind != RouteKind::None;
+  bool ok = capacity >= total && total <= frame.size() &&
+            start_frame(routed ? kRoutedFrameByte : kFrameByte, p.hops, nonce_bytes, keys.epoch,
+                        keys.cover, frame.data()) &&
+            (!routed || put_note(frame.data(), keys.relay, p.route));
   if (ok) {
     const auto clear = additional_data(frame.data());
     const auto nonce = ccm_nonce(frame.data(), keys.epoch);
     ok = crypto::aes256_ccm_seal(keys.frame, nonce.data(), clear.data(), clear.size(), plain.data(),
-                                 sealed, frame.data() + kFrameClearBytes,
-                                 frame.data() + kFrameClearBytes + sealed) &&
+                                 sealed, frame.data() + start, frame.data() + start + sealed) &&
          relay_tag(frame.data(), total, keys.relay.tag, frame.data() + total - kFrameRelayTagBytes);
   }
   crypto::wipe(plain.data(), plain.size());
@@ -218,25 +297,28 @@ bool verify_relay_tag(const std::uint8_t* bytes, std::size_t size, const RelayKe
          crypto::equal(bytes + size - kFrameRelayTagBytes, expected.data(), expected.size());
 }
 OpenResult open_frame(const std::uint8_t* bytes, std::size_t size, const crypto::Key& frame_key,
-                      std::uint16_t epoch, AddressBook* addresses, std::uint64_t self,
-                      Packet& out) {
+                      std::uint16_t epoch, AddressBook* addresses, std::uint64_t self, Packet& out,
+                      const RouteNote& note) {
   FrameRoute route{};
-  if (!parse_route(bytes, size, route) || bytes[0] != kFrameByte)
+  const bool routed = note.kind != RouteKind::None;
+  if (!parse_route(bytes, size, route) || bytes[0] != (routed ? kRoutedFrameByte : kFrameByte))
     return OpenResult::Rejected;
-  const std::size_t sealed = size - kFrameClearBytes - kFrameTeamTagBytes - kFrameRelayTagBytes;
+  const std::size_t start = kFrameClearBytes + route_note_bytes(note.kind);
+  const std::size_t sealed = size - start - kFrameTeamTagBytes - kFrameRelayTagBytes;
   const auto clear = additional_data(bytes);
   const auto nonce = ccm_nonce(bytes, epoch);
   Content plain{};
   auto result = OpenResult::Rejected;
-  if (crypto::aes256_ccm_open(frame_key, nonce.data(), clear.data(), clear.size(),
-                              bytes + kFrameClearBytes, sealed, plain.data(),
-                              bytes + kFrameClearBytes + sealed)) {
+  if (crypto::aes256_ccm_open(frame_key, nonce.data(), clear.data(), clear.size(), bytes + start,
+                              sealed, plain.data(), bytes + start + sealed)) {
     Packet p{};
     if (plain[0] == kHiddenKind) {
       if (!addresses || !addresses->open(plain.data(), sealed, self, route.nonce, p))
         result = OpenResult::Other;
       else
         result = OpenResult::Opened;
+    } else if (routed) {
+      result = OpenResult::Rejected;  // A route would tell whose message this open one is.
     } else if (!plain[0] || plain[0] > static_cast<std::uint8_t>(PacketKind::LinkTestReply)) {
       result = OpenResult::Other;
     } else if (read_open(plain, sealed, p)) {
@@ -244,6 +326,7 @@ OpenResult open_frame(const std::uint8_t* bytes, std::size_t size, const crypto:
     }
     if (result == OpenResult::Opened) {
       p.hops = route.hops;
+      p.route = note;
       if (valid_packet(p))
         out = p;
       else
@@ -427,11 +510,43 @@ bool FrameLink::next_nonce(Nonce& nonce) {
   std::memcpy(nonce.data(), digest.data(), nonce.size());
   return true;
 }
-bool FrameLink::seal(const Packet& p, Frame& out) {
+const RelayKeys* FrameLink::frame_keys(const std::uint8_t* frame) {
+  std::uint16_t epoch = 0;
+  return read_epoch(cover_, frame, epoch) ? relay_keys(epoch, false, 0) : nullptr;
+}
+bool FrameLink::route_note(const std::uint8_t* frame, std::size_t size, RouteNote& out) {
+  if (!valid_frame_layout(frame, size) || frame[0] != kRoutedFrameByte)
+    return false;
+  const auto* relay = frame_keys(frame);
+  return relay && read_route_note(frame, size, *relay, out);
+}
+bool FrameLink::replace_note(std::uint8_t* frame, std::size_t size, const RouteNote& note) {
+  const auto* relay = valid_frame_layout(frame, size) ? frame_keys(frame) : nullptr;
+  return relay && write_route_note(frame, size, *relay, note);
+}
+bool FrameLink::route_mark(const std::uint8_t* frame, std::uint32_t& mark) const {
+  return seeded_ &&
+         short_mark(nonce_seed_.data(), nonce_seed_.size(), "reaper-v3 route mark", frame, mark);
+}
+bool FrameLink::route_key(std::uint64_t node, const std::uint8_t* frame, RouteKey& out) const {
+  return addresses_.route_key(node, nonce_of(frame), out);
+}
+bool FrameLink::seal(const Packet& packet, Frame& out) {
   out.size = 0;
   Nonce nonce{};
   if (!can_originate() || !slots_[kCurrentSlot].used || !next_nonce(nonce))
     return false;
+  Packet p = packet;
+  if (p.route.kind != RouteKind::None) {
+    std::array<std::uint8_t, kFrameClearBytes> clear{};
+    std::memcpy(clear.data() + kFrameNonceAt, nonce.data(), nonce.size());
+    const auto peer = p.key.origin == self_ ? p.destination : p.key.origin;
+    if (p.route.kind == RouteKind::Learn ? !route_mark(clear.data(), p.route.label)
+        : p.route.kind == RouteKind::Follow
+            ? !follow_label(p.route.key, clear.data(), p.route.label)
+            : !addresses_.route_key(peer, nonce, p.route.key))
+      return false;
+  }
   SendKeys keys{slots_[kCurrentSlot].keys, frame_key_, cover_, team_epoch_};
   const bool ok =
       seal_frame(p, nonce, keys, &addresses_, self_, out.bytes.data(), out.bytes.size(), out.size);
@@ -458,10 +573,13 @@ FrameResult FrameLink::receive(const std::uint8_t* bytes, std::size_t size, std:
     return FrameResult::Rejected;
   if (bytes[0] == kNetworkFrameByte)
     return window_ ? FrameResult::Proof : FrameResult::Rejected;
+  RouteNote note{};
+  if (bytes[0] == kRoutedFrameByte && !read_route_note(bytes, size, *relay, note))
+    return FrameResult::Rejected;
   if (!team_ready_)
     return FrameResult::RelayOnly;
   const auto open = [&](const crypto::Key& key) {
-    switch (open_frame(bytes, size, key, epoch, &addresses_, self_, out)) {
+    switch (open_frame(bytes, size, key, epoch, &addresses_, self_, out, note)) {
       case OpenResult::Opened:
         return FrameResult::Opened;
       case OpenResult::Other:

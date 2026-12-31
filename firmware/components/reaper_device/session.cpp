@@ -586,6 +586,8 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
       set(reply.fields[p::kMessageStatusMessageId], result.message_id);
     if (result.reason.length)
       set(reply.fields[p::kMessageStatusReason], result.reason);
+    if (result.route)
+      number(reply.fields[p::kMessageStatusRoute], result.route);
     return true;
   }
   if (request.type != p::MessageType::Sync && request.type != p::MessageType::Configure &&
