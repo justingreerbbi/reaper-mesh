@@ -113,10 +113,10 @@ manifest = {
     )
     + ("-relay-test" if relay_test else ""),
     "radio_config_schema": 1,
-    "read_record_schemas": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    "read_record_schemas": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
     "usb_protocol": 1,
     "config_schema": 1,
-    "record_schema": 10,
+    "record_schema": 11,
     "radio_protocol": 3,
     "uart": {"baud": 115200, "tx_gpio": spec["uart"][0], "rx_gpio": spec["uart"][1]}
     if spec["uart"]
