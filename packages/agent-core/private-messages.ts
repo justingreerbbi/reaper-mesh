@@ -148,9 +148,16 @@ export interface PrivateLink {
   readonly canSend: boolean;
   /**
    * `open` lets the radio's header name both ends, which only what someone without this radio's key has
-   * to be able to receive needs (D77). What it carries is as private as ever.
+   * to be able to receive needs (D77). What it carries is as private as ever. `written` is set on what
+   * someone wrote, and not on what the app sends by itself.
    */
-  send(payload: Uint8Array, destination: string, channel: number, open?: boolean): string;
+  send(
+    payload: Uint8Array,
+    destination: string,
+    channel: number,
+    open?: boolean,
+    written?: boolean,
+  ): string;
   received: readonly ReceivedItem[];
   sent: readonly SentItem[];
   forgetReceived(item: ReceivedItem): void;
@@ -1331,7 +1338,7 @@ export class PrivateMessages {
     });
     this.#markUsed(me, row.to);
     const open = row.to !== me && this.needsOpen(me, row.to);
-    const id = link.send(payload, row.destination, row.channel, open);
+    const id = link.send(payload, row.destination, row.channel, open, true);
     this.#editMessages(next => {
       this.#keepSent(next, id, row, frame);
       next.waiting = next.waiting.filter(item => item.id !== row.id);

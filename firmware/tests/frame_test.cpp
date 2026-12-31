@@ -142,6 +142,22 @@ int main(int argc, char** argv) {
     p.route = answer_note();
     CHECK(seal(p, k, frame, size, &book));
     hex(frame, size);
+    // One that asks for names (D86), and both kinds of ACK that carry them.
+    p.route.named = true;
+    p.route.names = {0x030201, 0x060504, 0};
+    CHECK(seal(p, k, frame, size, &book));
+    hex(frame, size);
+    p.route.kind = m::RouteKind::Follow;
+    p.route.relays = 0;
+    CHECK(seal(p, k, frame, size, &book));
+    hex(frame, size);
+    p = data();
+    p.hidden = true;
+    p.route.kind = m::RouteKind::Learn;
+    p.route.label = 0x0c0b0a;
+    p.route.ask = true;
+    CHECK(seal(p, k, frame, size, &book));
+    hex(frame, size);
     return 0;
   }
   if (scenario == "golden-route") {
@@ -156,6 +172,13 @@ int main(int argc, char** argv) {
     for (auto byte : key)
       std::cout << digits[byte >> 4] << digits[byte & 15];
     std::cout << '\n' << label << '\n';
+    // How a radio on the route signs an ACK, as an app gets both.
+    c::Key path{};
+    std::uint32_t name = 0;
+    CHECK(m::path_key(key, frame.data(), path) && m::path_name(path, kSelf, name));
+    for (auto byte : path)
+      std::cout << digits[byte >> 4] << digits[byte & 15];
+    std::cout << '\n' << name << '\n';
     return 0;
   }
   if (scenario == "golden-proof") {
@@ -297,7 +320,14 @@ int main(int argc, char** argv) {
     follow.route.kind = m::RouteKind::Follow;
     learn.route.label = follow.route.label = 0xabcdef;
     answer.route = answer_note();
-    for (const auto& p : {learn, follow, answer}) {
+    auto asks = learn, asks_again = follow, named = answer, named_again = answer;
+    asks.route.ask = asks_again.route.ask = true;
+    named.route.named = named_again.route.named = true;
+    named.route.names = named_again.route.names = {0x030201, 0x060504, 0xffffff};
+    named_again.route.kind = m::RouteKind::Follow;
+    named_again.route.relays = 0;
+    named_again.route.key = {};
+    for (const auto& p : {learn, follow, answer, asks, asks_again, named, named_again}) {
       CHECK(seal(p, k, frame, size, &book));
       CHECK(frame[0] == m::kRoutedFrameByte && m::verify_relay_tag(frame.data(), size, k.relay));
       // The note is under a mask: it can't be seen without the relay key.
@@ -305,6 +335,7 @@ int main(int argc, char** argv) {
       CHECK(m::read_route_note(frame.data(), size, k.relay, note));
       CHECK(note.kind == p.route.kind && note.label == p.route.label && note.key == p.route.key &&
             note.relays == p.route.relays);
+      CHECK(note.ask == p.route.ask && note.named == p.route.named && note.names == p.route.names);
       const auto stranger = keys(0x77, 0x77, 3);
       CHECK(!m::read_route_note(frame.data(), size, stranger.relay, wrong) ||
             wrong.label != note.label);
@@ -333,7 +364,20 @@ int main(int argc, char** argv) {
       // It can't change what kind of note it is.
       next.kind = p.route.kind == m::RouteKind::Learn ? m::RouteKind::Follow : m::RouteKind::Learn;
       CHECK(!m::write_route_note(frame.data(), size, k.relay, next));
+      next = note;
+      next.named = !next.named;
+      CHECK(!m::write_route_note(frame.data(), size, k.relay, next));
+      next = note;
+      next.ask = !next.ask;
+      CHECK(!m::write_route_note(frame.data(), size, k.relay, next));
     }
+    // A message asks and an ACK answers, never the other way round.
+    asks.route.ask = false;
+    asks.route.named = true;
+    CHECK(!seal(asks, k, frame, size, &book));
+    named.route.named = false;
+    named.route.ask = true;
+    CHECK(!seal(named, k, frame, size, &book));
     // Only private messages and their answers can have one, and only of the right kind.
     learn.hidden = false;
     CHECK(!seal(learn, k, frame, size, &book));

@@ -57,6 +57,9 @@ for (const [scenario, description] of Object.entries({
   team: 'learns through radios that hold only the relay key',
   private: 'never gives a route to Public, a channel or a message whose header names people',
   forged: 'gives nothing to a stranger who forges or changes a route',
+  trace: 'shows a sender that asks which radios a message went through, in order',
+  traceprivate: 'never names the two people, and names the rest only to who knows them already',
+  tracenetwork: 'shows only ways that radios could have taken in a busy network',
   network: 'delivers as many messages in a busy network with much less time on air',
 })) {
   test(`Learned routes ${description}`, { concurrency: true }, async () => {

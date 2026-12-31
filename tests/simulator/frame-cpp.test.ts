@@ -74,7 +74,14 @@ type Vector = {
   // The address key of the pair or the channel. Present on hidden frames only.
   address?: string;
   // A route note, on some private messages and their answers.
-  route?: { kind: number; label: number; key?: string; relays?: number };
+  route?: {
+    kind: number;
+    label: number;
+    key?: string;
+    relays?: number;
+    ask?: boolean;
+    names?: number[];
+  };
   frame: string;
 };
 const NONCE_AT = 2;
@@ -136,9 +143,11 @@ function hiddenPacket(vector: Vector, address: Uint8Array) {
 }
 function routeNote(vector: Vector, tagKey: Uint8Array) {
   if (!vector.route) return Buffer.alloc(0);
-  const { kind, label: mark, key = '', relays = 0 } = vector.route;
-  const note = Buffer.concat([Buffer.alloc(4), Buffer.from(key, 'hex')]);
-  note[0] = kind | (relays << 4);
+  const { kind, label: mark, key = '', relays = 0, ask, names } = vector.route;
+  const signed = Buffer.alloc(names ? 9 : 0);
+  names?.forEach((name, i) => signed.writeUIntLE(name, 3 * i, 3));
+  const note = Buffer.concat([Buffer.alloc(4), Buffer.from(key, 'hex'), signed]);
+  note[0] = kind | (ask ? 4 : 0) | (names ? 8 : 0) | (relays << 4);
   note.writeUIntLE(mark, 1, 3);
   const mask = hmac(tagKey, Buffer.from('reaper-v3 route note'), Buffer.from(vector.nonce, 'hex'));
   return note.map((byte, i) => byte ^ mask[i]!);
@@ -176,14 +185,26 @@ const fixture = JSON.parse(readFileSync(path, 'utf8')) as {
   vectors: Vector[];
   proofChain: { seed: string; proofs: string[] };
   proofFrames: ProofVector[];
-  route: { address: string; nonce: string; key: string; followLabel: number };
+  route: {
+    address: string;
+    nonce: string;
+    key: string;
+    followLabel: number;
+    node: string;
+    pathKey: string;
+    name: number;
+  };
 };
-function routeKey({ address, nonce }: typeof fixture.route) {
+function routeKey({ address, nonce, node }: typeof fixture.route) {
   const find = label(Buffer.from(address, 'hex'), 'reaper-v3 find');
   const at = Buffer.from(nonce, 'hex');
   const key = hmac(find, Buffer.from('reaper-v3 route key'), at).subarray(0, 8);
   const followLabel = hmac(key, Buffer.from('reaper-v3 follow'), at).readUIntLE(0, 3);
-  return { key: key.toString('hex'), followLabel };
+  const path = hmac(key, Buffer.from('reaper-v3 route path'), at);
+  const id = Buffer.alloc(8);
+  id.writeBigUInt64LE(BigInt(node));
+  const name = hmac(path, id).readUIntLE(0, 3);
+  return { key: key.toString('hex'), followLabel, pathKey: path.toString('hex'), name };
 }
 const previousProof = (proof: Uint8Array) => label(proof, 'reaper-v3 epoch proof');
 function proofFrame(vector: ProofVector) {
@@ -222,11 +243,11 @@ test('A hidden frame shows no ID, channel or length to someone with the network 
   assert.equal(channel!.frame.length / 2, 14 + 3 + 20 + 16 + 8 + 12);
 });
 test('A route key and the labels made from it match an independent Node implementation', () => {
-  const { key, followLabel } = fixture.route;
-  assert.deepEqual(routeKey(fixture.route), { key, followLabel });
+  const { key, followLabel, pathKey, name } = fixture.route;
+  assert.deepEqual(routeKey(fixture.route), { key, followLabel, pathKey, name });
   assert.deepEqual(
     execFileSync(binary, ['golden-route'], { encoding: 'utf8', timeout: 10000 }).trim().split('\n'),
-    [key, String(followLabel)],
+    [key, String(followLabel), pathKey, String(name)],
   );
 });
 test('Radio version 3 Open mode chains are the published derivation', () => {

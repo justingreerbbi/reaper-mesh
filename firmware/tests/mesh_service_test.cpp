@@ -307,7 +307,7 @@ int main(int argc, char** argv) {
         const std::uint8_t body[] = {'h', 'i'};
         messages.submit(text<64>("agent"), id, 0,
                         text<64>(weak ? "node-000000000000000a" : "node-0000000000000009"), 0, 1,
-                        body, sizeof(body), now);
+                        body, sizeof(body), now, false, second);
         for (unsigned i = 0; i < 3000 && messages.query(id).state != d::MessageState::Acknowledged;
              ++i) {
           transmitted = false;
@@ -327,6 +327,9 @@ int main(int argc, char** argv) {
         }
         CHECK(messages.query(id).state == d::MessageState::Acknowledged);
         CHECK(messages.query(id).route == (second && !weak ? 1u : 0u));
+        // Only the second asks for its way, which was straight there. A weak link is still a way.
+        CHECK(messages.query(id).path_key.length == (second ? 64u : 0u));
+        CHECK(!messages.query(id).path.length);
       }
     }
     std::cout << "ok route\n";

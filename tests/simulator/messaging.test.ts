@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Synchronizer } from '../../packages/agent-core/sync.ts';
 import { Messaging } from '../../packages/agent-core/messaging.ts';
 import type { Message } from '../../packages/protocol/messages.ts';
+import { keyFrame } from '../../packages/protocol/private-message.ts';
 type Status = Extract<Message, { type: 'messageStatus' }>;
 function setup() {
   const sync = new Synchronizer();
@@ -182,6 +183,40 @@ test('a learned route is kept with the message it carried', () => {
   const restored = new Messaging(new Synchronizer(), 'owner');
   restored.restoreState(JSON.parse(JSON.stringify(messages.exportState())));
   assert.equal(restored.history[0]!.route, 2);
+});
+test('the way a private message went is kept, and asked for a little longer when it comes late', () => {
+  const { messages, status, session, sync } = setup();
+  const payload = keyFrame('keyRequest', 'ab'.repeat(32));
+  const path = { pathKey: 'ab'.repeat(32), path: '010203040506' };
+  /** Uploads one, and returns its last status without a way. */
+  const send = (trace: boolean, now: number) => {
+    const packet = messages.sendPayload(payload, 'node-B', 0, 'node-A', now, false, trace);
+    assert.equal(packet.trace, trace ? 1 : undefined);
+    const done = status(packet.id, 'acknowledged', 2 ** packet.count - 1, `m${packet.id.at(-1)}`);
+    messages.receive(session, done, now);
+    return done;
+  };
+  const late = send(true, 0);
+  assert.equal(messages.history[0]!.state, 'acknowledged');
+  assert.equal(messages.history[0]!.pathKey, undefined);
+  assert.equal(messages.tick(3000, 'node-A').length, 1);
+  messages.receive(session, { ...late, ...path }, 3001);
+  assert.equal(messages.history[0]!.path, path.path);
+  assert.deepEqual(messages.tick(9000, 'node-A'), []);
+  // One that never hears is asked about three times and no more.
+  send(true, 9001);
+  const asked = Array.from({ length: 20 }, (_, i) => messages.tick(12000 + i * 3000, 'node-A'));
+  assert.equal(asked.flat().length, 3);
+  // Nothing is asked for or taken when the sender didn't want it.
+  const plain = send(false, 80000);
+  messages.receive(session, { ...plain, ...path }, 80001);
+  assert.equal(messages.history.find(m => m.id === plain.id)!.pathKey, undefined);
+  assert.deepEqual(messages.tick(90000, 'node-A'), []);
+  sync.disconnect();
+  const restored = new Messaging(new Synchronizer(), 'owner');
+  restored.restoreState(JSON.parse(JSON.stringify(messages.exportState())));
+  const first = restored.history.find(m => m.id === late.id)!;
+  assert.deepEqual([first.trace, first.pathKey, first.path], [true, path.pathKey, path.path]);
 });
 test('local outgoing deletion frees history without sending or resetting the request counter', () => {
   const { messages, send, status, session } = setup();

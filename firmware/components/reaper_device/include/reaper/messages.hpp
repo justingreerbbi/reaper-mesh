@@ -11,6 +11,7 @@ struct MessageReceipt {
   std::uint32_t received = 0;
   Text<64> message_id{}, reason{};
   std::uint32_t route = 0;
+  Text<64> path_key{}, path{};
 };
 struct MessageRecord {
   bool used = false;
@@ -26,6 +27,11 @@ struct MessageRecord {
   Text<64> reason{};
   // For an acknowledged message that followed a learned route: 1, plus the radios it went through.
   std::uint32_t route = 0;
+  // Whether its agent asked to see the radios it goes through, and what came back (D86): the key to
+  // their names, and 3 bytes for each in order, both as hex. No key means that it isn't known, and
+  // a key alone that it went straight there.
+  bool trace = false;
+  Text<64> path_key{}, path{};
 };
 // Single serialized execution context, no allocation, no implicit radio success.
 // The boot part of a message ID. Sender and receiver must build the same ID from a frame's boot
@@ -44,7 +50,7 @@ class MessageQueue {
   MessageReceipt submit(const Text<64>& owner, const Text<75>& id, std::uint32_t channel,
                         const Text<64>& destination, std::uint32_t part, std::uint32_t count,
                         const std::uint8_t* bytes, std::size_t size, std::uint64_t now,
-                        bool open = false);
+                        bool open = false, bool trace = false);
   MessageReceipt query(const Text<75>& id) const;
   void tick(std::uint64_t now);
   void channels(const mesh::ChannelSet& enabled) { channels_ = enabled; }
@@ -56,6 +62,9 @@ class MessageQueue {
   bool transmitted(const Text<64>& message_id, std::uint64_t now);
   bool acknowledge(const Text<64>& message_id, const Text<64>& destination, std::uint64_t now,
                    std::uint32_t route = 0);
+  // Takes the way a message went. It can come a moment after the acknowledgment.
+  bool traced(const Text<64>& message_id, const std::uint8_t* key, std::size_t key_size,
+              const std::uint32_t* names, std::size_t count);
   const std::array<MessageRecord, kCapacity>& records() const { return records_; }
 
  private:

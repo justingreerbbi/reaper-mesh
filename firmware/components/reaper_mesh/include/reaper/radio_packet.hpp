@@ -53,16 +53,28 @@ struct MessageKey {
 // to them. Labels are 3 bytes and differ in every frame.
 enum class RouteKind : std::uint8_t { None = 0, Learn = 1, Follow = 2, Answer = 3 };
 using RouteKey = std::array<std::uint8_t, 8>;
+// As many as the hop limit lets a message pass through.
+inline constexpr std::size_t kRouteNames = 3;
 struct RouteNote {
   RouteKind kind = RouteKind::None;
   std::uint32_t label = 0;
   // On air only in an Answer: the route's key, and how many radios have joined the route so far.
   RouteKey key{};
   std::uint8_t relays = 0;
+  // On a message, asks the radios on the way to sign the ACK (D86). Sent only when its sender chose
+  // to see routes.
+  bool ask = false;
+  // On an ACK that was asked for: a place for each radio it goes back through, nearest the
+  // recipient first, and zero where nobody has signed.
+  bool named = false;
+  std::array<std::uint32_t, kRouteNames> names{};
 };
-constexpr std::size_t route_note_bytes(RouteKind kind) {
-  return kind == RouteKind::None ? 0 : kind == RouteKind::Answer ? 12 : 4;
+constexpr std::size_t route_note_bytes(const RouteNote& note) {
+  return note.kind == RouteKind::None
+             ? 0
+             : (note.kind == RouteKind::Answer ? 12 : 4) + (note.named ? 3 * kRouteNames : 0);
 }
+inline constexpr std::size_t kMaxRouteNoteBytes = 12 + 3 * kRouteNames;
 // Clear bytes, the shortest note, a hidden ACK between two nodes, and both tags.
 inline constexpr std::size_t kMinRoutedBytes = 53;
 struct Packet {

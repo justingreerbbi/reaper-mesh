@@ -190,7 +190,8 @@
       "part": "u32",
       "count": "u32",
       "data": "hex",
-      "open": "u32?"
+      "open": "u32?",
+      "trace": "u32?"
     }
   },
   "messageStatus": {
@@ -203,7 +204,9 @@
       "received": "u32",
       "messageId": "id?",
       "reason": "id?",
-      "route": "u32?"
+      "route": "u32?",
+      "pathKey": "hex?",
+      "path": "hex?"
     }
   },
   "messageQuery": {

@@ -30,7 +30,15 @@ type Entry = {
   reason?: string;
   /** Set when it arrived along a learned route: 1, plus the radios it went through (D85). */
   route?: number;
+  /** Asks the radios on the way to sign for it (D86), and what they signed (route-path.ts). */
+  trace?: true;
+  pathKey?: string;
+  path?: string;
+  /** How often the device was asked for the way since the message was acknowledged. */
+  pathAsks?: number;
 };
+/** The way can reach the device a moment after the acknowledgment did. */
+const MAX_PATH_ASKS = 3;
 export const MAX_MESSAGE_HISTORY = 160;
 const MAX_UNRESOLVED_MESSAGES = 32;
 function terminal(entry: Pick<Entry, 'state' | 'destination'>) {
@@ -108,6 +116,7 @@ export class Messaging {
           deadline: _deadline,
           pollAt: _poll,
           expiresAt: _expires,
+          pathAsks: _asks,
           ...item
         }) => item,
       ),
@@ -144,6 +153,10 @@ export class Messaging {
       const messageId = item.messageId !== undefined ? recovery.id(item.messageId) : undefined;
       const reason = item.reason !== undefined ? recovery.id(item.reason) : undefined;
       const route = item.route !== undefined ? recovery.u32(item.route) : undefined;
+      const pathKey = item.pathKey !== undefined ? recovery.string(item.pathKey) : undefined;
+      const path = item.path !== undefined ? recovery.string(item.path) : undefined;
+      if (pathKey !== undefined) validateField('hex', pathKey);
+      if (path !== undefined) validateField('hex', path);
       if (status === 'acknowledged' && !messageId)
         throw new Error('acknowledged recovery message lacks identity');
       entries.set(identity.id, {
@@ -171,6 +184,8 @@ export class Messaging {
         messageId,
         reason,
         ...(route ? { route } : {}),
+        ...(item.trace === true ? { trace: true as const } : {}),
+        ...(pathKey ? { pathKey, ...(path ? { path } : {}) } : {}),
       });
     }
     this.#counter = counter;
@@ -188,13 +203,14 @@ export class Messaging {
     device: string,
     now: number,
     open = false,
+    trace = false,
   ): Upload {
     if (!payload.length || payload.length > MAX_MESSAGE_BYTES)
       throw new Error('message payload is empty or too large');
     if (destination === 'broadcast' ? hasPrivateMagic(payload) : !isPrivateFrame(payload))
       throw new Error('direct messages must be private, and private messages direct');
     const hex = Array.from(payload, value => value.toString(16).padStart(2, '0')).join('');
-    return this.#send('', hex, destination, channel, device, now, open);
+    return this.#send('', hex, destination, channel, device, now, open, trace);
   }
   /** For the hardware test tools, which check what a radio carries. No app may use it. */
   sendOpenForTest(
@@ -217,6 +233,7 @@ export class Messaging {
     device: string,
     now: number,
     open = false,
+    trace = false,
   ): Upload {
     this.#time(now);
     const context = this.sync.mutationContext();
@@ -235,6 +252,8 @@ export class Messaging {
       channel,
       ...(payloadHex ? { payloadHex } : {}),
       ...(open && destination !== 'broadcast' ? { open: true as const } : {}),
+      // A message whose header is open never has a route.
+      ...(trace && !open && destination !== 'broadcast' ? { trace: true as const } : {}),
       chunks,
       part: 0,
       attempts: 1,
@@ -263,7 +282,15 @@ export class Messaging {
       session !== this.sync.session ||
       entry.session !== session ||
       status.boot !== entry.boot ||
-      status.boot !== this.sync.boot ||
+      status.boot !== this.sync.boot
+    )
+      return;
+    if (entry.trace && status.pathKey && status.messageId && !entry.pathKey) {
+      if (entry.messageId && status.messageId !== entry.messageId) return;
+      entry.pathKey = status.pathKey;
+      if (status.path) entry.path = status.path;
+    }
+    if (
       ['acknowledged', 'failed', 'rejected'].includes(entry.state) ||
       (entry.state === 'transmitted' && entry.destination === 'broadcast')
     )
@@ -296,6 +323,12 @@ export class Messaging {
     this.#time(now);
     const output: (Upload | MessageQuery)[] = [];
     for (const entry of this.#entries.values()) {
+      if (this.#wantsPath(entry, now, device)) {
+        this.#nextPoll = now + 500;
+        entry.pollAt = now + 2000;
+        entry.pathAsks = (entry.pathAsks ?? 0) + 1;
+        output.push({ type: 'messageQuery', boot: entry.boot, id: entry.id });
+      }
       if (
         !['receiving', 'queued', 'transmitted'].includes(entry.state) ||
         (entry.state === 'transmitted' && entry.destination === 'broadcast')
@@ -333,6 +366,20 @@ export class Messaging {
     }
     return output;
   }
+  #wantsPath(entry: Entry, now: number, device: string | undefined) {
+    return (
+      entry.state === 'acknowledged' &&
+      entry.trace &&
+      !entry.pathKey &&
+      (entry.pathAsks ?? 0) < MAX_PATH_ASKS &&
+      now >= entry.pollAt &&
+      now >= this.#nextPoll &&
+      this.sync.state === 'ready' &&
+      entry.session === this.sync.session &&
+      entry.boot === this.sync.boot &&
+      entry.device === device
+    );
+  }
   recover(id: string, device: string, now: number): MessageQuery | undefined {
     this.#time(now);
     const context = this.sync.mutationContext();
@@ -358,6 +405,7 @@ export class Messaging {
       count: entry.chunks.length,
       data: entry.chunks[entry.part],
       ...(entry.open ? { open: 1 } : {}),
+      ...(entry.trace ? { trace: 1 } : {}),
     };
   }
   #get(id: string) {

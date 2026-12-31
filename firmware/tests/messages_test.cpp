@@ -60,6 +60,21 @@ int main(int argc, char** argv) {
                            2, 60001);
     CHECK(queue.transmitted(r3.message_id, 60002));
     CHECK(!queue.acknowledge(r3.message_id, text<64>("broadcast"), 60003));
+    // The way a message went is kept only for one that asked, once, and may come after the ACK.
+    const std::uint8_t key[] = {0x01, 0xab};
+    const std::uint32_t names[] = {0x030201, 0xf0e0d0};
+    CHECK(!queue.traced(r.message_id, key, 2, names, 2));
+    auto r4 = queue.submit(owner, text<75>("owner:4"), 0, dest, 0, 1, chunk.data(), 2, 60001, false,
+                           true);
+    CHECK(queue.submit(owner, text<75>("owner:4"), 0, dest, 0, 1, chunk.data(), 2, 60001).state ==
+          d::MessageState::Rejected);
+    CHECK(queue.transmitted(r4.message_id, 60002) && queue.acknowledge(r4.message_id, dest, 60003));
+    CHECK(!queue.query(text<75>("owner:4")).path_key.length);
+    CHECK(queue.traced(r4.message_id, key, 2, names, 2));
+    CHECK(!queue.traced(r4.message_id, key, 2, names, 1));
+    const auto way = queue.query(text<75>("owner:4"));
+    CHECK(way.path_key.length == 4 && !std::memcmp(way.path_key.bytes.data(), "01ab", 4));
+    CHECK(way.path.length == 12 && !std::memcmp(way.path.bytes.data(), "010203d0e0f0", 12));
     queue.tick(999999);
     CHECK(queue.query(text<75>("owner:3")).state == d::MessageState::Transmitted);
   } else if (scenario == "capacity") {

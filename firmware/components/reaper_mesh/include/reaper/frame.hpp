@@ -50,6 +50,11 @@ bool read_route_note(const std::uint8_t*, std::size_t, const RelayKeys&, RouteNo
 bool write_route_note(std::uint8_t*, std::size_t, const RelayKeys&, const RouteNote&);
 // What a Follow label must be for a route's key and this frame.
 bool follow_label(const RouteKey&, const std::uint8_t* frame, std::uint32_t& label);
+// How a radio signs an ACK that asks for it (D86). The path key belongs to one frame, and only
+// radios that hold the route's key can make it. A name is 3 bytes from that key and the radio's
+// node ID, so it says something only to someone who already knows the ID.
+bool path_key(const RouteKey&, const std::uint8_t* frame, crypto::Key& out);
+bool path_name(const crypto::Key& path, std::uint64_t node, std::uint32_t& name);
 // The packet's hops set both the remaining hops and the authenticated hop limit. A hidden packet
 // needs the address book and this radio's own node ID.
 bool seal_frame(const Packet&, const Nonce&, const SendKeys&, AddressBook*, std::uint64_t self,

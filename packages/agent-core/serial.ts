@@ -73,10 +73,16 @@ export class SerialAdapter {
     this.#flush(this.#run!);
     return id;
   }
-  sendMessagePayload(payload: Uint8Array, destination = 'broadcast', channel = 0, open = false) {
+  sendMessagePayload(
+    payload: Uint8Array,
+    destination = 'broadcast',
+    channel = 0,
+    open = false,
+    trace = false,
+  ) {
     this.#readyRun();
     const now = this.#now();
-    const id = this.connection.sendMessagePayload(payload, destination, channel, now, open);
+    const id = this.connection.sendMessagePayload(payload, destination, channel, now, open, trace);
     this.#flush(this.#run!);
     return id;
   }

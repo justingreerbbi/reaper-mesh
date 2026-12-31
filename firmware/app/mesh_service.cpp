@@ -398,6 +398,15 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
     mesh_.release(i);
   }
   for (const auto& message : messages_.records()) {
+    // Before the outcome below, so an app that hears of one hears of both. The names can also come
+    // after it, when another copy of the acknowledgment was faster.
+    if (message.used && message.trace && !message.path_key.length && message.message_id.length) {
+      const auto identity = key(message.message_id, node_, boot_);
+      for (const auto& item : mesh_.outgoing())
+        if (item.used && item.traced && item.key == identity)
+          messages_.traced(message.message_id, item.path.data(), item.path.size(),
+                           item.names.data(), item.named);
+    }
     if (!message.used ||
         (message.state != d::MessageState::Queued && message.state != d::MessageState::Transmitted))
       continue;
@@ -434,7 +443,7 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
                           : target != m::kBroadcast && !message.open && !known_by.has_peer(target))
         messages_.fail(message.message_id, "address-needed");
       else if (!mesh_.enqueue(identity, target, message.channel, message.bytes.data(), message.size,
-                              now, message.open))
+                              now, message.open, message.trace))
         messages_.fail(message.message_id, "mesh-capacity");
 #ifdef REAPER_OTHER_NETWORKS
       else if (target == m::kBroadcast)

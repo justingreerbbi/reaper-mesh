@@ -24,7 +24,8 @@ bool terminal(const MessageRecord& r) {
          (r.state == MessageState::Transmitted && broadcast(r.destination));
 }
 MessageReceipt receipt(const MessageRecord& record) {
-  return {record.state, record.received, record.message_id, record.reason, record.route};
+  return {record.state, record.received, record.message_id, record.reason,
+          record.route, record.path_key, record.path};
 }
 MessageReceipt reject(const char* why) {
   MessageReceipt r{};
@@ -111,7 +112,7 @@ MessageReceipt MessageQueue::submit(const Text<64>& owner, const Text<75>& id,
                                     std::uint32_t channel, const Text<64>& destination,
                                     std::uint32_t part, std::uint32_t count,
                                     const std::uint8_t* bytes, std::size_t size, std::uint64_t now,
-                                    bool open) {
+                                    bool open, bool trace) {
   tick(now);
   std::uint32_t seq = 0;
   if (!sequence(owner, id, seq) || !channels_.contains(channel) || !destination.length ||
@@ -127,7 +128,7 @@ MessageReceipt MessageQueue::submit(const Text<64>& owner, const Text<75>& id,
   if (record) {
     auto& r = *record;
     if (r.channel != channel || !equal(r.destination, destination) || r.count != count ||
-        r.open != open)
+        r.open != open || r.trace != trace)
       return reject("id-conflict");
     if (r.received & (1u << part)) {
       const auto expected = part + 1 == count ? r.size - part * 32 : 32;
@@ -175,6 +176,7 @@ MessageReceipt MessageQueue::submit(const Text<64>& owner, const Text<75>& id,
     r.channel = channel;
     r.count = count;
     r.open = open;
+    r.trace = trace;
     r.deadline = now + 5000;
     char identity[65]{};
     // Boot identity is at most 32 bytes for target firmware; refuse oversized combinations.
@@ -222,6 +224,29 @@ bool MessageQueue::acknowledge(const Text<64>& id, const Text<64>& destination, 
         !broadcast(destination) && r.state == MessageState::Transmitted) {
       r.state = MessageState::Acknowledged;
       r.route = route;
+      return true;
+    }
+  return false;
+}
+bool MessageQueue::traced(const Text<64>& id, const std::uint8_t* key, std::size_t key_size,
+                          const std::uint32_t* names, std::size_t count) {
+  constexpr char kDigits[] = "0123456789abcdef";
+  for (auto& r : records_)
+    if (r.used && r.trace && !r.path_key.length && equal(r.message_id, id)) {
+      std::uint8_t text[64]{};
+      if (key_size * 2 > sizeof(text) || count * 6 > sizeof(text))
+        return false;
+      for (std::size_t i = 0; i < key_size; ++i) {
+        text[2 * i] = kDigits[key[i] >> 4];
+        text[2 * i + 1] = kDigits[key[i] & 15];
+      }
+      r.path_key.assign(text, key_size * 2);
+      for (std::size_t i = 0; i < count; ++i)
+        for (unsigned byte = 0; byte < 3; ++byte) {
+          text[6 * i + 2 * byte] = kDigits[names[i] >> (8 * byte + 4) & 15];
+          text[6 * i + 2 * byte + 1] = kDigits[names[i] >> (8 * byte) & 15];
+        }
+      r.path.assign(text, count * 6);
       return true;
     }
   return false;

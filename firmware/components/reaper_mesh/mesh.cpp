@@ -27,7 +27,8 @@ void Mesh::quiesce() {
   // A board adapter must cancel/finish its in-flight RF operation before changing profiles.
 }
 bool Mesh::enqueue(const MessageKey& key, std::uint64_t destination, std::uint32_t channel,
-                   const std::uint8_t* bytes, std::size_t size, std::uint64_t now, bool open) {
+                   const std::uint8_t* bytes, std::size_t size, std::uint64_t now, bool open,
+                   bool ask) {
   tick(now);
   if (!node_ || node_ == kBroadcast || key.origin != node_ || destination == node_ ||
       !link_.can_originate() || !channels_.contains(channel) || !valid_message_payload(bytes, size))
@@ -75,6 +76,7 @@ bool Mesh::enqueue(const MessageKey& key, std::uint64_t destination, std::uint32
       r.channel = channel;
       r.size = size;
       r.hidden = p.hidden;
+      r.ask = ask && p.hidden && destination != kBroadcast;
       std::memcpy(r.bytes.data(), bytes, size);
       r.due = now;
       r.deadline = now + timing().deadline_ms;
@@ -197,13 +199,48 @@ bool Mesh::has_route(std::uint64_t node, std::uint64_t now) const {
       return now < r.until;
   return false;
 }
+// Signs an ACK in the first free place. With none left the rest go unsigned, which needs a longer
+// way than the hop limit allows.
+void Mesh::sign(RouteNote& note, const RouteKey& key, const std::uint8_t* frame) const {
+  if (!note.named)
+    return;
+  crypto::Key path{};
+  std::uint32_t name = 0;
+  if (!path_key(key, frame, path) || !path_name(path, node_, name))
+    return;
+  for (auto& place : note.names)
+    if (!place) {
+      place = name;
+      return;
+    }
+}
+void Mesh::trace(const std::uint8_t* bytes, const Packet& p, const RouteKey& key) {
+  if (!p.route.named)
+    return;
+  for (auto& r : out_) {
+    if (!r.used || !r.ask || r.traced || !(r.key == p.key) || r.destination != p.destination)
+      continue;
+    if (!path_key(key, bytes, r.path))
+      return;
+    // They signed on the way back, so the last is the nearest to this radio.
+    r.named = 0;
+    for (auto i = p.route.names.size(); i-- > 0;)
+      if (p.route.names[i])
+        r.names[r.named++] = p.route.names[i];
+    r.traced = true;
+    return;
+  }
+}
 // An answer came back to this radio, over every radio it names. So a message can go that way.
-void Mesh::learn(const std::uint8_t* bytes, const Packet& p, std::uint64_t now) {
+void Mesh::learn(const std::uint8_t* bytes, const Packet& p, std::uint64_t now, bool weak) {
   auto* t = trail(p.route.label);
   RouteKey key{};
   // Only the person it was written to can make the key. Someone who changed it on the way gains
   // nothing.
   if (!t || !t->own || !link_.route_key(p.destination, bytes, key) || key != p.route.key)
+    return;
+  trace(bytes, p, key);
+  if (weak)
     return;
   *t = {};
   auto& r = make_route(p.destination, now);
@@ -235,8 +272,12 @@ bool Mesh::carry(Frame& frame, std::uint8_t hops, std::uint64_t now, bool weak) 
   if (note.kind == RouteKind::Follow) {
     for (const auto& c : carried_) {
       std::uint32_t label = 0;
-      if (now < c.until && follow_label(c.key, frame.bytes.data(), label) && label == note.label)
-        return true;
+      if (now < c.until && follow_label(c.key, frame.bytes.data(), label) && label == note.label) {
+        if (!note.named)
+          return true;
+        sign(note, c.key, frame.bytes.data());
+        return link_.replace_note(frame.bytes.data(), frame.size, note);
+      }
     }
     return false;
   }
@@ -269,6 +310,7 @@ bool Mesh::join(Frame& frame, std::uint64_t now, bool weak) {
   *slot = {note.key, now + kRelayRouteMs};
   note.label = t->from;
   ++note.relays;
+  sign(note, note.key, frame.bytes.data());
   *t = {};
   return link_.replace_note(frame.bytes.data(), frame.size, note);
 }
@@ -409,17 +451,20 @@ void Mesh::ack(Finished& r, const Packet& heard, const std::uint8_t* frame_heard
       FrameRoute hops{};
       if (follows(known->offered, known->offered_until) && parse_route(frame_heard, size, hops)) {
         // They have it and it works, so this radio can use it too.
-        p.route = {RouteKind::Follow, 0, known->offered, 0};
+        p.route.kind = RouteKind::Follow;
+        p.route.key = known->offered;
         if (now >= known->until && now >= known->hold) {
           known->key = known->offered;
           known->until = known->offered_until;
           known->relays = hops.limit - hops.hops;
         }
       } else if (follows(known->key, known->until)) {
-        p.route = {RouteKind::Follow, 0, known->key, 0};
+        p.route.kind = RouteKind::Follow;
+        p.route.key = known->key;
       }
     }
   }
+  p.route.named = heard.route.ask && p.route.kind != RouteKind::None;
   Frame frame{};
   if (!link_.seal(p, frame))
     return;
@@ -450,8 +495,8 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
   if (result == FrameResult::RelayOnly)
     return relayed();
   // A copy that left the route can arrive before the one that didn't, so this comes first.
-  if (p.route.kind == RouteKind::Answer && p.key.origin == node_ && !weak)
-    learn(bytes, p, now);
+  if (p.route.kind == RouteKind::Answer && p.key.origin == node_)
+    learn(bytes, p, now, weak);
   // The same frame again is an echo or a recording. A sender's own repeats are new frames.
   if (known(bytes))
     return Received::Dropped;
@@ -476,6 +521,10 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
     for (auto& r : out_)
       if (r.used && r.key == p.key && r.destination == p.destination && r.channel == p.channel &&
           r.hidden == p.hidden && !terminal(r)) {
+        std::uint32_t label = 0;
+        if (p.route.kind == RouteKind::Follow && follow_label(r.route, bytes, label) &&
+            label == p.route.label)
+          trace(bytes, p, r.route);
         // Exact timeout takes precedence. ACK arriving just before final TX completion
         // is retained, but publication waits for the adapter's full transmit result.
         if (auto* known = r.routed ? route(r.destination) : nullptr)
@@ -608,10 +657,13 @@ bool Mesh::next_tx(std::uint64_t now, Frame& frame) {
     p.destination = r.destination;
     p.channel = r.channel;
     p.hidden = r.hidden;
-    if (r.routed)
-      p.route = {RouteKind::Follow, 0, r.route, 0};
-    else if (r.hidden && r.destination != kBroadcast)
+    if (r.routed) {
+      p.route.kind = RouteKind::Follow;
+      p.route.key = r.route;
+    } else if (r.hidden && r.destination != kBroadcast) {
       p.route.kind = RouteKind::Learn;
+    }
+    p.route.ask = r.ask;
     p.total = r.size;
     p.count = (r.size + kFragmentBytes - 1) / kFragmentBytes;
     p.index = r.part;

@@ -21,6 +21,13 @@ struct Outbound {
   bool routed = false, tried_route = false;
   std::uint8_t relays = 0;  // How many radios the route goes through.
   RouteKey route{};
+  // Whether its sender wants to see which radios it goes through, and what came back (D86): the key
+  // to the names, and the names in order from this radio to the recipient. None means that it went
+  // straight there.
+  bool ask = false, traced = false;
+  crypto::Key path{};
+  std::array<std::uint32_t, kRouteNames> names{};
+  std::uint8_t named = 0;
   SendState state = SendState::Queued;
 };
 // How long an origin waits after sending one fragment before the next, so relays can forward it.
@@ -70,9 +77,11 @@ class Mesh {
     link_.self(node);
   }
   // A channel's message needs its address key. One to a node needs that node's, unless the app
-  // sends it `open`, for someone who has no address key for this node yet (D77).
+  // sends it `open`, for someone who has no address key for this node yet (D77). `ask` has the
+  // radios on the way sign its ACK, and does nothing on a message without a route note.
   bool enqueue(const MessageKey&, std::uint64_t destination, std::uint32_t channel,
-               const std::uint8_t*, std::size_t, std::uint64_t now, bool open = true);
+               const std::uint8_t*, std::size_t, std::uint64_t now, bool open = true,
+               bool ask = false);
   // `signal` is how the frame was heard. A weak link never becomes part of a route.
   Received receive(const std::uint8_t*, std::size_t, std::uint64_t now, Packet& control,
                    const Signal& signal = {});
@@ -184,7 +193,10 @@ class Mesh {
   void leave_trail(const Trail&);
   Route* route(std::uint64_t node);
   Route& make_route(std::uint64_t node, std::uint64_t now);
-  void learn(const std::uint8_t*, const Packet&, std::uint64_t now);
+  void learn(const std::uint8_t*, const Packet&, std::uint64_t now, bool weak);
+  // Keeps the names an ACK brought back, for the message it answers.
+  void trace(const std::uint8_t*, const Packet&, const RouteKey&);
+  void sign(RouteNote&, const RouteKey&, const std::uint8_t* frame) const;
   void begin_round(Outbound&, std::uint64_t now);
   bool known(const std::uint8_t* frame) const;
   bool seen(const std::uint8_t* frame);  // Also remembers it.

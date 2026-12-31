@@ -52,6 +52,9 @@ bool valid_packet(const Packet& p) {
        (p.kind != PacketKind::Data && p.kind != PacketKind::Ack) ||
        p.route.kind == (p.kind == PacketKind::Ack ? RouteKind::Learn : RouteKind::Answer)))
     return false;
+  // Messages ask for names, and their ACKs carry them.
+  if (p.kind == PacketKind::Ack ? p.route.ask : p.route.named)
+    return false;
   if (p.kind == PacketKind::Ack)
     return !p.channel && p.destination != kBroadcast && !p.count && !p.index && !p.total && !p.size;
   if (p.kind == PacketKind::LinkTest || p.kind == PacketKind::LinkTestReply) {

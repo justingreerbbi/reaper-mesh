@@ -38,6 +38,10 @@ type Sent = {
   messageId?: string;
   reason?: string;
   route?: number;
+  open?: boolean;
+  trace?: boolean;
+  pathKey?: string;
+  path?: string;
 };
 type InboxItem = {
   sequence: number;
@@ -63,6 +67,8 @@ export class FieldDevice {
   readOnly = false;
   /** What this radio sends to one node, for whoever plays that node (private-peers.ts). */
   onDirect?: (destination: string, channel: number, payloadHex: string) => void;
+  /** Signs for a radio on the way, for whoever has the crypto to do it. Without it nobody does. */
+  signPath?: (pathKey: string, node: string) => string | undefined;
   /** Sends the script's direct message, for whoever plays the node it comes from. */
   directText?: (origin: string, text: string) => void;
   config: Record<string, unknown> = {
@@ -285,7 +291,7 @@ export class FieldDevice {
           // Every feature through Bluetooth pairing, or only the read-only minimum.
           features: this.readOnly
             ? 2
-            : 32767 | 65536 | 131072 | 262144 | 524288 | 2097152 | 4194304,
+            : 32767 | 65536 | 131072 | 262144 | 524288 | 2097152 | 4194304 | 8388608,
           maxPayload: 2048,
           receiptCapacity: 32,
           ownerCapacity: 8,
@@ -556,6 +562,8 @@ export class FieldDevice {
         count: message.count,
         received: 0,
         state: 'receiving',
+        ...(message.open ? { open: true } : {}),
+        ...(message.trace ? { trace: true } : {}),
       };
       this.#messages.set(message.id, entry);
     }
@@ -578,9 +586,19 @@ export class FieldDevice {
         if (sent.destination !== 'broadcast')
           this.#later(() => {
             sent.state = 'acknowledged';
-            // As on a radio, the first message finds the route and later ones follow it.
-            if (this.#routes.has(sent.destination)) sent.route = 2;
-            this.#routes.add(sent.destination);
+            // As on a radio, the first message finds the route and later ones follow it. One whose
+            // header names people does neither.
+            if (!sent.open) {
+              if (this.#routes.has(sent.destination)) sent.route = 2;
+              this.#routes.add(sent.destination);
+            }
+            const relay = this.nodes.find(row => row.name === 'Relay Ridge');
+            if (sent.trace && this.signPath && relay && relay.node !== sent.destination) {
+              sent.pathKey = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte =>
+                byte.toString(16).padStart(2, '0'),
+              ).join('');
+              sent.path = this.signPath(sent.pathKey, relay.node);
+            }
             this.#messageStatus(message.id, send);
           }, 300);
         this.#messageStatus(message.id, send);
@@ -600,6 +618,8 @@ export class FieldDevice {
       ...(entry?.messageId ? { messageId: entry.messageId } : {}),
       ...(entry?.reason ? { reason: entry.reason } : {}),
       ...(entry?.route ? { route: entry.route } : {}),
+      ...(entry?.pathKey ? { pathKey: entry.pathKey } : {}),
+      ...(entry?.path ? { path: entry.path } : {}),
     });
   }
 

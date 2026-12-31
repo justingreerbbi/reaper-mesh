@@ -270,6 +270,10 @@ export class Connection {
       ? undefined
       : 'Getting the radio ready for this channel…';
   }
+  /** The radio can say which radios a private message went through (D86). */
+  get supportsRoutePaths() {
+    return !!((this.capabilities?.features ?? 0) & 8388608);
+  }
   /** The radio can take a new random ID, or erase itself (D78). It restarts afterwards. */
   get supportsReset() {
     return !!((this.capabilities?.features ?? 0) & 4194304);
@@ -414,6 +418,7 @@ export class Connection {
     channel: number,
     now: number,
     open = false,
+    trace = false,
   ) {
     this.#time(now);
     if (this.#expired(now)) throw new Error('connection timed out');
@@ -425,6 +430,7 @@ export class Connection {
       this.device!,
       now,
       open && this.supportsAddresses,
+      trace && this.supportsRoutePaths,
     );
     this.#checkpoint(true);
     this.#send({ ...packet, link: this.#link });

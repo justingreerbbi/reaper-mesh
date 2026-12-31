@@ -169,7 +169,8 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
                (radio_ && radio_->tx_boost ? 4096 : 0) | (pairing_ ? 8192 : 0) |
                (network_ ? 16384 + 65536 : 0) | (inbox_ ? 32768 : 0) | 131072 | 262144 |
                (link_test_ ? 524288 : 0) | (radio_ && radio_->other_networks ? 1048576 : 0) |
-               (addresses_ ? 2097152 : 0) | (resets_ ? 4194304 : 0));
+               (addresses_ ? 2097152 : 0) | (resets_ ? 4194304 : 0) |
+               (messages_ && radio_ ? 8388608 : 0));
     number(reply.fields[p::kWelcomeMaxPayload], p::kMaxPayload);
     number(reply.fields[p::kWelcomeReceiptCapacity], Configuration::kReceiptCapacity);
     number(reply.fields[p::kWelcomeOwnerCapacity], Configuration::kOwnerCapacity);
@@ -574,7 +575,8 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
       result = messages_->submit(owner_, id, request.fields[p::kSubmitChannel].number, destination,
                                  request.fields[p::kSubmitPart].number,
                                  request.fields[p::kSubmitCount].number, bytes.data(),
-                                 data.length / 2, now_, request.fields[p::kSubmitOpen].number == 1);
+                                 data.length / 2, now_, request.fields[p::kSubmitOpen].number == 1,
+                                 request.fields[p::kSubmitTrace].number == 1);
     }
     reply.type = p::MessageType::MessageStatus;
     set(reply.fields[p::kMessageStatusLink], link_);
@@ -588,6 +590,10 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
       set(reply.fields[p::kMessageStatusReason], result.reason);
     if (result.route)
       number(reply.fields[p::kMessageStatusRoute], result.route);
+    if (result.path_key.length)
+      set(reply.fields[p::kMessageStatusPathKey], result.path_key);
+    if (result.path.length)
+      set(reply.fields[p::kMessageStatusPath], result.path);
     return true;
   }
   if (request.type != p::MessageType::Sync && request.type != p::MessageType::Configure &&
