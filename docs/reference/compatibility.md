@@ -31,6 +31,7 @@ versions a build can read (see [Persistence](persistence.md)).
 | `v0.11.1` | 1–8 | The LED defaults off, and record 8 now means on. A `v0.11.0` board with the LED on and no record 8 reads as off |
 | `v0.13.0` | 1–9 | **Breaking.** Boards move to the Long range preset once and cannot hear boards on earlier firmware (D66). Record 9. Adds the preset choice (feature bit 18) and link tests (bit 19). Update the apps before the boards: an older app shows no radio settings on a Long range board |
 | `v0.14.0` | 1–10 | **Breaking.** `radioVersion` 3 replaces version 2 (D77), so update every radio together, and the apps first. A team has to be added to each radio again; Open mode is kept. Adds `addressLoad` and `addressStatus` (feature bit 21), `deviceReset` and `deviceResetStatus` (bit 22), `open` on `submit` and `cover` on `networkFill`. Also adds `otherNetworks` (bit 20) in record 10, and `time` on `sync` (D75). Long range frames start with a longer preamble |
+| `v0.15.0` | 1–10 | **Breaking for private messages.** Direct messages with a hidden header, and their acknowledgments, carry a route note (D85) that `v0.14.0` drops, so update every radio together. Public, private channels and teams still work with `v0.14.0`. Settings are kept. Adds optional `route` to `messageStatus`, which older apps ignore |
 
 ## Rules
 

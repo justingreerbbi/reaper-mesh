@@ -2,7 +2,7 @@
 
 This is a Reaper protocol, not Meshtastic interoperability. A radio transmits only after its antenna, board and regional profile checks pass and a network is chosen; simulation cannot establish legal operation or RF reliability.
 
-Version 3 ([D77](../contributing/decisions.md#d77-radio-format-that-hides-who-and-where)) builds on the keys of [D50](../contributing/decisions.md#d50-trusted-device-security-model) and replaces version 2 outright (D42), so every radio must be updated together. The format has had no independent security review.
+Version 3 ([D77](../contributing/decisions.md#d77-radio-format-that-hides-who-and-where)) builds on the keys of [D50](../contributing/decisions.md#d50-trusted-device-security-model) and replaces version 2 outright (D42). [D85](../contributing/decisions.md#d85-learned-routes) added [route notes](#route-notes) in `v0.15.0`, which `v0.14.0` can't read. Both times every radio must be updated together. The format has had no independent security review.
 
 ## Which keys a radio holds
 
@@ -21,7 +21,7 @@ All multibyte integers are unsigned little endian. Unknown versions are rejected
 
 | Offset | Bytes | Protected by | Meaning |
 | --- | --- | --- | --- |
-| 0 | 1 | Relay tag | Version `3` in the low four bits. The high four bits are flags: bit 4 marks a [network frame](#network-frames), and the others must be zero |
+| 0 | 1 | Relay tag | Version `3` in the low four bits. The high four bits are flags: bit 4 marks a [network frame](#network-frames), bit 5 a frame with a [route note](#route-notes), and the others must be zero |
 | 1 | 1 | Relay tag, except hops | Remaining hops in bits 0–2, hop limit in bits 4–6, other bits zero; hops may not exceed the limit |
 | 2 | 8 | Relay tag | Random nonce, unique per frame |
 | 10 | 4 | Relay tag | Epoch (2 bytes) and two zero bytes, [covered](#the-covered-epoch) so only this network's radios can read them |
@@ -30,8 +30,9 @@ All multibyte integers are unsigned little endian. Unknown versions are rejected
 | 46+N | 8 | Relay tag | Team tag |
 | 54+N | 4 | Itself | Relay tag |
 
-An outsider sees the version, the hop count, the length and random bytes. Nothing in a frame says which network it
-belongs to, who sent it, who it is for or what it is.
+An outsider sees the first byte, the hop count, the length and random bytes. Nothing in a frame says which network it
+belongs to, who sent it or who it is for. The first byte does show a private message between two people or its answer
+([what a route gives away](#what-a-route-gives-away)).
 
 ### Packet header
 
@@ -66,7 +67,8 @@ private channel, and for two people whose apps know each other, the packet has k
 | … | M | Sealed: body, padded with zeros to a multiple of 16 bytes |
 | … | 8 | Hidden tag |
 
-The team tag and relay tag follow as before. The overhead is 49 bytes between two people and 57 on a channel.
+The team tag and relay tag follow as before. The overhead is 57 bytes on a channel. Between two people it is 49, plus a
+[route note](#route-notes) of 4 or 12 bytes.
 
 | Hidden header field | Bytes | Meaning |
 | --- | --- | --- |
@@ -125,6 +127,31 @@ else. If the two bytes after the epoch aren't zero, the frame is another network
 **Receiving.** A radio checks the layout, then the covered epoch and the relay tag. A radio holding only the relay key stops there and may forward the frame, decrementing hops. A radio holding the team key then authenticates and decrypts, and validates every field before publishing any of it. A valid relay tag proves only that the sender holds the relay key, so a stolen relay can get junk forwarded but cannot produce a frame that passes the team tag.
 
 Field rules: a nonzero sender that is not broadcast, a nonzero destination, a nonzero boot counter and sequence, consistent fragment fields, ACKs with no body and a unicast destination, and controls on channel 0 in a single fragment. Parsers reject trailing data and impossible lengths, and no allocation is driven by untrusted values.
+
+## Route notes
+
+A frame whose first byte is `0x23` has a route note between the clear bytes and the encrypted packet, which then starts
+4 or 12 bytes later. Only [hidden packets](#hidden-packets) between two people have one, and only messages and their ACKs.
+A radio drops a frame with a note on anything else. [Learned routes](#learned-routes) says how the notes are used.
+
+| Note field | Bytes | Meaning |
+| --- | --- | --- |
+| Kind | 1 | Low four bits: 1 learn, 2 follow, 3 answer. High four bits: the radios that have joined so far, 0–7, in an answer only |
+| Label | 3 | Learn: the mark of the radio that sent this copy. Answer: the mark of the radio it names. Follow: shows which route |
+| Route key | 8 | In an answer only |
+
+- **Mask.** The note is XORed with the first bytes of HMAC-SHA-256 over `reaper-v3 route note` and the frame nonce, keyed
+  with the relay tag key. Any radio of the network can read and replace it, relay-only radios included.
+- **Tags.** The relay tag covers the note, and a radio that changes the note makes a new one. The team tag does not cover
+  it, because relays have to change it. The rest of the packet is protected as before.
+- **Mark.** The first 3 bytes of HMAC-SHA-256 over `reaper-v3 route mark` and the frame nonce, keyed with the radio's own
+  random seed. It is new for every frame and means nothing to any other radio.
+- **Route key.** The first 8 bytes of HMAC-SHA-256 over `reaper-v3 route key` and the nonce of the ACK, keyed with the find
+  key of the two people. Both can work it out, so the sender refuses an answer whose key was changed.
+- **Follow label.** The first 3 bytes of HMAC-SHA-256 over `reaper-v3 follow` and the frame nonce, keyed with the route key.
+  It is different in every frame, and only radios holding the route key can recognize it.
+
+A mark or follow label that comes out as 0 is written as 1.
 
 ## Epochs
 
@@ -187,6 +214,60 @@ A relay forwards the frame's exact bytes apart from the hop count, so it needs n
 The fixed-buffer codec and serialized Mesh core are implemented and host-tested. Eight outgoing records, nine places for incoming messages, a list of 64 finished messages, sixteen forwarding slots, marks for the last 1,024 frames and the newest messages of 64 team senders bound memory. Local boot/sequence high-water suppression protects outgoing receipt reclamation. Reassembly expires at 20 seconds, and outgoing work at 60 seconds. [Incoming messages](#incoming-messages) says who gets a place. Saturation drops traffic without false ACKs. Relays decrement hops and use bounded 10–100 ms jitter. Origins make at most three fragment rounds separated by four seconds, each with a new nonce. These times are for the Fast preset; Long range uses longer ones ([presets](radio-configuration.md#presets)), such as 180 seconds for outgoing work. Within a round, an origin waits after each fragment so relays can forward it before the next one arrives, since a radio cannot listen while it sends: 2T + 150 ms with a hop limit of 1 and 3T + 250 ms with a hop limit of 2 or more, where T is the fragment's airtime (about 86 ms for a full fragment on US915_LAB1). Hop limit 0 waits nothing. A 1,024-byte message's round takes about 4 seconds. Transport completion and destination ACK are distinct, including ACK-before-completion and exact-deadline races.
 
 Deterministic simulations execute this actual C++ core and byte codec for line/hidden-link and triangle topologies, half-duplex radios with real airtime and collisions, relay-only radios, outsider and relay-key-forgery frames, loss, duplication, reordering, lost ACK return paths, hop exhaustion, bounded queues, conflicts, and ACK/expiry races. These are not RF evidence. Physical multi-node qualification remains pending.
+
+### Learned routes
+
+Two people who write to each other privately learn the best route between them (D85). Everything else is passed on by
+every radio in reach: Public, private channels, and messages with an open header.
+
+1. **Learn.** With no route, the message goes to everyone with a learn note. Each radio that passes it on remembers the mark
+   it heard, and puts its own in.
+2. **Answer.** The recipient's radio answers the first copy it hears, and names that copy's mark. The radio with that mark
+   joins the route: it keeps the route key, adds one to the count, names the mark it had heard the message from, and passes
+   the answer on at once. Other radios pass the answer on unchanged, so it gets through even where the way back differs. A
+   radio that is named joins even if it already passed on another copy.
+3. **Follow.** Once the answer is back, messages and their ACKs carry a follow note. Only radios that hold the route key
+   pass them on. The recipient's radio starts using the route for its own messages after it hears one arrive on it.
+
+- **Best** means the first copy to arrive, which is the fastest way at that moment. A frame heard less than 5 dB above the
+  weakest the setting allows never becomes part of a route. The floor is −7.5 dB at spreading factor 7, and 2.5 dB less for
+  each step up. A radio whose first copy was that weak uses a better one, if it comes from a radio no farther from the sender.
+- **Straight there.** If the two hear each other directly, the route has no radios in it, and nobody repeats the message.
+  A long message then needs no pause between its pieces.
+- **When it fails.** A message tries a route for one round. Without an ACK the route is dropped, and the message gets its three
+  ordinary rounds through everyone. That person's messages then go through everyone for 60 seconds. The time doubles with each
+  failure in a row, up to 15 minutes.
+- **Age.** A route is used for 15 minutes, then learned again. Radios on it keep the key for 20 minutes.
+- **Memory.** A radio keeps routes to 16 people, its place on 32 routes of others, and 64 marks to follow back. All of it is in
+  RAM, and is forgotten after a restart or a change of the radio's settings.
+
+`messageStatus` tells the app when a message followed a route, and through how many radios
+([Messages](protocol.md#typed-payload-draft-v1)).
+
+#### What a route gives away
+
+No note names a radio or a person, and a route covers only messages whose header is already hidden. What is left:
+
+- **To anyone listening:** the first byte and length show that a frame is a private message or its ACK. Comparing the
+  copies that different radios send shows whether it is learning or following a route, and which radios are sending.
+- **To someone with the relay key,** which in Open mode is everyone: hearing an answer gives them the route key. Until the route is
+  replaced, at most 15 minutes later, they can tell that later messages belong to the same pair, and which radios nearby carry
+  them. They can't tell who the two are, or what is written.
+- **Disturbing it.** In Open mode anyone can change a note or make a radio join a route that leads nowhere. That costs one round,
+  and then the message goes through everyone.
+
+#### What has been tested
+
+The C++ core and codec run in a simulation of half-duplex radios with real airtime, a channel check and collisions
+(`firmware/tests/route_test.cpp`). In networks of 40 radios in random places, with ten pairs writing in turn:
+
+| Setting | Messages | Arrived, routes off | Arrived, routes on | Time each, off and on | Time on air, off and on |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fast, 8 networks | 640 | 591 | 619 | 1.7 s, 0.8 s | 1,453 s, 581 s |
+| Long range, 6 networks | 240 | 195 | 213 | 8.4 s, 8.3 s | 7,097 s, 6,401 s |
+
+On Long range only 44 of 240 messages followed a route. Its frames are so long that the answers which make a route often collide
+in a network this full. These are simulations, not radio evidence. No learned route has been used between real radios.
 
 ### Recorded frames
 

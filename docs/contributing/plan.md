@@ -105,7 +105,8 @@ The exact contract is in [Protocol](../reference/protocol.md) and
 - Radio packets carry network/protocol identity, origin and message ID, destination or channel,
   hop budget and fragment metadata. All metadata is validated before allocating memory.
 - Forwarding is bounded managed flooding: randomized forwarding delay, duplicate suppression, hop
-  limit, queue limits, expiry and airtime scheduling.
+  limit, queue limits, expiry and airtime scheduling. Private messages between two people learn a route
+  and fall back to flooding (D85).
 - A unicast destination ACK means the destination fully reassembled and accepted the message, not
   that a person read it. Broadcasts have no all-recipient guarantee, and nodes never ACK every
   broadcast.

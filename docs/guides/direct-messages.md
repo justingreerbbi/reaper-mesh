@@ -21,6 +21,7 @@ The steps are the same in the phone app and the web app.
 | **Waiting for Sam's key** | Your message hasn't left your app yet. See [below](#waiting-for-a-key) |
 | **Reached their radio** | Sam's radio has the whole message |
 | **Delivered** | Sam's app has opened it. It doesn't mean Sam has read it |
+| **learned route** | Added to the two above when it went only through the radios it needed. [How that works](range.md#it-learns-the-best-route) |
 | **Sent, but not confirmed** | Your radio sent it, and no answer came. Sam may be out of range. **Send again** makes a new message |
 
 ## Waiting for a key

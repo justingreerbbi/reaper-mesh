@@ -7,7 +7,8 @@ Everything Reaper Mesh can do, where to find it, and how well it has been tested
 - ✅ **Real radios:** it worked on real hardware.
 - 🧪 **Not yet:** it is built and passes tests on a computer, but it hasn't been fully tried on real radios.
 
-Version 0.14.0 changed the radio format, and only two boards, the Heltec V4 and the T-Beam, have run it. Features marked
+Version 0.14.0 changed the radio format, and only two boards, the Heltec V4 and the T-Beam, have run it. No board has run
+0.15.0, which adds learned routes, yet. Features marked
 ✅ worked on real radios in some version, not all of them in this one. [Status](status.md) has the exact evidence.
 
 ## Messages
@@ -30,6 +31,7 @@ Version 0.14.0 changed the radio format, and only two boards, the Heltec V4 and 
 | Feature | What it does | Tested | Learn more |
 | --- | --- | :---: | --- |
 | Relaying | Passes messages on through up to 3 other radios | ✅ on a desk, before 0.14.0 | [Get more range](../guides/range.md) |
+| Learns the best route | Private messages between two people go only through the radios they need | 🧪 | [Get more range](../guides/range.md#it-learns-the-best-route) |
 | Long range and Fast | Two settings: reach farther, or send faster | ✅ | [Get more range](../guides/range.md) |
 | Transmit power | Low, medium or high, with Boost on the T-Beam | ✅ | [Hardware](../guides/hardware.md#transmit-power) |
 | Team networks | A private radio network that outsiders can't read, use or relay | ✅ on a desk, before 0.14.0 | [Set up a team](../guides/teams.md) |

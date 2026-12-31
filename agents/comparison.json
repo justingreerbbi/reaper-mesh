@@ -1,6 +1,6 @@
 {
   "checked": "December 30, 2026",
-  "versions": "Reaper Mesh 0.14.0, Meshtastic 2.8.4 and MeshCore 1.19.0",
+  "versions": "Reaper Mesh 0.15.0, Meshtastic 2.8.4 and MeshCore 1.19.0",
   "groups": [
     {
       "name": "Messages",
@@ -110,10 +110,10 @@
         },
         {
           "feature": "Learns the best route",
-          "reaper": false,
+          "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "Reaper Mesh floods every message, which wastes airtime in a big network. The others learn a route for private messages."
+          "note": "All three do this for private messages only. Reaper Mesh has only done it in simulation, not yet between real radios."
         },
         {
           "feature": "Special mode for fixed repeaters",
@@ -350,7 +350,7 @@
           "reaper": false,
           "meshtastic": true,
           "meshcore": true,
-          "note": "Reaper Mesh runs on six. Only two of them have run 0.14.0 on real hardware."
+          "note": "Reaper Mesh runs on six. Only two of them have run 0.14.0 on real hardware, and none has run 0.15.0 yet."
         },
         {
           "feature": "Update the radio without a cable",

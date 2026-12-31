@@ -743,6 +743,31 @@ can answer a message with one of six emoji. The apps do all of it (D41), so no r
 
 Details: [Reactions](../reference/messaging.md#reactions).
 
+### D85. Learned routes
+Dec 31 · **Adopted**. Owner request: Reaper Mesh should learn the best route, as Meshtastic and MeshCore do. The details are
+Claude's choices. Until now every radio in reach passed on every message.
+
+- **Only private messages between two people.** Their header is hidden, so a route can't be tied to a name. Public and channels
+  are for everyone, so they still go through every radio. So does a first message, whose header is open.
+- **No list of radios in the message.** The other two put IDs or short hashes of radios in a frame. That would show an outsider who
+  sits between two people, and D77 had just removed such marks. Here each radio knows only that it is on a route, by a key
+  that changes with every route.
+- **Relays stay simple.** A relay-only radio can be part of a route. It needs no new key.
+- **A route may fail, a message shouldn't.** One round on the route, then all three ordinary rounds. So a wrong or old route costs
+  time and never a chance to arrive.
+- **The fastest way, without weak links.** The first copy wins, because it comes from the shortest and least busy way. A signal
+  close to the limit is left out, since it would work once and then fail.
+- **Short-lived and in memory only.** 15 minutes, because people move. A lost radio shows nothing about old routes.
+- **Why firmware.** A relay has to decide within milliseconds, often with no app attached (D41).
+- **Breaking,** as the owner allows before core v1 (D42, D74): `v0.14.0` drops these frames.
+
+What it costs: in Open mode a stranger nearby can tell for up to 15 minutes that some messages belong together, though not whose they
+are. Not chosen: hiding that too, with a public-key operation in every relay, which is slow on these boards and makes each
+answer longer. Also not chosen: no routes in Open mode, which is where most radios are.
+
+It has only run in simulation, and new radio features were meant to wait for field tests ([D37](#d37-field-qualification-before-new-portal-features)).
+Details: [Learned routes](../reference/radio-protocol.md#learned-routes).
+
 ### D74. Encryption assumes a new system
 Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not
 support older apps, older keys or older encrypted data. It applies D42 to the apps' encryption, and ends at

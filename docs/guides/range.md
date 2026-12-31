@@ -35,6 +35,18 @@ pass through the one in between.
 
 Relaying has been tested with three radios on a desk, not yet with radios far apart.
 
+### It learns the best route
+
+You don't have to set anything up. The first private message to someone goes through every radio in reach, and finds the way.
+The next ones go only through the radios they need. That leaves more room on the air for everyone.
+
+- To see it, tap a private message you sent. It says **learned route**, and whether it went straight there or through other radios.
+- If a radio on the way is switched off or moves, the message goes through every radio again. It can take a few seconds longer.
+- A route is learned again after 15 minutes, because people move.
+- Public and private channels always go through every radio.
+
+Every radio needs firmware `v0.15.0`. This has been tested in simulation, not yet between real radios.
+
 ## Measure it
 
 The field test shows where your radio still gets an answer.

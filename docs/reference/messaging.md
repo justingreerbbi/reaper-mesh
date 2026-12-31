@@ -139,14 +139,15 @@ Calculated airtime for one frame, from the firmware's own formula and not measur
 | Public, 40 characters | 98 | 517 ms | 42 ms |
 | Public, 40 characters, signed | 171 | 804 ms | 69 ms |
 | Private channel, 40 characters | 217 | 968 ms | 86 ms |
-| Direct message, 40 characters | 161 | 763 ms | 65 ms |
-| Receipt for one message | 129 | 640 ms | 54 ms |
+| Direct message, 40 characters | 165 | 763 ms | 67 ms |
+| Receipt for one message | 133 | 661 ms | 56 ms |
 | Key request or answer | 95 | 517 ms | 41 ms |
-| Radio acknowledgment, hidden | 49 | 333 ms | 24 ms |
+| Radio acknowledgment, hidden, on a learned route | 53 | 354 ms | 26 ms |
+| Radio acknowledgment, hidden, that makes a route | 61 | 395 ms | 29 ms |
 | Radio acknowledgment, open header | 58 | 374 ms | 28 ms |
-| Private location to a person | 145 | 701 ms | 59 ms |
+| Private location to a person | 149 | 722 ms | 62 ms |
 | Private location to a channel | 201 | 906 ms | 79 ms |
-| Reaction to a direct message | 129 | 640 ms | 54 ms |
+| Reaction to a direct message | 133 | 661 ms | 56 ms |
 | Reaction on a private channel | 185 | 845 ms | 74 ms |
 | Reaction on Public | 76 | 435 ms | 35 ms |
 | Reaction on Public, signed | 140 | 681 ms | 58 ms |

@@ -22,6 +22,17 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+## v0.15.0 — December 31, 2026
+
+- **Breaking:** private messages between two people now learn the best route (D85). The first one is passed on by every
+  radio in reach, as before, and finds the way. The next ones are passed on only by the radios along that way. If one
+  stops answering, the message goes out through everyone again. **Update every radio together**, because radios on
+  `v0.14.0` or earlier can't hear these messages. Nothing has to be set up again.
+- **Added:** tap a sent private message to see whether it followed a learned route, and through how many radios.
+- **Tested in simulation only.** With 40 made-up radios on Fast, more messages arrived (619 of 640 instead of 591), in
+  about half the time, with 60% less time on air. On Long range the gain was small. No learned route has been tried
+  between real radios.
+- **Not included:** Public, private channels and a first message to someone new still go through every radio.
 - **Added:** reactions (D84). Answer a message with 👍 👎 ❤️ 😂 ‼️ or ❓ in the web, desktop and phone apps. On private
   channels and in direct messages they are encrypted like the message. They need no new firmware, but everyone needs an
   updated app: an older one lists a reaction as a message it can't read. Tested on a computer only, not between real radios.

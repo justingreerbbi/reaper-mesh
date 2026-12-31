@@ -52,7 +52,7 @@ The payload begins with one byte for payload version (`01`) and one for message 
 | 10 query | link, boot, id | Read-only lookup of a retained command result |
 | 11 error | link, boot, code | Explicit logical-session failure |
 | 12 submit | link, boot, id, channel, destination, part, count, data | Bounded message chunk upload |
-| 13 messageStatus | link, boot, id, state, received, messageId?, reason? | Queue/delivery state and received bitmap |
+| 13 messageStatus | link, boot, id, state, received, messageId?, reason?, route? | Queue/delivery state and received bitmap. `route` is there when an acknowledged message followed a [learned route](radio-protocol.md#learned-routes): 1, plus the number of radios it went through |
 | 14 messageQuery | link, boot, id | Read-only message recovery |
 
 The hello additionally appends optional field 4 `owner` (agent incarnation). Welcome appends optional metadata at tags 6–18, preserving all original required fields. Older v1 peers can still exchange snapshots, but cannot configure through the new agent without the complete safety metadata.

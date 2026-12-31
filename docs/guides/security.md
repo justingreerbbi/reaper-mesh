@@ -39,6 +39,8 @@ receiver:
 | **Private channel:** the words, who writes, which channel | No | No | No |
 | **Direct message:** the words | No | No | No |
 | **Direct message:** who writes to whom | No | Only the first ones, until you have each other's key | The same |
+| **Direct message:** that a frame is one, or its answer | Yes | Yes | Yes |
+| **Direct message:** that several belong to the same two people, without knowing who | No | Yes, for up to 15 minutes, if they hear the route being learned | The same |
 
 Your radio's ID is a random number (D78). It says nothing about the hardware, and you can change it
 ([New ID or erase](#new-id-or-erase-a-radio)).
@@ -191,6 +193,8 @@ because those keys are only in the apps.
 - **Being on the air shows.** Anyone can tell that a radio is sending, when and for how long, and with the right
   equipment where it is. Message lengths are only rounded. In Open mode the first messages between two people name
   both radios, and discovery and announced positions are readable by anyone in range.
+- **Learned routes leave a trace** (D85). Your private messages go through a few chosen radios, so someone who listens in
+  several places can see which radios are passing something on. Nothing says who it is from or for.
 - **Open mode can be disturbed.** Anyone can send made-up names, positions and Public messages there, or start a
   conversation as someone new. They can't write on your private channels, or confirm your messages in someone's
   place once your apps have each other's keys. Nothing stops someone from jamming the radio.

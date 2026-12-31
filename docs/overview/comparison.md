@@ -25,7 +25,7 @@ is wrong or out of date, please [tell us](https://github.com/justingreerbbi/reap
 
 <!-- comparison:start, written by tools/comparison.ts from agents/comparison.json -->
 
-Checked on December 30, 2026, for Reaper Mesh 0.14.0, Meshtastic 2.8.4 and MeshCore 1.19.0.
+Checked on December 30, 2026, for Reaper Mesh 0.15.0, Meshtastic 2.8.4 and MeshCore 1.19.0.
 
 ### Messages
 
@@ -50,7 +50,7 @@ Checked on December 30, 2026, for Reaper Mesh 0.14.0, Meshtastic 2.8.4 and MeshC
 | --- | :---: | :---: | :---: | --- |
 | **Passes messages on through other radios** | ✅ | ✅ | ✅ | Reaper Mesh has only done this with three radios on a desk. The other two run in large networks. |
 | **More than 7 hops** | ❌ | ❌ | ✅ | Reaper Mesh uses 3, with no setting for it. Meshtastic allows up to 7, and MeshCore up to 64. |
-| **Learns the best route** | ❌ | ✅ | ✅ | Reaper Mesh floods every message, which wastes airtime in a big network. The others learn a route for private messages. |
+| **Learns the best route** | ✅ | ✅ | ✅ | All three do this for private messages only. Reaper Mesh has only done it in simulation, not yet between real radios. |
 | **Special mode for fixed repeaters** | ❌ | ✅ | ✅ | In Reaper Mesh, relaying is one switch and works the same on every radio. |
 | **See the route a message takes** | ❌ | ✅ | ✅ | Meshtastic has traceroute, and MeshCore has path tracing. |
 | **Tools to test your range** | ✅ | ✅ | ✅ | Reaper Mesh has a field test with a map. Meshtastic has a range test. MeshCore has pings and traces. |
@@ -101,7 +101,7 @@ Checked on December 30, 2026, for Reaper Mesh 0.14.0, Meshtastic 2.8.4 and MeshC
 | Feature | Reaper Mesh | Meshtastic | MeshCore | In plain words |
 | --- | :---: | :---: | :---: | --- |
 | **Install from a web page** | ✅ | ✅ | ✅ | Plug in the radio and pick it in the browser. |
-| **Runs on dozens of boards** | ❌ | ✅ | ✅ | Reaper Mesh runs on six. Only two of them have run 0.14.0 on real hardware. |
+| **Runs on dozens of boards** | ❌ | ✅ | ✅ | Reaper Mesh runs on six. Only two of them have run 0.14.0 on real hardware, and none has run 0.15.0 yet. |
 | **Update the radio without a cable** | ❌ | ✅ | ✅ | Reaper Mesh needs USB for every update. |
 | **Change a distant radio over the air** | ❌ | ✅ | ✅ | Reaper Mesh needs USB or Bluetooth next to the radio. |
 | **Saves battery by sleeping** | ❌ | ✅ | ✅ | Reaper Mesh radios stay awake, so batteries run down faster. MeshCore documents this for repeaters. |
