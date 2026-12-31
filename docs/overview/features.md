@@ -45,6 +45,7 @@ Version 0.14.0 changed the radio format, and only two boards, the Heltec V4 and 
 | Feature | What it does | Tested | Learn more |
 | --- | --- | :---: | --- |
 | Map | Shows people, points and areas, with three kinds of map | ✅ | [Use the map](../guides/map.md) |
+| Offline maps | Downloads an area ahead of time: streets worldwide, topo and satellite in the US | 🧪 | [Use the map](../guides/map.md#before-you-lose-signal) |
 | Points, areas and measuring | Marks places, and shows distance and direction | 🧪 | [Use the map](../guides/map.md#mark-and-measure) |
 | Sharing map items | Sends a point or area in a chat. The other person accepts it first | 🧪 | [Use the map](../guides/map.md#share-a-point-or-area) |
 | Share my location | Sends your place, encrypted, to people you choose | 🧪 | [Share your location](../guides/sharing-location.md) |

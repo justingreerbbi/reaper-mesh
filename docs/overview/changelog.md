@@ -22,6 +22,15 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Added:** download a map area and use it without internet, in the web, desktop and phone apps (D87). **Map layers**,
+  **Download this area**. Streets work worldwide, topo and satellite in the United States. You see the size first, and can pause it,
+  rename it and delete it.
+- **Added:** a browser that has opened the web app once can open it again without internet.
+- **Erase everything** also deletes downloaded maps. They are not encrypted.
+- **No firmware change.** Radios don't need an update for this.
+- **Tested on a computer:** real downloads in Chrome and in the iOS simulator, then used with the internet cut off and the app
+  opened again. **Not tested:** a real phone, Android, Safari, Firefox, the desktop app itself, or in the field.
+
 ## v0.16.0 — December 31, 2026
 
 - **Added:** see the route a private message took, such as **You → Relay Ridge → Alpha 1** (D86). Turn it on under **Device**,

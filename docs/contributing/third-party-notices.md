@@ -40,6 +40,17 @@ Firmware uses pinned ESP-IDF v5.5.4. Preserve its Apache-2.0 license and applica
 
 The field portal bundles Leaflet 1.9.4 (BSD-2-Clause) for the interactive position map. Preserve Leaflet copyright and license notices when redistributing the web agent build. Map tiles are loaded at runtime from Esri’s publicly reachable Dark, Topo and Satellite services; the agent remains usable when tiles cannot load. Leaflet does not select a license for Reaper Mesh.
 
+Downloaded street maps are drawn by MapLibre GL JS 6.23.1 (BSD-3-Clause, with notices for the code it includes in its `LICENSE.txt`) inside Leaflet, through `@maplibre/maplibre-gl-leaflet` 0.1.4 (ISC License). Both are bundled in the web agent build. Preserve their notices when redistributing it.
+
+## Downloaded maps
+
+Map data is not part of Reaper Mesh. The apps download it when a person asks, and show its credit on the map (D87):
+
+- **Streets:** [OpenFreeMap](https://openfreemap.org) tiles, in the [OpenMapTiles](https://openmaptiles.org) schema, with data from [OpenStreetMap](https://www.openstreetmap.org/copyright) (Open Database License). The credit is "OpenFreeMap © OpenMapTiles Data from OpenStreetMap". Its [terms](https://openfreemap.org/tos/) limit one download to 3,000 tiles, 50 MB and four requests at a time.
+- **Topo and Satellite:** USGS The National Map, in the public domain. The credit is "U.S. Geological Survey, National Geospatial Program".
+
+The phone app also bundles Noto Sans (SIL Open Font License 1.1) for the place names on saved street maps. Its license is beside the font in that repository.
+
 ## Web agent encryption library
 
 The web agent bundles libsodium.js (`libsodium-wrappers-sumo` 0.8.4, ISC License) for channel encryption and PIN key derivation. Preserve its copyright and license notice when redistributing the web agent build.

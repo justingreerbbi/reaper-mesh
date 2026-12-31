@@ -73,7 +73,8 @@ those web views lack.
 
 The page can only call the five serial commands, `keep_awake`, `hold_page`, `leave_anyway`, the notification plugin's
 permission and notify commands, and Tauri's core channel features (`capabilities/default.json`), and its content security
-policy allows scripts only from the app itself, plus the map's tile server for images.
+policy allows scripts only from the app itself, map images from Esri, and map downloads from OpenFreeMap and the US Geological
+Survey. Requests name the app and its version, as OpenFreeMap asks.
 
 ## Build it yourself
 

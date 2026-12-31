@@ -11,7 +11,9 @@ This product includes third-party software:
 - Semtech LR11xx driver (SWDR001) 3.0.0 (Clear BSD License), vendored
   unmodified in firmware/components/reaper_radio/lr11xx/. Its license is in
   LICENSE.txt in that directory.
-- Leaflet 1.9.4 (BSD-2-Clause), bundled in the web agent build.
+- Leaflet 1.9.4 (BSD-2-Clause), MapLibre GL JS 6.23.1 (BSD-3-Clause) and
+  @maplibre/maplibre-gl-leaflet 0.1.4 (ISC License), bundled in the web agent
+  build.
 - libsodium.js / libsodium-wrappers-sumo 0.8.4 (ISC License), bundled in the
   web agent build.
 - qrcode-generator 2.0.4 (MIT License), jsQR 1.4.0 (Apache License 2.0), Lucide

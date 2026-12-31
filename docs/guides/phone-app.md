@@ -114,9 +114,9 @@ Anyone who receives your location can keep it after you stop. [Share your locati
 
 ## Maps without internet
 
-Look over the area you need while you are still online, at the zoom levels you will use. The app keeps up to 512 MB of
-what you have viewed. Messages, positions and your saved points work without the map pictures. See
-[Use the map](map.md).
+While you are still online, open **Map layers** and choose **Download this area**. Streets work worldwide, and Topo and Satellite in
+the United States. Without internet, the map switches to your saved areas by itself. Messages, positions and your saved points work
+without any map. See [Use the map](map.md#before-you-lose-signal).
 
 ## Using one radio with a phone and a computer
 

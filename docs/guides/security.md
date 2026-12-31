@@ -154,9 +154,9 @@ radio with a phone and a browser.
   digits. Then keys, private messages and places (the map, recorded tracks, field tests and where people were heard) are
   encrypted at rest (D82), and connecting, reloading or **Lock app** asks for the PIN, and so does opening the web portal
   without a device. Five wrong tries start a 30-second cooldown, growing to five minutes. There is no recovery if you
-  forget it.
+  forget it. Downloaded map areas are not encrypted, and show which places you chose.
 - **Erase everything in this browser** (type `WIPE` to confirm, also reachable from the lock
-  screen) removes all Reaper Mesh keys, messages, settings and journals from this browser. It
+  screen) removes all Reaper Mesh keys, messages, settings, journals and downloaded maps from this browser. It
   does not erase the board's settings or inbox, other browsers, or exported files. Messages
   still on the board may download again on reconnect. If the page closes before the web portal has
   finished, it finishes the next time it opens.

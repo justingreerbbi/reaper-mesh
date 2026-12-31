@@ -134,9 +134,11 @@ your own `RMPRIV1` private key. See [Security and privacy](security.md).
 ## Map
 
 The map fills the tab with tools floating over it. Tiles load from Esri's Dark, Topo and
-Satellite services; if they fail offline, nodes and messages keep working.
+Satellite services. Areas you [downloaded](map.md#before-you-lose-signal) take their place when there is no internet, and
+nodes and messages keep working without any map. A browser that has opened the published portal once can open it again
+without internet.
 
-- **Left column:** drop a point at the crosshair, measure, draw an area, layers, saved items,
+- **Left column:** drop a point at the crosshair, measure, draw an area, layers and map downloads, saved items,
   track. **Right column:** zoom, follow my position, fit everything, full screen (Escape leaves).
 - **Readout:** the crosshair's coordinate in MGRS or decimal degrees. Select it to switch. While
   following, it also shows heading, speed and elevation.

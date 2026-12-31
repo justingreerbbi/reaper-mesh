@@ -34,20 +34,44 @@ change the item later, share it again, and they can accept the new version.
 
 ## Before you lose signal
 
-The map pictures come from the internet. The app keeps what you have looked at, so prepare while you are online:
+The map pictures come from the internet. Download the area you need while you are online:
 
-1. Open the map over the area you need.
-2. Zoom in to the detail you will want, and move around the whole area.
-3. Do this again for each layer you will use.
+1. Move and zoom the map until you can see the whole area.
+2. Choose **Map layers**, then **Download this area**.
+3. Pick **Streets**, **Topo** or **Satellite**, or more than one, and how much detail you want. You see the size before
+   anything is downloaded.
+4. Choose **Download**. You can pause it, and it carries on by itself after you close the app or lose the connection. On a phone, keep the
+   app open until it is done.
 
-The phone app keeps up to 512 MB. There is no button to download a whole area yet. In a browser, don't count on the pictures
-being there offline.
+| Map | Where you can download it | Closest zoom |
+| --- | --- | --- |
+| **Streets** | Worldwide | Every street and trail. The app can zoom in further |
+| **Topo** | United States and its territories | Hiking trails and contour lines |
+| **Satellite** | United States and its territories | About one or two city blocks |
 
-Without the pictures, people, points, areas and distances still work.
+Each map in a download can have up to 3,000 pieces and 50 MB. If your area is too big, the app says so. Zoom in, choose less
+detail, or save it as two areas.
+
+**Map layers**, **Saved areas** lists what you have. There you can see an area on the map, rename it or delete it. Check a new
+area this way before you go: the app shows the saved map, not the one from the internet.
+
+### Without internet
+
+The map switches to your saved areas by itself and says so. If the layer you chose isn't saved there, it shows one that
+is. Dashed blue boxes show what you have saved. People, points, areas and distances work with or without a map.
+
+The phone app also keeps up to 512 MB of what you have looked at. That is separate from your saved areas.
+
+**In a browser**, open the web app once with internet, and after that it opens without it. The browser can clear saved maps when it runs
+low on space, and Safari can clear them if you don't open the web app for a week. The **Saved areas** list says if that can happen. The
+[desktop app](desktop-app.md) and the phone app don't need the internet to open.
 
 ## Good to know
 
-- The map service can see which areas you look at. It can't see your messages or who you are with.
+- The pictures you look at online come from Esri, and those can't be downloaded. Downloads come from OpenFreeMap and the US Geological
+  Survey, so a saved map looks different.
+- These services can see your internet address and which areas you look at or download. They can't see your messages or who you are with.
+- Saved maps aren't encrypted, and the app PIN doesn't hide them. They show which areas you chose. **Erase everything** deletes them.
 - Sharing between two apps over real radios hasn't been fully tested yet.
 
 Every map tool in the web app, including a USB GPS for a laptop, is in the [web portal guide](web-portal.md#map). New kinds of

@@ -67,7 +67,7 @@ Checked on December 30, 2026, for Reaper Mesh 0.16.0, Meshtastic 2.8.4 and MeshC
 | **Share a point in a chat** | ✅ | ✅ | ✅ | Meshtastic calls these waypoints. MeshCore can share a position. |
 | **Uses the GPS in the radio** | ❌ | ✅ | ✅ | Reaper Mesh uses your phone, your computer or a fixed point, even if the board has GPS. |
 | **Share your location with chosen people only** | ✅ | ✅ | ✅ | Reaper Mesh sends live updates to up to four people or private channels, but this has not been tried on real radios. Meshtastic sets it for each channel. MeshCore can send a position in a private chat. |
-| **Download a map area ahead of time** | ❌ | ✅ | ✅ | Reaper Mesh only keeps areas you have already looked at. MeshCore does this on its standalone devices, with map files on a memory card. |
+| **Download a map area ahead of time** | ✅ | ✅ | ✅ | New in Reaper Mesh, and not yet used in the field. Streets work worldwide, and topo and satellite in the United States. MeshCore does this on its standalone devices, with map files on a memory card. |
 
 ### Security and privacy
 

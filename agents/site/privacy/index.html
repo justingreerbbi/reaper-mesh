@@ -52,7 +52,7 @@
                 We don't collect any data. There are no accounts, analytics, ads or tracking, and
                 the apps don't talk to any server of ours. Your messages, contacts, map items and
                 secret keys stay on your phone or in your browser unless you send or share them. The
-                only outside service is Esri's map tiles, described below.
+                only outside services are the ones maps come from, described below.
               </p>
             </div>
           </div>
@@ -161,14 +161,26 @@
           <section id="maps">
             <h2>Maps</h2>
             <p>
-              Map tiles are downloaded from Esri's ArcGIS Online servers
-              (<code>server.arcgisonline.com</code>). Like any web server, Esri receives your IP
-              address and the map areas you view, and handles them under
-              <a href="https://www.esri.com/en-us/privacy/overview">Esri's own privacy policy</a>.
-              We do not receive this information. Tiles you have viewed are cached on your phone, up
-              to 512 MB, so the map works offline for those areas. The cache is kept outside the
-              encrypted store but under your phone's normal data protection, and it holds no
-              messages or positions from the mesh.
+              The map pictures you look at come from Esri's ArcGIS Online servers
+              (<code>server.arcgisonline.com</code>). If you download an area to use without
+              internet, streets come from OpenFreeMap (<code>tiles.openfreemap.org</code>), and topo
+              and satellite maps from the US Geological Survey
+              (<code>basemap.nationalmap.gov</code>). OpenFreeMap and the Geological Survey are only
+              asked when you open <b>Download this area</b>.
+            </p>
+            <p>
+              Like any web server, each of them receives your IP address and the map areas you view
+              or download. They handle these under their own policies:
+              <a href="https://www.esri.com/en-us/privacy/overview">Esri</a>,
+              <a href="https://openfreemap.org/privacy/">OpenFreeMap</a> and the
+              <a href="https://www.usgs.gov/privacy-policies">US Geological Survey</a>. We do not
+              receive this information.
+            </p>
+            <p>
+              Saved areas, and on your phone up to 512 MB of what you have viewed, stay on your
+              device. They are kept outside the app's encrypted storage. They hold no messages or
+              positions from the mesh, but they do show which areas you chose. Deleting an area
+              removes its map, and erasing the app's data removes all of them.
             </p>
           </section>
           <section id="website">

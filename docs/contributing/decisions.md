@@ -787,6 +787,28 @@ Not chosen: showing the strength of each hop, which costs more time on air and t
 message, which would let anyone make a network answer. Like D85, it has never run through a real relay.
 Details: [Showing the route](../reference/radio-protocol.md#showing-the-route).
 
+### D87. Offline maps
+Dec 31 · **Adopted**. Owner request, and an exception to [D37](#d37-field-qualification-before-new-portal-features). People can
+download a map area and use it without internet. The apps do all of it (D41), so no radio needs new firmware.
+
+- **Only from services that allow it.** Esri's terms don't, so its maps stay for looking at online. Streets come from
+  [OpenFreeMap](https://openfreemap.org/tos/), which allows a download a person starts of up to 3,000 tiles and 50 MB, four requests at
+  a time. Topo and Satellite come from the US Geological Survey, are in the public domain and only cover the United States. It
+  names no limit, so they get the same one.
+- **The limit is never passed quietly.** The size is worked out from a few real tiles first, and a download that turns out bigger
+  stops. Splitting a large area by itself would go against the terms, so the person chooses less.
+- **The same rules and words in every app.** `agents/web/offline-maps.ts` counts, limits, picks and draws, and is copied to the
+  phone app like the protocol code.
+- **Kept where each platform keeps large files.** IndexedDB in a browser, MapLibre's own store on a phone. Not encrypted: tiles are
+  public, but which ones are there shows where someone plans to go. Erasing local data deletes them.
+- **A street style of our own.** No icons and one bundled font, so nothing else has to be downloaded. In a browser MapLibre GL draws
+  it, and is loaded only then. Leaflet stays, because replacing it would touch every map tool.
+- **The web app opens offline** with a small service worker that keeps only its own files. It never touches the
+  installer or firmware, where an old copy could do harm.
+
+Not chosen: our own tile server, which costs money and would see where people go. Also not chosen: one map file for each region,
+which is far more than most people need, and needs hosting.
+
 ### D74. Encryption assumes a new system
 Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not
 support older apps, older keys or older encrypted data. It applies D42 to the apps' encryption, and ends at

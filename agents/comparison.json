@@ -199,10 +199,10 @@
         },
         {
           "feature": "Download a map area ahead of time",
-          "reaper": false,
+          "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "Reaper Mesh only keeps areas you have already looked at. MeshCore does this on its standalone devices, with map files on a memory card."
+          "note": "New in Reaper Mesh, and not yet used in the field. Streets work worldwide, and topo and satellite in the United States. MeshCore does this on its standalone devices, with map files on a memory card."
         }
       ]
     },

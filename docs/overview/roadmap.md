@@ -54,6 +54,8 @@ When Google Play approves the Android app, replace its "Coming soon" button on t
   (D43).
 - One coherent pass over the map tools, which still feel unfinished end to end, including
   touch drawing.
+- **More for offline maps:** hillshade, a map file you already have (such as MBTiles or PMTiles), and topo maps outside the United
+  States, once there is a source that allows it (D87).
 - Choosing between several connected boards (needs per-device journaling first).
 
 ### Security (D50 steps 3 to 7)

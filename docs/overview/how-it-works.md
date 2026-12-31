@@ -139,7 +139,7 @@ apply.
   channels when its switch is on. See
   [Public with Meshtastic and MeshCore](../guides/meshtastic-and-meshcore.md).
 - **Not a cloud product.** There is no MQTT, telemetry, Wi-Fi networking or remote
-  administration. Map tiles are the only thing the portal fetches from the internet, and
+  administration. Maps are the only thing the portal fetches from the internet, and
   messaging works without them.
 
 ## Words used in these docs
