@@ -72,7 +72,7 @@
 | [Development and CI](contributing/development.md) | Toolchain, checks, formatting and continuous integration |
 | [Commits and pull requests](contributing/commits-and-prs.md) | Commit format, signing, branch names and the pull request checklist |
 | [Architecture and standards](contributing/plan.md) | Repository layout, architecture, product requirements and test standards |
-| [Decisions](contributing/decisions.md) | Every design decision (`D1`–`D83`) and the open questions |
+| [Decisions](contributing/decisions.md) | Every design decision (`D1`–`D84`) and the open questions |
 | [Releases](contributing/releases.md) | How to cut a release and what the release workflow publishes |
 | [Adding a board](contributing/adding-a-board.md) | Everything a new board touches, and how it is qualified |
 | [Field qualification plan](contributing/field-qualification.md) | Relay, range, power-loss and soak test procedures |

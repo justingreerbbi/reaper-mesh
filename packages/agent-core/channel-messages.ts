@@ -21,6 +21,7 @@ import {
 } from '../protocol/content.ts';
 import { MAX_MESSAGE_BYTES } from '../protocol/encrypted-message.ts';
 import { hexToBytes, joinBytes, privateNode } from '../protocol/private-message.ts';
+import { openReactionFrame, parseOpenReaction } from '../protocol/reaction.ts';
 
 export interface SealPrimitives {
   random(length: number): Uint8Array;
@@ -149,10 +150,22 @@ export function signPublicMessage(sender: string, content: Content, sign: Signer
   if (message.length > MAX_MESSAGE_BYTES) throw new Error('This message is too long.');
   return message;
 }
+/** A reaction for Public (D84), signed if there is something to sign it with. */
+export const publicReaction = (
+  sender: string,
+  content: Extract<Content, { kind: 'reaction' }>,
+  sign?: Signer,
+) => (sign ? signPublicMessage(sender, content, sign) : openReactionFrame(encodeContent(content)));
+/** Reads a signed message on Public, or an open reaction there, which has no signature. */
 export function readPublicMessage(
   bytes: Uint8Array,
   sender: string,
-): { content: Content | UnknownContent; signed: Signed } | undefined {
+): { content: Content | UnknownContent; signed?: Signed } | undefined {
+  const open = parseOpenReaction(bytes);
+  if (open) {
+    const content = splitContent(open) && decodeContent(open);
+    return content?.kind === 'reaction' && privateNode(sender) ? { content } : undefined;
+  }
   const body = parseSignedPublic(bytes);
   const parts = body && splitContent(body);
   const content = parts && decodeContent(parts.content);

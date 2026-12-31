@@ -10,6 +10,7 @@
  *   3  position     the 15 bytes of an RLOC1 message (D76)
  *   4  key wanted   node ID 8: "whoever this is, show your public key" (channels only)
  *   5  my key       public key 32, signed by it (channels only)
+ *   6  reaction     message reference 8 | which one, 0 to take it back (D84, see reaction.ts)
  *
  * Inside an app, a map item and a position keep the text forms that the rest of the code reads, and
  * this is where they are changed.
@@ -20,14 +21,18 @@ import { bytesToHex, hexToBytes, joinBytes, privateNode } from './private-messag
 
 export const CONTENT_HEADER_BYTES = 5;
 export const SIGNATURE_BYTES = 64;
+/** How a reaction names its message, and what it says about it. */
+export const MESSAGE_REFERENCE_BYTES = 8;
+export const REACTION_BYTES = MESSAGE_REFERENCE_BYTES + 1;
 const SIGNED = 0x80;
-const TYPES = { words: 1, map: 2, position: 3, keyWanted: 4, myKey: 5 } as const;
+const TYPES = { words: 1, map: 2, position: 3, keyWanted: 4, myKey: 5, reaction: 6 } as const;
 
 /** `text` is as the app reads it, `writtenAt` in milliseconds. */
 export type Content = Readonly<
   | { kind: 'text'; text: string; writtenAt: number }
   | { kind: 'keyWanted'; node: string; writtenAt: number }
   | { kind: 'myKey'; publicKey: string; writtenAt: number }
+  | { kind: 'reaction'; to: string; reaction: number; writtenAt: number }
 >;
 /** From a newer app: well formed, and nothing this one knows how to read. */
 export type UnknownContent = Readonly<{ kind: 'unknown'; writtenAt: number }>;
@@ -54,6 +59,13 @@ function bodyOf(content: Content): [number, Uint8Array] {
     const key = hexToBytes(content.publicKey);
     if (key.length !== 32) throw new Error('Invalid public key');
     return [TYPES.myKey, key];
+  }
+  if (content.kind === 'reaction') {
+    const to = hexToBytes(content.to);
+    if (to.length !== MESSAGE_REFERENCE_BYTES) throw new Error('Invalid message reference');
+    if (!Number.isInteger(content.reaction) || content.reaction < 0 || content.reaction > 255)
+      throw new Error('Invalid reaction');
+    return [TYPES.reaction, joinBytes(to, new Uint8Array([content.reaction]))];
   }
   const { text } = content;
   if (!validText(text)) throw new Error('A message needs some text.');
@@ -132,6 +144,15 @@ export function decodeContent(bytes: Uint8Array): Content | UnknownContent | und
     case TYPES.myKey:
       return body.length === 32
         ? { kind: 'myKey', publicKey: bytesToHex(body), writtenAt }
+        : undefined;
+    case TYPES.reaction:
+      return body.length === REACTION_BYTES
+        ? {
+            kind: 'reaction',
+            to: bytesToHex(body.subarray(0, MESSAGE_REFERENCE_BYTES)),
+            reaction: body[MESSAGE_REFERENCE_BYTES],
+            writtenAt,
+          }
         : undefined;
     default:
       return { kind: 'unknown', writtenAt };

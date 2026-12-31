@@ -110,7 +110,7 @@ test('the envelopes both apps share are made and opened byte for byte', () => {
   const read = readPublicMessage(made, row.sender)!;
   assert.deepEqual(read.content, row.content);
   assert.ok(
-    verifySignature(crypto, bytes(alice.publicKey), read.signed.message, read.signed.signature),
+    verifySignature(crypto, bytes(alice.publicKey), read.signed!.message, read.signed!.signature),
   );
 });
 
@@ -153,7 +153,7 @@ test('another member can not pass off a message as someone else, or move one of 
   const read = open(again);
   assert.ok(typeof read !== 'string' && read.signed);
   assert.ok(
-    !verifySignature(crypto, bytes(alice.publicKey), read.signed.message, read.signed.signature),
+    !verifySignature(crypto, bytes(alice.publicKey), read.signed!.message, read.signed!.signature),
   );
 });
 
@@ -169,14 +169,19 @@ test('a changed or cut signed Public message never verifies', () => {
         !verifySignature(
           crypto,
           bytes(alice.publicKey),
-          read.signed.message,
-          read.signed.signature,
+          read.signed!.message,
+          read.signed!.signature,
         ),
     );
   }
   const moved = readPublicMessage(raw, bob.node)!;
   assert.ok(
-    !verifySignature(crypto, bytes(alice.publicKey), moved.signed.message, moved.signed.signature),
+    !verifySignature(
+      crypto,
+      bytes(alice.publicKey),
+      moved.signed!.message,
+      moved.signed!.signature,
+    ),
   );
   assert.equal(readPublicMessage(raw.slice(0, 40), row.sender), undefined);
 });

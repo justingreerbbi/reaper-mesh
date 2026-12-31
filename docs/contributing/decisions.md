@@ -725,6 +725,24 @@ app rounds before the radio gets it, so the radio can't give away more. New shar
 already shares an exact place stays exact, because that was its owner's choice. **Off** now erases the place from the
 radio, so a lost one doesn't show where it was.
 
+### D84. Reactions
+Dec 31 · **Adopted**. Owner request, and an exception to [D37](#d37-field-qualification-before-new-portal-features). People
+can answer a message with one of six emoji. The apps do all of it (D41), so no radio needs new firmware.
+
+- **As private as the message.** A reaction to a direct message or on a private channel is sealed and signed the way the
+  message was. On a channel it counts only if its signature isn't someone else's.
+- **A number, not text.** Each one has the same size, also when it is taken back, so its length says nothing. Nobody can
+  put words of their own on someone's message.
+- **It names its message by a hash** of the encrypted bytes, or of the message's ID on Public. Both ends already have it.
+- **Little airtime.** One goes out 2 seconds after it is chosen, so changing your mind is free. They go one at a time, after
+  the person's own messages. One that can't go out within a minute is given up, and only the person sends it again.
+- **Not on other networks.** One would arrive on Meshtastic and MeshCore as text without its message, so none is sent there and their
+  messages can't be reacted to.
+- **Cost.** A radio can't tell a reaction from a message. So one takes a place among the 8 it holds, and can wake its screen
+  and light. Avoiding that needs firmware, and is left until reactions have been used on real radios.
+
+Details: [Reactions](../reference/messaging.md#reactions).
+
 ### D74. Encryption assumes a new system
 Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not
 support older apps, older keys or older encrypted data. It applies D42 to the apps' encryption, and ends at

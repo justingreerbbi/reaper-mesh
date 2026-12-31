@@ -146,6 +146,10 @@ Calculated airtime for one frame, from the firmware's own formula and not measur
 | Radio acknowledgment, open header | 58 | 374 ms | 28 ms |
 | Private location to a person | 145 | 701 ms | 59 ms |
 | Private location to a channel | 201 | 906 ms | 79 ms |
+| Reaction to a direct message | 129 | 640 ms | 54 ms |
+| Reaction on a private channel | 185 | 845 ms | 74 ms |
+| Reaction on Public | 76 | 435 ms | 35 ms |
+| Reaction on Public, signed | 140 | 681 ms | 58 ms |
 
 A private channel message of up to 43 characters fits one frame. The signature is 64 bytes of it.
 
@@ -171,6 +175,7 @@ What is inside every encrypted channel message, direct message and signed Public
 | 3 Position | The 15 bytes of a [private location](#private-locations) |
 | 4 Key wanted | A node ID (8). Asks that node to show its public key. Channels only |
 | 5 My key | A public key (32), signed with it. Channels only |
+| 6 Reaction | Which message (8), then which [reaction](#reactions) (1) |
 
 A type an app doesn't know is shown as *From a newer version of Reaper Mesh*. A message is marked **Written …** when it
 says it was written more than 10 minutes before it arrived, which shows one that was held back or recorded. The time is
@@ -247,6 +252,43 @@ A stopped message has zeros for everything but its kind and time.
 
 The rules are in `packages/agent-core/private-location.ts`, and both apps read
 `packages/protocol/fixtures/private-location-v1.json`.
+
+## Reactions
+
+A reaction (D84) is the content of a direct message, of an encrypted channel message, or of a signed message on Public.
+Without signing, one on Public is `RME` and version byte `0x06`, then the content: 18 bytes that anyone can read. That
+format holds a reaction and nothing else. Apps never list, count or announce one.
+
+| Number | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Reaction | Taken back | 👍 | 👎 | ❤️ | 😂 | ‼️ | ❓ |
+
+Numbers never change meaning, and an app ignores one that it doesn't know.
+
+**Which message** is the first 8 bytes of BLAKE2b-512 over `Reaper Mesh reaction`, the message's sender (node ID, 8), and
+the whole encrypted payload as sent. On Public it is the message's ID on the radio, as text, in place of the payload.
+
+- **Newest wins.** Each person has one reaction on a message. One that isn't newer than their last is ignored, so a
+  recording changes nothing. The time always goes up, even if the sender's clock doesn't.
+- **Same conversation only.** The message has to be here, in the conversation the reaction came in, and from someone else.
+  Otherwise the reaction is dropped, also when it arrives before its message.
+- **Signed on a channel.** One without a signature, or with someone else's, doesn't count. An app that can't sign yet
+  doesn't send one. On Public an unsigned one counts, and like any message there it could be from anyone.
+- **No receipt,** except the first from someone whose header still names both ends, as for a position.
+- **Never bridged.** A radio passes nothing that starts with `RME` to other networks. Messages from them can't be reacted to.
+- **Kept** with their message, for 256 messages and 24 other people on each, behind the app PIN if there is one.
+
+| When | What happens |
+| --- | --- |
+| Chosen | Waits 2 seconds, so a change of mind sends nothing |
+| The radio is busy | Waits for the person's own messages and any reaction before it |
+| Not sent after 60 seconds | Given up. Never sent later by itself |
+| No answer to a direct one | Shown as *may not have arrived*. **Try again** sends a new one |
+
+**The radio can't tell it from a message.** It takes one of the 8 places in the board's inbox and sets off its new message
+signals.
+
+The rules are in `packages/agent-core/reactions.ts`, and both apps read `packages/protocol/fixtures/reactions-v1.json`.
 
 ## Live radio diagnostics
 

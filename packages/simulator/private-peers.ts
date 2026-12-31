@@ -1,6 +1,7 @@
 import type { SigningPrimitives } from '../agent-core/signing.ts';
 import { PrivateMessages, type ReceivedItem } from '../agent-core/private-messages.ts';
 import type { StoreSection } from '../agent-core/private-store.ts';
+import { messageReference } from '../agent-core/reactions.ts';
 import { bytesToHex } from '../protocol/private-message.ts';
 
 /** The demo's people whose app is open. Relay Ridge has a radio and no app, so it never answers. */
@@ -39,9 +40,13 @@ export class PrivatePeers {
   #device: PeerRadio;
   #peers: Peer[];
   #count = 0;
+  #hash: SigningPrimitives['hash'];
+  /** Who has already reacted to something. */
+  #reacted = new Set<string>();
 
   constructor(device: PeerRadio, crypto: SigningPrimitives, nodes = PEERS_WITH_APPS) {
     this.#device = device;
+    this.#hash = crypto.hash;
     this.#peers = nodes.map((node, index) => {
       const app = new PrivateMessages(crypto, new VolatileStore());
       // The same key each time, so a demo opened again doesn't warn that everyone's key changed.
@@ -66,6 +71,25 @@ export class PrivatePeers {
   say(node: string, text: string) {
     this.#peer(node).app.send(node, this.#device.id, 0, text);
   }
+  /** Has one of them react to a message this radio sent them. */
+  react(node: string, item: ReceivedItem, reaction: number) {
+    const to = messageReference(this.#hash, { ...item, key: '', sender: item.origin });
+    const payload =
+      to &&
+      this.#peer(node).app.sealNow(node, this.#device.id, item.channel, {
+        kind: 'reaction',
+        to,
+        reaction,
+        writtenAt: Date.now(),
+      });
+    if (!payload) return;
+    this.#device.receiveRadio({
+      origin: node,
+      destination: this.#device.id,
+      channel: item.channel,
+      payloadHex: bytesToHex(payload),
+    });
+  }
   /** What one of them has read, for tests. */
   read(node: string) {
     const peer = this.#peer(node);
@@ -81,7 +105,7 @@ export class PrivatePeers {
   }
   /** Lets each of them handle what arrived. Call it now and then while the radio is connected. */
   tick() {
-    for (const peer of this.#peers)
+    for (const peer of this.#peers) {
       peer.app.tick({
         device: peer.node,
         canSend: true,
@@ -102,6 +126,16 @@ export class PrivatePeers {
         },
         forgetSent: () => {},
       });
+      this.#answer(peer);
+    }
+  }
+  /** Each gives the first message they can read a thumbs up, so a demo shows what one looks like. */
+  #answer(peer: Peer) {
+    if (this.#reacted.has(peer.node)) return;
+    const first = peer.received.find(item => peer.app.open(item).state === 'decrypted');
+    if (!first) return;
+    this.#reacted.add(peer.node);
+    this.react(peer.node, first, 1);
   }
   #peer(node: string) {
     const peer = this.#peers.find(row => row.node === node);

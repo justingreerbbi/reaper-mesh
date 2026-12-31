@@ -1,0 +1,76 @@
+{
+  "description": "Reactions, how they name a message, and an open one on Public, that both apps must make byte for byte",
+  "reactions": [
+    {
+      "code": 1,
+      "emoji": "👍",
+      "name": "Thumbs up"
+    },
+    {
+      "code": 2,
+      "emoji": "👎",
+      "name": "Thumbs down"
+    },
+    {
+      "code": 3,
+      "emoji": "❤️",
+      "name": "Heart"
+    },
+    {
+      "code": 4,
+      "emoji": "😂",
+      "name": "Laugh"
+    },
+    {
+      "code": 5,
+      "emoji": "‼️",
+      "name": "Important"
+    },
+    {
+      "code": 6,
+      "emoji": "❓",
+      "name": "Question"
+    }
+  ],
+  "references": [
+    {
+      "note": "a direct message",
+      "message": {
+        "sender": "node-00000000a1b2c3d4",
+        "destination": "node-00000000bb01e7f2",
+        "channel": 0,
+        "payloadHex": "524d4503069efb91a6ff5738c200dac471d97f6830e76e7ed709a87d98a727e73c7c19b9fdc18bdb8ac69bc93876ca6d5df9d67c924717eca2847612b7a24c8ebae0311e4db906f29d818f751ff9ee104ffee6979669b627ace620f7ca"
+      },
+      "reference": "0a3a77e8faab8087"
+    },
+    {
+      "note": "a private channel message",
+      "message": {
+        "sender": "node-00000000a1b2c3d4",
+        "destination": "broadcast",
+        "channel": 2621563559,
+        "payloadHex": "524d4504ffb681f4bde2072c51769bc0e50a2f54799ec3e80d32577ca1c6eb10711b8bc91098448fb594c6e1befc5686a196706a24072b00e89df311f7ec849e09d6dd499754b1c10023248617f0996ffef5a2c2d0e4db0e1a995842677e20e67854e6afb3d216ed6cd1cfa6f166757c496474fa0d194bf61750caf0a3fedc91d29917e5494449edce92c7f8759d6fe7"
+      },
+      "reference": "7930fa90e5192159"
+    },
+    {
+      "note": "a message on Public, by its ID on the radio",
+      "message": {
+        "sender": "node-00000000a1b2c3d4",
+        "destination": "broadcast",
+        "channel": 0,
+        "messageId": "00000001b_7"
+      },
+      "reference": "4ba11c166aadd04c"
+    }
+  ],
+  "open": {
+    "content": {
+      "kind": "reaction",
+      "to": "4ba11c166aadd04c",
+      "reaction": 3,
+      "writtenAt": 1800000210000
+    },
+    "payload": "524d450606d2d2496b4ba11c166aadd04c03"
+  }
+}

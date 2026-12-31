@@ -8,7 +8,7 @@
  */
 import type { PrivateStore } from './private-store.ts';
 import { newSecret, noiseOpen, noiseSeal } from './noise.ts';
-import { decodeContent, encodeContent } from '../protocol/content.ts';
+import { decodeContent, encodeContent, type Content } from '../protocol/content.ts';
 import { isLocationText } from '../protocol/private-location.ts';
 import type { Signed, Signer } from './channel-messages.ts';
 import { sign, verifySignature, type SigningPrimitives } from './signing.ts';
@@ -111,8 +111,11 @@ type Traffic = {
   receiptTimes: Record<string, number[]>;
 };
 
+export type Reaction = Extract<Content, { kind: 'reaction' }>;
 export type OpenedState =
   | 'decrypted'
+  /** A reaction (D84), which is never shown as a message. */
+  | 'control'
   | 'locked'
   | 'unsettled'
   | 'unsaved'
@@ -122,7 +125,12 @@ export type OpenedState =
   | 'invalid'
   | 'replay'
   | 'unsupported';
-export type Opened = Readonly<{ state: OpenedState; text: string; writtenAt?: number }>;
+export type Opened = Readonly<{
+  state: OpenedState;
+  text: string;
+  writtenAt?: number;
+  reaction?: Reaction;
+}>;
 export type ReceivedItem = Readonly<{
   device: string;
   origin: string;
@@ -220,11 +228,11 @@ function cleanText(bytes: Uint8Array) {
 /** Whether a radio's header named both ends, which the message IDs from firmware v3 show. */
 const openCarrier = (messageId: string) => /^0[0-9a-f]{31}_/u.test(messageId);
 
-/** The words of an opened message. `text` is undefined for content only a newer app can read. */
+/** What an opened message holds. Without words or a reaction, only a newer app can read it. */
 function readPlain(
   frame: Sealed,
   plain: Uint8Array,
-): { text?: string; writtenAt?: number } | undefined {
+): { text?: string; reaction?: Reaction; writtenAt?: number } | undefined {
   try {
     if (frame.kind === 'message' && frame.bare) return { text: cleanText(plain) };
   } catch {
@@ -233,6 +241,7 @@ function readPlain(
   const content = decodeContent(plain);
   if (!content) return undefined;
   const { writtenAt } = content;
+  if (content.kind === 'reaction') return { reaction: content, writtenAt };
   return content.kind === 'text' ? { text: content.text, writtenAt } : { writtenAt };
 }
 
@@ -853,10 +862,15 @@ export class PrivateMessages {
       .map(([id]) => id.split('|')[1]);
   }
   /**
-   * A private message to send now, for what isn't kept, such as a position. Undefined while it can't
-   * be private, because their key isn't known or this radio isn't set up.
+   * A private message to send now, for what isn't kept, such as a position or a reaction. Undefined
+   * while it can't be private, because their key isn't known or this radio isn't set up.
    */
-  sealNow(device: string, node: string, channel: number, text: string): Uint8Array | undefined {
+  sealNow(
+    device: string,
+    node: string,
+    channel: number,
+    content: string | Content,
+  ): Uint8Array | undefined {
     const me = privateNode(device),
       them = privateNode(node);
     if (!me || !them || this.contact(device, node).state !== 'ready') return undefined;
@@ -866,7 +880,11 @@ export class PrivateMessages {
       me,
       them,
       channel,
-      encodeContent({ kind: 'text', text, writtenAt: this.#now() }),
+      encodeContent(
+        typeof content === 'string'
+          ? { kind: 'text', text: content, writtenAt: this.#now() }
+          : content,
+      ),
       this.#contact(me, them)!.publicKey,
     );
   }
@@ -920,27 +938,30 @@ export class PrivateMessages {
     if (typeof opened === 'string') return fail(opened);
     const read = readPlain(frame, opened.plain);
     if (!read) return fail('invalid');
-    const { text, writtenAt } = read;
+    const { text, reaction, writtenAt } = read;
     const prior = this.#seenAs(me, them, frame);
     const carrier = this.#carrier(item);
-    // A recording of a position is told by the time in it, so it goes to the map, which drops it.
-    const position = text !== undefined && isLocationText(text);
-    if (prior && prior !== carrier && !position) return fail('replay');
+    // A recording of a position or a reaction is told by the time in it, so whatever keeps those gets it
+    // and drops it.
+    const dated = !!reaction || (text !== undefined && isLocationText(text));
+    if (prior && prior !== carrier && !dated) return fail('replay');
     if (!prior) {
       if (opened.retired) return fail('changed-key');
       if (!this.#keys.radios[me].settled) return fail('unsettled');
       try {
-        // A position gets no receipt, since it is sent again anyway. Its own time shows a recording
-        // of one, so it doesn't push messages out of the record either. One whose header still names
-        // both ends gets a receipt, which tells the sender that this app has their key.
+        // Neither gets a receipt: a position is sent again anyway, and a reaction isn't worth one. Its
+        // own time shows a recording of one, so it doesn't push messages out of the record either. One
+        // whose header still names both ends gets a receipt, which tells the sender that this app has
+        // their key.
         const settled = this.#contact(me, them)?.mutual && !openCarrier(item.messageId);
-        if (position && (settled || me === them)) this.#markUsed(me, them);
+        if (dated && (settled || me === them)) this.#markUsed(me, them);
         else this.#record(me, them, frame, carrier, item);
         this.#markMutual(me, them);
       } catch {
         return fail('unsaved');
       }
     }
+    if (reaction) return { state: 'control', text: '', writtenAt, reaction };
     // From a newer app. It arrived safely, and only a newer app can say what it is.
     if (text === undefined) return { state: 'unsupported', text: '', writtenAt };
     return { state: 'decrypted', text, ...(writtenAt === undefined ? {} : { writtenAt }) };

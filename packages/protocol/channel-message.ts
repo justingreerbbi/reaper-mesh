@@ -5,6 +5,8 @@
  *   sealed:  magic "RME" + version 4 | key ID 4 | nonce 24 | ciphertext | tag 16
  *   signed:  magic "RME" + version 5 | content | signature 64
  *
+ * A reaction on Public has a format of its own when it isn't signed: see reaction.ts.
+ *
  * The channel, the sender and the message's identity aren't in it. The radio's own hidden header
  * carries the first two (D77), the seal covers them, and the nonce is the identity.
  */
