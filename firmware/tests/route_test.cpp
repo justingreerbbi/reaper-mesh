@@ -282,6 +282,42 @@ int main(int argc, char** argv) {
     CHECK(second.routed && second.acknowledged && second.relays == 2);
     CHECK(second.senders == (std::set<int>{0, 1, 2, 3}));
     CHECK(second.frames == 3 * 7 + 3);
+  } else if (scenario == "far") {
+    // As many radios in a row as each setting allows (D89): the whole way is found, shown and
+    // followed in both directions, and the answer is back before the sender tries again. One more
+    // radio is too many, and nobody claims that the message arrived.
+    for (const auto profile : {m::kFastProfile, m::kLongProfile}) {
+      const int most = m::hop_limit(profile);
+      CHECK(most == (profile == m::kFastProfile ? 7 : 5));
+      for (const int between : {most, most + 1}) {
+        World w(between + 2, profile);
+        std::vector<int> way;
+        for (int n = 2; n < between + 2; ++n) {
+          w.link(n == 2 ? 0 : n - 1, n);
+          way.push_back(n);
+        }
+        w.link(between + 1, 1);
+        w.know(0, 1);
+        w.ask = true;
+        const auto first = w.send(0, 1);
+        if (between > most) {
+          CHECK(!first.acknowledged && !w.delivered[1]);
+          continue;
+        }
+        CHECK(first.acknowledged && first.path == way);
+        for (const std::size_t size : {5u, 40u, 160u}) {
+          const auto there = w.send(0, 1, size);
+          CHECK(there.acknowledged && there.routed && int(there.relays) == most);
+          CHECK(there.path == way && int(there.frames) == 2 * (most + 1));
+        }
+        const auto back = w.send(1, 0);
+        std::reverse(way.begin(), way.end());
+        CHECK(back.acknowledged && back.routed && back.path == way);
+        // The longest message has seven pieces, and one may get lost on the way. It still arrives.
+        CHECK(w.send(1, 0, 1024).acknowledged);
+        CHECK(w.delivered[1] == 4 && w.delivered[0] == 2);
+      }
+    }
   } else if (scenario == "lost") {
     // The radio on the route goes away. The same message still arrives, through another.
     auto w = crowd(3);

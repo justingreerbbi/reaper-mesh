@@ -352,11 +352,11 @@ int main(int argc, char** argv) {
     messages.tick(61000);
     service.tick(&config, 4500);
     CHECK(!transmitted);
-    service.tick(&config, 6800);
+    service.tick(&config, 7600);
     CHECK(transmitted && messages.query(text<75>("agent:1")).state == d::MessageState::Transmitted);
     config.settings.radio.profile = m::kFastProfile;
     ++config.revision;
-    service.tick(&config, 6900);
+    service.tick(&config, 7700);
     CHECK(modulation == 7 && messages.query(text<75>("agent:1")).state == d::MessageState::Failed);
     std::cout << "ok longrange\n";
     return 0;
@@ -497,7 +497,7 @@ int main(int argc, char** argv) {
     service.tick(&config, 202);
     service.tick(&config, 400);
     CHECK(transmitted && sent.size() == m::kProofFrameBytes && sent[0] == m::kNetworkFrameByte);
-    CHECK(epoch_of(sent) == 1 && sent[1] == 0x33);  // Epoch 1 with three hops to go.
+    CHECK(epoch_of(sent) == 1 && sent[1] == 0x77);  // Epoch 1 with seven hops to go.
     CHECK(messages.query(text<75>("agent:2")).state == d::MessageState::Transmitted);
     irq = 1;
     service.tick(&config, 401);

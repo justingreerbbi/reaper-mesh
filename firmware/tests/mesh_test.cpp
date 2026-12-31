@@ -159,7 +159,7 @@ int main(int argc, char** argv) {
     CHECK(b.receive(bytes.data(), bytes.size(), 1));
     CHECK(completed(b) == 0);
     CHECK(pull(b, 200, p, bytes));
-    CHECK(p.hops == 2 && p.channel == channel);
+    CHECK(p.hops == 6 && p.channel == channel);
     b.complete_tx(true, 200);
     CHECK(c.receive(bytes.data(), bytes.size(), 201));
     CHECK(completed(c) == 1);

@@ -199,8 +199,7 @@ bool Mesh::has_route(std::uint64_t node, std::uint64_t now) const {
       return now < r.until;
   return false;
 }
-// Signs an ACK in the first free place. With none left the rest go unsigned, which needs a longer
-// way than the hop limit allows.
+// Signs an ACK in the first free place. There is one for every radio the hop limit allows.
 void Mesh::sign(RouteNote& note, const RouteKey& key, const std::uint8_t* frame) const {
   if (!note.named)
     return;
@@ -298,7 +297,7 @@ bool Mesh::carry(Frame& frame, std::uint8_t hops, std::uint64_t now, bool weak) 
 bool Mesh::join(Frame& frame, std::uint64_t now, bool weak) {
   RouteNote note{};
   if (weak || !link_.route_note(frame.bytes.data(), frame.size, note) ||
-      note.kind != RouteKind::Answer || note.relays >= 7)
+      note.kind != RouteKind::Answer || note.relays >= kMaxHops)
     return false;
   auto* t = trail(note.label);
   if (!t || t->own || t->weak || !t->from)

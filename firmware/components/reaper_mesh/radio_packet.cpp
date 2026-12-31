@@ -38,7 +38,8 @@ bool valid_frame_layout(const std::uint8_t* bytes, std::size_t size) {
 }
 bool valid_packet(const Packet& p) {
   if (!p.key.origin || p.key.origin == kBroadcast || !p.destination || !p.key.sequence ||
-      !p.key.boot || p.hops > 7 || p.size > kFragmentBytes || p.channel == ChannelSet::kNoChannel)
+      !p.key.boot || p.hops > kMaxHops || p.size > kFragmentBytes ||
+      p.channel == ChannelSet::kNoChannel)
     return false;
   // Only messages, their acknowledgments and link tests have a hidden form, for one channel or one
   // pair of nodes.

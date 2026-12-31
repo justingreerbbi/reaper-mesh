@@ -76,6 +76,14 @@ bool note_mask(const RelayKeys& relay, const std::uint8_t* frame, crypto::Key& m
                               {frame + kFrameNonceAt, 8}};
   return crypto::hmac_sha256(relay.tag.data(), relay.tag.size(), parts, 2, mask);
 }
+// The names of an ACK (D86) have a mask of their own, because the longest note is longer than one.
+bool names_mask(const RelayKeys& relay, const std::uint8_t* frame, crypto::Key& mask) {
+  static constexpr char kLabel[] = "reaper-v3 route names";
+  const crypto::Slice parts[]{{reinterpret_cast<const std::uint8_t*>(kLabel), sizeof(kLabel) - 1},
+                              {frame + kFrameNonceAt, 8}};
+  return crypto::hmac_sha256(relay.tag.data(), relay.tag.size(), parts, 2, mask);
+}
+static_assert(kRouteNames * kLabelBytes <= sizeof(crypto::Key));
 // Flags beside the kind in a note's first byte (D86), and where the names start.
 constexpr std::uint8_t kAsks = 4, kNamed = 8;
 constexpr std::size_t names_at(RouteKind kind) {
@@ -83,8 +91,8 @@ constexpr std::size_t names_at(RouteKind kind) {
 }
 // Writes a note after the clear bytes, without touching the relay tag.
 bool put_note(std::uint8_t* frame, const RelayKeys& relay, const RouteNote& note) {
-  crypto::Key mask{};
-  if (!note_mask(relay, frame, mask))
+  crypto::Key mask{}, names{};
+  if (!note_mask(relay, frame, mask) || (note.named && !names_mask(relay, frame, names)))
     return false;
   std::uint8_t plain[kMaxRouteNoteBytes]{};
   plain[0] = static_cast<std::uint8_t>(static_cast<unsigned>(note.kind) | (note.ask ? kAsks : 0) |
@@ -95,8 +103,9 @@ bool put_note(std::uint8_t* frame, const RelayKeys& relay, const RouteNote& note
   if (note.named)
     for (std::size_t i = 0; i < note.names.size(); ++i)
       write(plain + names_at(note.kind) + i * kLabelBytes, note.names[i], kLabelBytes);
+  const auto start = names_at(note.kind);
   for (std::size_t i = 0; i < route_note_bytes(note); ++i)
-    frame[kFrameClearBytes + i] = plain[i] ^ mask[i];
+    frame[kFrameClearBytes + i] = plain[i] ^ (i < start ? mask[i] : names[i - start]);
   return true;
 }
 }  // namespace
@@ -106,9 +115,8 @@ bool read_route_note(const std::uint8_t* frame, std::size_t size, const RelayKey
   if (!valid_frame_layout(frame, size) || frame[0] != kRoutedFrameByte ||
       !note_mask(relay, frame, mask))
     return false;
-  std::uint8_t plain[kMaxRouteNoteBytes]{};
+  std::uint8_t plain[names_at(RouteKind::Answer)]{};
   static_assert(kFrameClearBytes + sizeof(plain) <= kMinRoutedBytes);
-  static_assert(sizeof(plain) <= sizeof(mask));
   for (std::size_t i = 0; i < sizeof(plain); ++i)
     plain[i] = frame[kFrameClearBytes + i] ^ mask[i];
   const auto kind = static_cast<RouteKind>(plain[0] & 3);
@@ -123,16 +131,21 @@ bool read_route_note(const std::uint8_t* frame, std::size_t size, const RelayKey
   // An answer, or anything with names, is always one length, because it carries an ACK.
   constexpr std::size_t kAckBytes = kMinRoutedBytes - 4;
   if (((kind == RouteKind::Answer || note.named) && size != kAckBytes + route_note_bytes(note)) ||
-      (kind == RouteKind::Answer ? relays > 7 : relays != 0))
+      (kind == RouteKind::Answer ? relays > kMaxHops : relays != 0))
     return false;
   note.label = static_cast<std::uint32_t>(read(plain + 1, kLabelBytes));
   note.relays = relays;
   if (kind == RouteKind::Answer)
     std::memcpy(note.key.data(), plain + 1 + kLabelBytes, note.key.size());
-  if (note.named)
+  if (note.named) {
+    std::uint8_t names[kRouteNames * kLabelBytes]{};
+    if (!names_mask(relay, frame, mask))
+      return false;
+    for (std::size_t i = 0; i < sizeof(names); ++i)
+      names[i] = frame[kFrameClearBytes + names_at(kind) + i] ^ mask[i];
     for (std::size_t i = 0; i < note.names.size(); ++i)
-      note.names[i] =
-          static_cast<std::uint32_t>(read(plain + names_at(kind) + i * kLabelBytes, kLabelBytes));
+      note.names[i] = static_cast<std::uint32_t>(read(names + i * kLabelBytes, kLabelBytes));
+  }
   out = note;
   return true;
 }
@@ -295,7 +308,7 @@ bool seal_proof_frame(std::uint16_t epoch, const crypto::Key& proof, const Nonce
                       std::uint8_t hops, const RelayKeys& relay, const crypto::Key& cover,
                       std::uint8_t* out, std::size_t capacity, std::size_t& size) {
   size = 0;
-  if (!out || capacity < kProofFrameBytes || hops > 7)
+  if (!out || capacity < kProofFrameBytes || hops > kMaxHops)
     return false;
   std::array<std::uint8_t, kProofFrameBytes> frame{};
   if (!start_frame(kNetworkFrameByte, hops, nonce, epoch, cover, frame.data()))

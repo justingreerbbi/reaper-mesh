@@ -144,13 +144,20 @@ function hiddenPacket(vector: Vector, address: Uint8Array) {
 function routeNote(vector: Vector, tagKey: Uint8Array) {
   if (!vector.route) return Buffer.alloc(0);
   const { kind, label: mark, key = '', relays = 0, ask, names } = vector.route;
-  const signed = Buffer.alloc(names ? 9 : 0);
+  const signed = Buffer.alloc(names ? 21 : 0);
   names?.forEach((name, i) => signed.writeUIntLE(name, 3 * i, 3));
-  const note = Buffer.concat([Buffer.alloc(4), Buffer.from(key, 'hex'), signed]);
+  const note = Buffer.concat([Buffer.alloc(4), Buffer.from(key, 'hex')]);
   note[0] = kind | (ask ? 4 : 0) | (names ? 8 : 0) | (relays << 4);
   note.writeUIntLE(mark, 1, 3);
-  const mask = hmac(tagKey, Buffer.from('reaper-v3 route note'), Buffer.from(vector.nonce, 'hex'));
-  return note.map((byte, i) => byte ^ mask[i]!);
+  // The names have a mask of their own.
+  const masked = (part: Uint8Array, text: string) => {
+    const mask = hmac(tagKey, Buffer.from(text), Buffer.from(vector.nonce, 'hex'));
+    return part.map((byte, i) => byte ^ mask[i]!);
+  };
+  return Buffer.concat([
+    masked(note, 'reaper-v3 route note'),
+    masked(signed, 'reaper-v3 route names'),
+  ]);
 }
 function reference(vector: Vector) {
   const relayChain = ratchet(Buffer.from(vector.relayChain, 'hex'), vector.epoch);

@@ -144,7 +144,7 @@ int main(int argc, char** argv) {
     hex(frame, size);
     // One that asks for names (D86), and both kinds of ACK that carry them.
     p.route.named = true;
-    p.route.names = {0x030201, 0x060504, 0};
+    p.route.names = {0x030201, 0x060504, 0x090807, 0x0c0b0a, 0x0f0e0d, 0x121110, 0x151413};
     CHECK(seal(p, k, frame, size, &book));
     hex(frame, size);
     p.route.kind = m::RouteKind::Follow;
@@ -323,7 +323,8 @@ int main(int argc, char** argv) {
     auto asks = learn, asks_again = follow, named = answer, named_again = answer;
     asks.route.ask = asks_again.route.ask = true;
     named.route.named = named_again.route.named = true;
-    named.route.names = named_again.route.names = {0x030201, 0x060504, 0xffffff};
+    named.route.names =
+        named_again.route.names = {0x030201, 0x060504, 0xffffff, 0, 0x0f0e0d, 0x121110, 0x151413};
     named_again.route.kind = m::RouteKind::Follow;
     named_again.route.relays = 0;
     named_again.route.key = {};

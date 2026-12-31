@@ -72,8 +72,8 @@ class Mesh {
   static constexpr std::uint64_t kRouteMs = 15 * 60000, kRelayRouteMs = 20 * 60000,
                                  kRouteHoldMs = 60000;
   explicit Mesh(std::uint64_t node, bool relay = false, ChannelSet channels = {},
-                std::uint8_t hops = 3)
-      : node_(node), relay_(relay), channels_(channels), hops_(hops <= 7 ? hops : 0) {
+                std::uint8_t hops = hop_limit(kFastProfile))
+      : node_(node), relay_(relay), channels_(channels), hops_(hops <= kMaxHops ? hops : 0) {
     link_.self(node);
   }
   // A channel's message needs its address key. One to a node needs that node's, unless the app
@@ -104,6 +104,7 @@ class Mesh {
   void policy(bool relay, const ChannelSet& channels, std::uint8_t profile = kFastProfile) {
     quiesce();
     profile_ = profile;
+    hops_ = hop_limit(profile);
     relay_ = relay;
     channels_ = channels;
     trails_ = {};

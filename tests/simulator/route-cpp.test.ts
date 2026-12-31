@@ -48,6 +48,7 @@ for (const [scenario, description] of Object.entries({
   learn: 'finds the way with one message and sends the next ones along it alone, both ways',
   direct: 'talks straight to someone in reach without any radio repeating it',
   line: 'follows a route through several radios in a row',
+  far: 'reaches over as many radios as each range setting allows, and no farther',
   lost: 'gets through and finds another way when a radio on the route goes away',
   moved: 'finds the way again after someone moves',
   restart: 'gets through when either end or a radio between forgets the route',

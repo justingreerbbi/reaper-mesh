@@ -53,8 +53,10 @@ struct MessageKey {
 // to them. Labels are 3 bytes and differ in every frame.
 enum class RouteKind : std::uint8_t { None = 0, Learn = 1, Follow = 2, Answer = 3 };
 using RouteKey = std::array<std::uint8_t, 8>;
-// As many as the hop limit lets a message pass through.
-inline constexpr std::size_t kRouteNames = 3;
+// The most radios that can pass one message on. It is all the clear hop bits hold.
+inline constexpr std::uint8_t kMaxHops = 7;
+// A place for each of them.
+inline constexpr std::size_t kRouteNames = kMaxHops;
 struct RouteNote {
   RouteKind kind = RouteKind::None;
   std::uint32_t label = 0;

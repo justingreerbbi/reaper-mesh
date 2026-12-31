@@ -25,6 +25,11 @@ constexpr const RegionalProfile& radio_profile(std::uint8_t id) {
 constexpr const char* preset_name(std::uint8_t id) {
   return id == kFastProfile ? "US915_LAB1" : "US915_LONG1";
 }
+// How many radios may pass a message on (D89). Fewer on Long range, where the way there and back
+// takes so long that over more of them a sender tries again before the answer can arrive.
+constexpr std::uint8_t hop_limit(std::uint8_t id) {
+  return id == kFastProfile ? kMaxHops : 5;
+}
 // Zero for a name this firmware does not know.
 std::uint8_t preset_id(const std::uint8_t* name, std::size_t size);
 // Every wait that depends on how long a frame is on air. A full frame takes 86 ms on Fast and
@@ -44,7 +49,7 @@ struct Timing {
 };
 inline constexpr Timing kFastTiming{};
 inline constexpr Timing kLongTiming{200, 150,    4000,  120000, 120000, 4000,
-                                    6,   180000, 30000, 5000,   20000};
+                                    8,   180000, 30000, 5000,   20000};
 constexpr const Timing& radio_timing(std::uint8_t id) {
   return id == kFastProfile ? kFastTiming : kLongTiming;
 }
