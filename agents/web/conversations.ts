@@ -18,6 +18,8 @@ export type Outgoing = Readonly<{
   isPrivate?: boolean;
   /** What the recipient's app said about a private message. */
   result?: 'delivered' | 'unreadable';
+  /** Set when it arrived along a learned route: 1, plus the radios it went through. */
+  route?: number;
   /** One still waiting in this app (`state` is 'waiting'), and when it was written. */
   waiting?: 'key' | 'held' | 'turn';
   at?: number;
@@ -188,6 +190,12 @@ export function deliveryLabel(m: Outgoing) {
     )[m.state] ?? 'Unknown'
   );
 }
+/** How a message got there, when it followed a learned route (D85). Same wording as the mobile app. */
+export function routeText(route?: number) {
+  if (!route) return '';
+  if (route === 1) return ' · learned route, straight there';
+  return ` · learned route, through ${route - 1} ${route === 2 ? 'radio' : 'radios'}`;
+}
 /**
  * Icon, color and wording for a sent message. Transmitted is not delivery, and acknowledged means
  * the destination device accepted it. Delivered means that the person's app opened it, not that
@@ -205,7 +213,8 @@ export function deliveryOf(
 } {
   if (m.reason === 'local-delivery')
     return { icon: 'done', tone: 'good', label: 'Delivered locally, no radio transmission' };
-  if (m.result === 'delivered') return { icon: 'done', tone: 'good', label: RESULT_TEXT.delivered };
+  if (m.result === 'delivered')
+    return { icon: 'done', tone: 'good', label: RESULT_TEXT.delivered + routeText(m.route) };
   if (m.result === 'unreadable')
     return { icon: 'failed', tone: 'warn', label: RESULT_TEXT.unreadable(name), again: true };
   if (m.state === 'waiting')
@@ -238,7 +247,7 @@ export function deliveryOf(
         again: true,
       };
     case 'acknowledged':
-      return { icon: 'sent', tone: 'good', label: RESULT_TEXT.radio };
+      return { icon: 'sent', tone: 'good', label: RESULT_TEXT.radio + routeText(m.route) };
     case 'failed':
       return {
         icon: 'failed',
