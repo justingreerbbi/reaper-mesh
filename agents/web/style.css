@@ -654,6 +654,67 @@ button.message-bubble {
   align-items: stretch;
   justify-content: flex-start;
 }
+.message-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.message-line .message-bubble {
+  min-width: 0;
+}
+.react-button {
+  flex-shrink: 0;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  background: transparent;
+  color: var(--text-faint);
+}
+.reaction-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 28px;
+  background: var(--surface-raised);
+}
+.reaction-choice button {
+  width: 40px;
+  min-width: 40px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  font-size: 22px;
+}
+.reaction-choice button[aria-pressed='true'] {
+  background: var(--accent);
+}
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--bubble-in);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.reaction[data-own='true'] {
+  border-color: var(--accent);
+  color: var(--text);
+}
 .message-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

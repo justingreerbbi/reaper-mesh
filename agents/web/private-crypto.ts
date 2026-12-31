@@ -56,7 +56,7 @@ export class MemoryPrivateStore implements PrivateStore {
 /** The key that protects the rest, wrapped by the PIN when there is one. */
 export const PRIVATE_WRAP_KEY = 'reaper-mesh.private-wrap.v1';
 export const privateSectionKey = (section: StoreSection) => `reaper-mesh.private-${section}.v1`;
-const SECTIONS: readonly StoreSection[] = ['keys', 'messages', 'traffic', 'locations'];
+const SECTIONS: readonly StoreSection[] = ['keys', 'messages', 'traffic', 'locations', 'reactions'];
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const { URLSAFE_NO_PADDING } = sodium.base64_variants;

@@ -13,6 +13,13 @@ import {
 import { readPublicMessage, type Signed } from '../../packages/agent-core/channel-messages.ts';
 import { writtenNote } from '../../packages/protocol/content.ts';
 import {
+  isOpenReaction,
+  NO_REACTION,
+  reactionOf,
+  REACTIONS,
+} from '../../packages/protocol/reaction.ts';
+import type { ShownReactions } from '../../packages/agent-core/reactions.ts';
+import {
   isPrivateControl,
   isOpenDirect,
   isPrivateMessage,
@@ -52,6 +59,7 @@ import {
   current,
   currentError,
   currentPrivate,
+  currentReactions,
   disposeMessageState,
   encryption,
   encryptionError,
@@ -64,6 +72,7 @@ import {
   nodeCache,
   preferences,
   privateLocations,
+  reactions,
   recovery,
   render,
   setMessageStateError,
@@ -90,6 +99,7 @@ import {
 import { PRIVATE_NOTES, privateText } from './private-words.ts';
 import { personName, renderThreadPrivate, scanContact } from './private-ui.ts';
 import { isPublic } from './public-open.ts';
+import { canReact, receivedTarget } from './reaction-share.ts';
 import {
   notFromText,
   SIGNATURE_HELP,
@@ -154,6 +164,9 @@ let sendError = '';
 /** Brevity phrases for gloved hands. Tapping arms one; a second tap sends it. */
 const QUICK_PHRASES = ['Need help', 'Received', 'Moving', 'Holding', 'At rally', 'All clear'];
 const ARM_MS = 3000;
+
+/** The message whose choice of reactions is open. */
+let choosingFor = '';
 
 /** Hidden unencrypted messages the person asked to see. */
 const shownRejected = new Set<string>();
@@ -343,6 +356,7 @@ function readSent<T extends Outgoing>(m: T, device: string): T {
     mapWire: body.startsWith(MAP_PREFIX) ? body : undefined,
     text: body.startsWith(MAP_PREFIX) ? 'Shared map item' : body,
   });
+  if (isOpenReaction(m.payloadHex)) return { ...m, encryptionState: 'control' };
   if (isPrivateMessage(m.payloadHex)) {
     const sent = currentPrivate().sentText(m.id);
     return sent
@@ -353,7 +367,9 @@ function readSent<T extends Outgoing>(m: T, device: string): T {
   if (!m.payloadHex) return shown(m.text);
   if (isSignedPublic(m.payloadHex)) {
     const read = readPublicMessage(hexBytes(m.payloadHex), device)?.content;
-    return read?.kind === 'text' ? shown(read.text) : { ...m, encryptionState: 'unsupported' };
+    return read?.kind === 'text'
+      ? shown(read.text)
+      : { ...m, encryptionState: read?.kind === 'reaction' ? 'control' : 'unsupported' };
   }
   const result = encryption?.decrypt(hexBytes(m.payloadHex), m.channel, device, m.destination);
   return result?.state === 'decrypted'
@@ -365,6 +381,13 @@ function readSent<T extends Outgoing>(m: T, device: string): T {
         encryptionState: result?.state ?? 'locked',
       };
 }
+
+/** One on Public, which shows without any key. */
+const isPublicReaction = (m: Incoming) =>
+  isPublic(m.destination, m.channel) &&
+  (isOpenReaction(m.payloadHex) ||
+    (isSignedPublic(m.payloadHex) &&
+      readPublicMessage(hexBytes(m.payloadHex!), m.origin)?.content.kind === 'reaction'));
 
 /** A received message as it reads here, or why it doesn't. */
 function readReceived<T extends Incoming>(m: T): T {
@@ -378,6 +401,7 @@ function readReceived<T extends Incoming>(m: T): T {
   if (isOpenDirect(m.origin, m.destination, m.payloadHex)) return openDirect(m);
   if (isDirect(m.destination) && isPrivateMessage(m.payloadHex)) {
     const { state, text: body, writtenAt } = currentPrivate().open(m);
+    if (state === 'control') return { ...m, encryptionState: state };
     return state === 'decrypted'
       ? shown(body, { isPrivate: true, encryptionState: state, writtenAt })
       : { ...m, text: UNREADABLE_TEXT, encryptionState: `private-${state}` };
@@ -386,6 +410,7 @@ function readReceived<T extends Incoming>(m: T): T {
     currentPrivate().signature(m.device, m.origin, signed);
   if (isPublic(m.destination, m.channel) && isSignedPublic(m.payloadHex)) {
     const read = readPublicMessage(hexBytes(m.payloadHex!), m.origin);
+    if (read?.content.kind === 'reaction') return { ...m, encryptionState: 'control' };
     if (!read || read.content.kind !== 'text')
       return { ...m, encryptionState: read ? 'newer' : 'unsupported' };
     const { text: body, writtenAt } = read.content;
@@ -643,16 +668,24 @@ export function renderMessages() {
     scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
   // Before new messages are recorded, so one that comes in with a new key counts as after it.
   keyTimes.observe(encryption?.requiredChannels ?? []);
-  // Key traffic held until this radio is set up is never a message, and neither is a position.
+  // Key traffic held until this radio is set up is never a message, and neither is a position or a
+  // reaction.
   const sources = (['usb', 'demo'] as const).map(source => ({
     source,
     messages: models[source].adapter.connection.inbox.history.filter(
-      m => !isPrivateControl(m.payloadHex) && !privateLocations[source].isReceived(m),
+      m =>
+        !isPrivateControl(m.payloadHex) &&
+        !privateLocations[source].isReceived(m) &&
+        !isPublicReaction(m) &&
+        !reactions[source].isReceived(m),
     ),
   }));
   const inbox = sources.find(source => source.source === mode.value)!.messages,
     sentNow: Outgoing[] = connection.messaging.history.filter(
-      m => !isPrivateControl(m.payloadHex) && !privateLocations[mode.value].isSent(m.id),
+      m =>
+        !isPrivateControl(m.payloadHex) &&
+        !privateLocations[mode.value].isSent(m.id) &&
+        !currentReactions().isSent(m.id),
     );
   try {
     messageState?.observe(
@@ -1019,6 +1052,8 @@ export function renderMessages() {
     [...openDelivery].join() +
     [...shownRejected].join() +
     [...checkResults].join() +
+    choosingFor +
+    currentReactions().revision +
     currentPrivate().revision;
   element('conversation-empty').hidden = messages.length > 0;
   if (signature === messageSignature) return;
@@ -1027,10 +1062,17 @@ export function renderMessages() {
     scrollToNewest || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
   scrollToNewest = false;
   const thread = element('message-history');
+  // Drawing the thread again must not lose the keyboard's place among the reactions.
+  const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(
+    '[data-reaction]',
+  )?.dataset;
+  const focusedRow = focused && document.activeElement!.closest<HTMLElement>('li')?.dataset.key;
+  const focusedReaction = focused?.reaction;
   thread.replaceChildren();
   for (const m of messages) {
     const row = document.createElement('li');
     row.className = `message-row ${m.direction}`;
+    row.dataset.key = m.key;
     const other =
       m.direction === 'incoming' && !m.received?.payloadHex
         ? otherMessage(m.origin, m.text)
@@ -1134,7 +1176,15 @@ export function renderMessages() {
       });
     }
     bubble.append(meta);
-    row.append(bubble);
+    const reactable = m.received && !note && canReact(m.received) ? m.received : undefined;
+    if (reactable) {
+      const line = document.createElement('div');
+      line.className = 'message-line';
+      line.append(bubble, reactButton(m.key, sendBlocked));
+      row.append(line);
+      if (choosingFor === m.key && !sendBlocked) row.append(reactionChoice(reactable, m.key));
+    } else row.append(bubble);
+    row.append(...reactionParts(m.key, isChannel, reactable, sendBlocked));
     if (entry && (waiting || openDelivery.has(entry.id))) {
       const detail = document.createElement('div');
       detail.className = 'delivery-detail';
@@ -1192,6 +1242,13 @@ export function renderMessages() {
     }
     thread.append(row);
   }
+  if (focusedRow !== undefined) {
+    const row = [...thread.children].find(item => (item as HTMLElement).dataset.key === focusedRow);
+    (
+      row?.querySelector<HTMLElement>(`[data-reaction="${focusedReaction}"]`) ??
+      row?.querySelector<HTMLElement>('[data-reaction]')
+    )?.focus({ preventScroll: true });
+  }
   if (stick)
     requestAnimationFrame(() => {
       scroller.scrollTop = scroller.scrollHeight;
@@ -1238,6 +1295,129 @@ function smallButton(label: string, action: () => void, disabled = false) {
   button.disabled = disabled;
   button.addEventListener('click', action);
   return button;
+}
+
+// ---- Reactions (D84) ----
+
+function chooseReaction(m: Incoming, code: number) {
+  choosingFor = '';
+  try {
+    currentReactions().react(m.device, receivedTarget(m), code);
+    clearError();
+    render();
+  } catch (e) {
+    showError(e);
+  }
+}
+function reactButton(key: string, disabled: boolean) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'round react-button';
+  button.title = 'React';
+  button.setAttribute('aria-label', 'React');
+  button.setAttribute('aria-expanded', String(choosingFor === key && !disabled));
+  button.dataset.reaction = 'open';
+  button.disabled = disabled;
+  button.append(icon('smile-plus'));
+  button.addEventListener('click', () => {
+    choosingFor = choosingFor === key ? '' : key;
+    renderMessages();
+  });
+  return button;
+}
+function reactionChoice(m: Incoming, key: string) {
+  const own = currentReactions().on(m.device, key)?.own?.code;
+  const group = document.createElement('div');
+  group.className = 'reaction-choice';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Choose a reaction');
+  for (const { code, emoji, name } of REACTIONS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'round';
+    button.textContent = emoji;
+    button.title = name;
+    button.setAttribute('aria-label', name);
+    button.setAttribute('aria-pressed', String(own === code));
+    button.dataset.reaction = `choose-${code}`;
+    button.addEventListener('click', () => chooseReaction(m, code));
+    group.append(button);
+  }
+  group.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    choosingFor = '';
+    renderMessages();
+  });
+  return group;
+}
+/** The reactions on a message, and what became of this radio's own. */
+function reactionParts(
+  key: string,
+  named: boolean,
+  m: Incoming | undefined,
+  disabled: boolean,
+): HTMLElement[] {
+  const shown: ShownReactions | undefined = currentReactions().on(lastDevice, key);
+  if (!shown) return [];
+  const { all, own } = shown;
+  const parts: HTMLElement[] = [];
+  if (all.length) {
+    const list = document.createElement('div');
+    list.className = 'reactions';
+    for (const { code, nodes } of all) {
+      const { emoji, name } = reactionOf(code)!;
+      const mine = own?.code === code;
+      const people = nodes.map(node =>
+        canonicalNode(node) === canonicalNode(lastDevice ?? '') ? 'You' : personName(node),
+      );
+      const chip = document.createElement(m ? 'button' : 'span');
+      chip.className = 'reaction';
+      chip.dataset.own = String(mine);
+      const label = `${name}: ${people.join(', ')}`;
+      chip.title = label;
+      const face = document.createElement('span');
+      face.textContent = emoji;
+      face.setAttribute('role', 'img');
+      face.setAttribute('aria-label', name);
+      chip.append(face);
+      // In a direct conversation there is only one other person it can be from.
+      if (people.length > 1) chip.append(String(people.length));
+      else if (named) chip.append(people[0]);
+      if (chip instanceof HTMLButtonElement && m) {
+        chip.type = 'button';
+        chip.disabled = disabled;
+        chip.dataset.reaction = `chip-${code}`;
+        chip.setAttribute('aria-label', label);
+        chip.setAttribute('aria-pressed', String(mine));
+        chip.addEventListener('click', () => chooseReaction(m, code));
+      }
+      list.append(chip);
+    }
+    parts.push(list);
+  }
+  if (own && own.state !== 'sent') {
+    const line = document.createElement('div');
+    line.className = 'delivery-detail';
+    const label = document.createElement('span');
+    const removing = own.code === NO_REACTION;
+    label.textContent =
+      own.state === 'failed'
+        ? removing
+          ? 'Your reaction may still show for others.'
+          : 'Your reaction may not have arrived.'
+        : removing
+          ? 'Removing your reaction…'
+          : 'Sending your reaction…';
+    line.append(label);
+    if (own.state === 'failed' && m) {
+      line.append(smallButton('Try again', () => chooseReaction(m, own.code), disabled));
+      if (!removing)
+        line.append(smallButton('Remove', () => chooseReaction(m, NO_REACTION), disabled));
+    }
+    parts.push(line);
+  }
+  return parts;
 }
 
 /** A message held back by a changed key goes only when the person says so. */

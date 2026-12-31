@@ -2,7 +2,10 @@
 import type { ContactState, OpenedState } from '../../packages/agent-core/private-messages.ts';
 
 /** Why a direct message isn't shown. One that isn't private never is. */
-export const PRIVATE_NOTES: Record<Exclude<OpenedState, 'decrypted'> | 'open-rejected', string> = {
+export const PRIVATE_NOTES: Record<
+  Exclude<OpenedState, 'decrypted' | 'control'> | 'open-rejected',
+  string
+> = {
   locked: 'Private message. Unlock the app to read it.',
   unsettled: 'Private message. Set up private messages to read it.',
   unsaved: "Private message. It can't be shown until this app can save again.",

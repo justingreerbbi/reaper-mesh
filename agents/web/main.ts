@@ -31,6 +31,7 @@ import {
 import { initChannels, openChannel, openChannelId, renderChannels } from './channels-ui.ts';
 import { initPrivate, renderPrivate, tickPrivate } from './private-ui.ts';
 import { initLocation, renderLocation, tickLocation } from './location-ui.ts';
+import { tickReactions } from './reaction-share.ts';
 import { initReset, renderReset } from './reset-ui.ts';
 import { initNetwork, renderNetwork } from './network-ui.ts';
 import { initSettings, renderBluetooth, renderGeneral, settleLateSave } from './settings-ui.ts';
@@ -122,6 +123,7 @@ function renderApp() {
   renderReset();
   tickPrivate();
   tickLocation();
+  tickReactions();
   renderMessages();
   renderPrivate();
   renderLocation();

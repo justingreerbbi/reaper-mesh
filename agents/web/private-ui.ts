@@ -11,6 +11,7 @@ import {
   currentChannelKeys,
   currentLocations,
   currentPrivate,
+  currentReactions,
   demoPeople,
   encryption,
   knownConfig,
@@ -408,6 +409,7 @@ export function initPrivate() {
       privateVault.startOver();
       currentPrivate().reload();
       currentLocations().reload();
+      currentReactions().reload();
     } catch (error) {
       setNotice('private-error', error instanceof Error ? error.message : String(error), 'bad');
     }

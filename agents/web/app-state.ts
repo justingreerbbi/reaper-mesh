@@ -5,6 +5,7 @@ import { ChannelKeys } from '../../packages/agent-core/channel-keys.ts';
 import { SerialAdapter } from '../../packages/agent-core/serial.ts';
 import type { Config } from '../../packages/agent-core/sync.ts';
 import { PrivateLocations } from '../../packages/agent-core/private-location.ts';
+import { Reactions } from '../../packages/agent-core/reactions.ts';
 import { PrivateMessages } from '../../packages/agent-core/private-messages.ts';
 import { FieldDevice } from '../../packages/simulator/field-device.ts';
 import { PrivatePeers } from '../../packages/simulator/private-peers.ts';
@@ -83,6 +84,14 @@ export const privateLocations = {
   demo: new PrivateLocations(new MemoryPrivateStore(() => encryption?.unlocked ?? false)),
   usb: new PrivateLocations(privateVault),
 };
+/** Reactions to messages (D84). */
+export const reactions = {
+  demo: new Reactions(
+    sodiumPrimitives.hash,
+    new MemoryPrivateStore(() => encryption?.unlocked ?? false),
+  ),
+  usb: new Reactions(sodiumPrimitives.hash, privateVault),
+};
 export const access = encryption
   ? new AppAccess(encryption, localStorage, Date.now, privateVault)
   : undefined;
@@ -95,6 +104,7 @@ export const current = () => models[mode.value];
 export const currentPrivate = () => privateMessages[mode.value];
 export const currentChannelKeys = () => channelKeys[mode.value];
 export const currentLocations = () => privateLocations[mode.value];
+export const currentReactions = () => reactions[mode.value];
 export const nodeCache = new NodeCache(placeStorage, () => recovery.writable);
 placeStorage.onOpen(() => nodeCache.reload());
 /** This browser's recorded track (map breadcrumbs). */
