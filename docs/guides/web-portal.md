@@ -34,6 +34,8 @@ is the default theme; switch to Day in **Device → This app**.
 
 ## Connecting
 
+- **The first time you open it,** it offers [a short walkthrough](first-message.md#let-the-app-show-you). **Skip** ends
+  it for good.
 - **Connect over USB** or **Connect over Bluetooth** opens the browser's device chooser.
   Bluetooth needs the board paired first (see [Bluetooth](#bluetooth)). If nothing answers, the
   page says so and links to the firmware installer.
@@ -204,7 +206,7 @@ then a list in three groups. The groups say where a setting lives:
 | | **Private messages** | Your code for others to scan, scanning theirs, and copying your private key to your other device. See [Private direct messages](direct-messages.md) |
 | | **Share my location** | Your place, encrypted, for chosen people and private channels. See [Sharing your location](#sharing-your-location) |
 | | **Bluetooth** | Start pairing over USB, see the passkey, pair this browser |
-| **This app** | **This app** | Theme, units, coordinate format, bearings in degrees or mils, true or magnetic heading, keeping the screen on, message notifications, your location source (this browser or a USB GPS), Rejoin on load, your devices, PIN lock, erasing local data, and which version this is |
+| **This app** | **This app** | Theme, units, coordinate format, bearings in degrees or mils, true or magnetic heading, keeping the screen on, message notifications, your location source (this browser or a USB GPS), Rejoin on load, your devices, PIN lock, erasing local data, the getting started steps, and which version this is |
 | | **Plugins** | JSON plugins |
 | **Tools** | **[Field test](#field-test)**, **Diagnostics**, **Storage** | Technical status, history export and recovery tools |
 | | **Storage → This radio's ID** | [A new random ID, or erasing the radio](security.md#new-id-or-erase-a-radio) |

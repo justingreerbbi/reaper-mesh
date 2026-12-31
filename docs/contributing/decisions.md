@@ -831,6 +831,27 @@ firmware.
 Not chosen: our own tile server, which costs money and would see where people go. Also not chosen: one map file for
 each region, which is far more than most people need, and needs hosting.
 
+### D88. Getting started walkthrough
+Dec 31 · **Adopted**. Owner request, and an exception to [D37](#d37-field-qualification-before-new-portal-features).
+The first time an app opens, it offers to show the way to a first message. The apps do all of it (D41), so no radio
+needs new firmware.
+
+- **Asked once.** The app records that it has offered before it shows the offer, so Skip, closing the app or a crash
+  all end it. If that can't be saved, or a radio has been used there before, the offer never shows. It isn't kept in
+  step between a person's phone and browser, so each offers it once. Erasing local data makes the app new again.
+- **On the real pages.** A small card names the next step and opens the page for it. Nothing is covered or locked, and
+  each step has Skip.
+- **Four steps:** connect, set up, say hello on Public, go private. A step is ticked when the radio has done it, so
+  someone who already knows the way isn't held up.
+- **For someone with no radio too.** It asks what they have, then points to the installer or opens the demo.
+- **The same rules and words in every app.** `agents/web/getting-started.ts` has them, and is copied to the phone app
+  like the protocol code.
+- **Other questions wait.** Private message setup holds until the hello is sent. The phone asks to send notifications
+  once messages can arrive, not on the first screen.
+
+Not chosen: a slideshow, which people swipe past before they can use any of it, and dimming the app around one button,
+which gets in the way of someone exploring.
+
 ### D74. Encryption assumes a new system
 Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not
 support older apps, older keys or older encrypted data. It applies D42 to the apps' encryption, and ends at

@@ -20,6 +20,8 @@ beginning. To look around without one, tap **Try the demo** on the first screen.
 </p>
 <p align="center"><sub>The demo, with made-up people and places.</sub></p>
 
+New here? The app offers [a short walkthrough](first-message.md#let-the-app-show-you) the first time you open it.
+
 ## Pair your radio
 
 1. Hold the radio's **main button for 5 seconds**. Its [page](../boards/README.md) says which button that is.
@@ -98,6 +100,8 @@ back.
 Reactions haven't been tried between real radios yet.
 
 ## Notifications
+
+The phone asks if the app may send notifications once your radio is set up, or after your first message.
 
 Messages can arrive while you use another app or the screen is off, as long as the phone stays connected to the radio.
 They stop if you close the app completely. **Device → This app → Message notifications** chooses what shows: nothing,

@@ -6,6 +6,22 @@ hour. You need no account and no programming.
 To look around first without any hardware, open the [web app](https://reapermesh.com/web/) in Chrome, Edge or Brave
 and choose **Use simulated device**.
 
+## Let the app show you
+
+The first time you open the app, it offers to show you the way. Choose **Show me how** and a small card names one step
+at a time: connect, set up, say hello, go private. You keep using the app as normal while it is there. It works in the
+demo too.
+
+<p align="center">
+  <img src="../assets/screenshots/walkthrough.png" alt="The web app with the walkthrough's card above the messages, on step 3 of 4: Say hello." width="100%">
+</p>
+<p align="center"><sub>The demo, with made-up people.</sub></p>
+
+**Skip** ends it, and the app won't ask again. To bring it back, open **Device → This app → Getting started** and
+choose **Show the steps**.
+
+The rest of this page has the same steps in more detail.
+
 ## What you need
 
 - **Two boards** from the [board list](../boards/README.md), in their **915 MHz** version. For a first pair, choose

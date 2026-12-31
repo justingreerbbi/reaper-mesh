@@ -22,6 +22,13 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Added:** a getting started walkthrough in the web, desktop and phone apps (D88). It is offered once, the first time
+  the app opens. Four short steps lead to a first message, with a radio or in the demo. **Skip** ends it for good, and
+  **Device → This app → Getting started** brings it back.
+- **Changed:** the phone app no longer asks to send notifications on its first screen. It asks once a radio is set up,
+  or after your first message.
+- **Tested on a computer:** the web walkthrough in Chrome with the simulated radio, and the phone's in automated
+  tests and the iOS simulator. **Not tested:** a real radio, a real phone, Android, or the desktop app itself.
 - **Updated:** the [comparison](comparison.md), [features](features.md) and guides now cover reactions, learned
   routes, seeing the route and offline maps, with what has and hasn't been tried on real radios. The farthest answer
   so far is 1,521 m.

@@ -75,6 +75,7 @@ No outside expert has reviewed any of this.
 | Connects by | Bluetooth | USB or Bluetooth | USB |
 | Messages, map, nodes and settings | ✅ | ✅ | ✅ |
 | Works without a radio, to try it | ✅ | ✅ | ✅ |
+| [Walks you through getting started](../guides/first-message.md#let-the-app-show-you) | 🧪 In the next update | 🧪 | 🧪 |
 | Downloads maps for offline use | ✅ | ✅ | ✅ |
 | Opens without internet | ✅ | ✅ After opening it once online | ✅ |
 | Gets messages in the background | ✅ | While the page is open | While the app is open |
