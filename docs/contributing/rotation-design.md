@@ -105,9 +105,9 @@ Team radios and relays verify a proof by hashing it forward until it reaches the
 
 ### Rules
 
-1. **Forwarding.** A frame at epoch `E` passes if `floor ≤ E ≤ floor + 1024` and its relay
-   tag is valid for `E`. (Since D77 there is no hint, and the epoch is covered so only the team's radios can read it.) Passing changes no stored state, so forwarding never depends on hearing a
-   proof.
+1. **Forwarding.** A frame at epoch `E` passes if `floor ≤ E ≤ floor + 1024` and its relay tag is valid for `E`.
+   (Since D77 there is no hint, and the epoch is covered so only the team's radios can read it.) Passing changes no
+   stored state, so forwarding never depends on hearing a proof.
 2. **Erasing.** Only a verified proof moves the floor. The new record goes to flash through the
    existing two-sector write, and older chains are gone from then on.
 3. **Member radios.** A valid team tag at a newer epoch moves the sending epoch up, as D50 says, and

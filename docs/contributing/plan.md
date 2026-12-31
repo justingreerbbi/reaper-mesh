@@ -257,9 +257,10 @@ ranges, config schema, size, hash, toolchain and release notes.
 ## Evidence standard
 
 Hardware evidence goes in the pull request that adds the work, with a short summary in the
-[Changelog](../overview/changelog.md). It records what ran, against which firmware and agent
-versions, which simulation seed or hardware, the result and the remaining limits. Track firmware size, peak RAM, queue and reassembly capacity, latency, retry
-counts and airtime. Define numeric thresholds from measurements before declaring a release ready.
+[Changelog](../overview/changelog.md). It records what ran, against which firmware and agent versions, which
+simulation seed or hardware, the result and the remaining limits. Track firmware size, peak RAM, queue and reassembly
+capacity, latency, retry counts and airtime. Define numeric thresholds from measurements before declaring a release
+ready.
 
 ## References checked during planning
 

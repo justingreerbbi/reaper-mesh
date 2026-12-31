@@ -1,9 +1,9 @@
 # Field qualification plan
 
-This plan supports parked question Q8 in [Decisions](decisions.md#parked-questions): how to verify
-three-node relay, range, power loss and long-running behavior on real hardware. Until these
-tests pass, new portal features are paused (decision D37). Detailed results go in the
-pull request, a summary in the [Changelog](../overview/changelog.md), and [Status](../overview/status.md) is updated in place.
+This plan supports parked question Q8 in [Decisions](decisions.md#parked-questions): how to verify three-node relay,
+range, power loss and long-running behavior on real hardware. Until these tests pass, new portal features are paused
+(decision D37). Detailed results go in the pull request, a summary in the [Changelog](../overview/changelog.md), and
+[Status](../overview/status.md) is updated in place.
 
 Every test here transmits. Use only the US/915 boards with their antennas attached, the
 configured range setting and power. Never transmit with no antenna or
@@ -15,10 +15,10 @@ Boards have two [presets](../reference/radio-configuration.md#presets), Long ran
 Fast. A range result describes the preset and [power level](../reference/radio-configuration.md#transmit-power)
 it was measured with, so record both. The desk runs below were on Fast.
 
-The firmware's airtime budget refills at 10% with a 20-second burst, or 1% with a one-second burst while
-Boost is on, so leave Boost off for these tests. By the firmware's airtime formula a full 1,024-byte
-message (7 fragments) takes about 6 s of airtime on Long range and 0.56 s on Fast. A relay spends its own budget on every fragment it forwards. Plan message counts and
-test durations around this limit, or use short messages for delivery-rate runs.
+The firmware's airtime budget refills at 10% with a 20-second burst, or 1% with a one-second burst while Boost is on,
+so leave Boost off for these tests. By the firmware's airtime formula a full 1,024-byte message (7 fragments) takes
+about 6 s of airtime on Long range and 0.56 s on Fast. A relay spends its own budget on every fragment it forwards.
+Plan message counts and test durations around this limit, or use short messages for delivery-rate runs.
 
 ## Hardware needed
 
@@ -90,7 +90,8 @@ the relay logic over real radios; the separated-boards test below is still neede
 - No message is reported acknowledged without arriving; failures are reported as failed or
   unknown.
 - Record the delivery rate, ACK latency and any retries for each run.
-- Rotate keys during a relay run (D52). Messages keep arriving through B, B forwards the epoch proof, and A and C both reach the new epoch. Leave B unpowered across a rotation, then confirm it catches up and forwards again.
+- Rotate keys during a relay run (D52). Messages keep arriving through B, B forwards the epoch proof, and A and C both
+  reach the new epoch. Leave B unpowered across a rotation, then confirm it catches up and forwards again.
 
 **Results so far (Nov 8, desk):** T-Beam V1.2 and Wireless Stick V3 as ends, WiFi LoRa
 32 V3 as relay. The first run found that 1,024-byte messages never crossed the relay: the origin

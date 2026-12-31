@@ -5,8 +5,8 @@ and 0.96-inch screen, and a front-end amplifier (FEM) between the radio and the 
 port is the ESP32-S3's own USB, with no serial bridge. Heltec sells one high-power version for 863–928 MHz;
 use it with a 915 MHz antenna.
 
-**Status:** supported, by owner decision (D64). It installs over USB, passes its radio start-up check,
-keeps its settings, and exchanges messages with a T-Beam. What has been tested on it is in [Status](../overview/status.md).
+**Status:** supported, by owner decision (D64). It installs over USB, passes its radio start-up check, keeps its
+settings, and exchanges messages with a T-Beam. What has been tested on it is in [Status](../overview/status.md).
 
 | | |
 | --- | --- |
@@ -50,19 +50,18 @@ and the flash size (D64).
 | Flash layout | The V3's layout in the first 8 MB of 16 MB: bootloader at `0x0`, partition table `0x8000`, settings `reaper_nvs` `0x9000` (`0x5000`), app slot 0 at `0x10000`, Bluetooth `nvs` `0x210000` (`0x8000`), keys `reaper_keys` `0x218000` (`0x2000`) |
 | Radio gate | `firmware/heltec-v4/main/board_profile.hpp`. **Open**: the owner confirmed the development unit's 915 MHz model and antenna (December 29). A board still sends nothing until it has a region, its radio is in Mesh and it has a network |
 
-The USB descriptor (`USB JTAG/serial debug unit`, Espressif) is the same on every board with native USB. It
-does not identify a V4, its hardware version or its band. The owner's unit was identified by its
-chip (ESP32-S3 with 2 MB embedded PSRAM, 16 MB flash) and the factory image's board name
-(`heltec_wifi_lora_32_V4`). Its hardware version, and so which amplifier it has, was not read.
-On December 29 the build with the radio gate open was installed with the command-line updater. Its
-radio passed the start-up probe with the amplifier powered, receive mode ran, and settings survived a
-restart. On December 30 it exchanged Public messages with Meshtastic and MeshCore boards
-([D75](../contributing/decisions.md#d75-public-with-meshtastic-and-meshcore)). Its USB link has stopped answering several times, during reconnects and after installs; see
-[known hardware quirks](../overview/status.md#known-hardware-quirks).
+The USB descriptor (`USB JTAG/serial debug unit`, Espressif) is the same on every board with native USB. It does not
+identify a V4, its hardware version or its band. The owner's unit was identified by its chip (ESP32-S3 with 2 MB
+embedded PSRAM, 16 MB flash) and the factory image's board name (`heltec_wifi_lora_32_V4`). Its hardware version, and
+so which amplifier it has, was not read. On December 29 the build with the radio gate open was installed with the
+command-line updater. Its radio passed the start-up probe with the amplifier powered, receive mode ran, and settings
+survived a restart. On December 30 it exchanged Public messages with Meshtastic and MeshCore boards
+([D75](../contributing/decisions.md#d75-public-with-meshtastic-and-meshcore)). Its USB link has stopped answering
+several times, during reconnects and after installs; see [known hardware
+quirks](../overview/status.md#known-hardware-quirks).
 
-Sources: Heltec's [V4 product page](https://heltec.org/project/wifi-lora-32-v4/), the
-[V4.2.0 and V4.3.1 datasheets, V4.2 and V4.3 schematics and GC1109 datasheet](https://resource.heltec.cn/download/WiFi_LoRa_32_V4/),
-and the pin definitions (`src/driver/board-config.h`), front-end control (`src/radio/radio.c`) and
-power conversion (`src/driver/sx126x.c`) in Heltec's
-[Heltec_ESP32 library](https://github.com/HelTecAutomation/Heltec_ESP32). That code was read for
-pin numbers and levels only; none was copied.
+Sources: Heltec's [V4 product page](https://heltec.org/project/wifi-lora-32-v4/), the [V4.2.0 and V4.3.1 datasheets,
+V4.2 and V4.3 schematics and GC1109 datasheet](https://resource.heltec.cn/download/WiFi_LoRa_32_V4/), and the pin
+definitions (`src/driver/board-config.h`), front-end control (`src/radio/radio.c`) and power conversion
+(`src/driver/sx126x.c`) in Heltec's [Heltec_ESP32 library](https://github.com/HelTecAutomation/Heltec_ESP32). That
+code was read for pin numbers and levels only; none was copied.

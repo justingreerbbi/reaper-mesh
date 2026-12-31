@@ -39,5 +39,5 @@ version.
 The USB chip identifies a serial bridge, not the board revision, band or antenna. Check the board
 label and order details before transmitting.
 
-Sources: [Heltec V3 product page](https://heltec.org/project/wifi-lora-32-v3/) and
-[SX1261/SX1262 datasheet](https://semtech.my.salesforce.com/sfc/p/E0000000JelG/a/RQ000008nKCH/hp2iKwMDKWl34g1D3LBf_zC7TGBRIo2ff5LMnS8r19s).
+Sources: [Heltec V3 product page](https://heltec.org/project/wifi-lora-32-v3/) and [SX1261/SX1262
+datasheet](https://semtech.my.salesforce.com/sfc/p/E0000000JelG/a/RQ000008nKCH/hp2iKwMDKWl34g1D3LBf_zC7TGBRIo2ff5LMnS8r19s).

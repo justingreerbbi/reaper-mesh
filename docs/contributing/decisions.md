@@ -1,8 +1,8 @@
 # Decisions and open questions
 
-One entry per decision: what was decided, why or with what consequence, and where the detail
-lives. Release notes belong in the [Changelog](../overview/changelog.md) and test evidence in pull requests. When a decision changes,
-mark the old entry **Superseded** and link the new one; do not rewrite history.
+One entry per decision: what was decided, why or with what consequence, and where the detail lives. Release notes
+belong in the [Changelog](../overview/changelog.md) and test evidence in pull requests. When a decision changes, mark
+the old entry **Superseded** and link the new one; do not rewrite history.
 
 Status values: **Confirmed** (owner decision), **Adopted** (implemented engineering choice),
 **Proposed** (recommendation awaiting review), **Deferred**, **Superseded**.
@@ -28,7 +28,8 @@ These cannot be answered yet. Each waits on a specific trigger; revisit it then.
 | Q9 | EU countries and bands | When EU hardware or operation is planned (D3) |
 | Q10 | Signed releases, rollback and stable-release support policy. D50 sets the direction: signed dual-slot updates, flash encryption and Secure Boot V2 on release builds. The browser installer (D54) publishes unsigned prototype firmware meanwhile | Before the first public release |
 
-Resolved: Q2 → D6 (Apache-2.0), Q4 → D38 (keep TLV), Q6 → D40 (sandboxed code plugins), Q11 → D45 (channel IDs), Q12 → D50 (security architecture), Q13 → D52 (rotation and rekey design), Q14 → D60 (signals add-on, removed by D65).
+Resolved: Q2 → D6 (Apache-2.0), Q4 → D38 (keep TLV), Q6 → D40 (sandboxed code plugins), Q11 → D45 (channel IDs), Q12 →
+D50 (security architecture), Q13 → D52 (rotation and rekey design), Q14 → D60 (signals add-on, removed by D65).
 
 ## Product and scope
 
@@ -125,8 +126,9 @@ read from the AXP2101 without writing (D44). The ESP32 ROM
 lacks `get_security_info`, so security eFuses are read (never written) before flashing.
 
 ### D15. OLED status display
-Nov 1 · **Adopted**; the status rows were replaced by the screen pages in D44. A first-party, bounded I2C driver and font (no third-party display library),
-outside protocol state. Display failures disable the display without blocking USB.
+Nov 1 · **Adopted**; the status rows were replaced by the screen pages in D44. A first-party, bounded I2C driver and
+font (no third-party display library), outside protocol state. Display failures disable the display without blocking
+USB.
 
 ### D16. Firmware installation
 Nov 1 · **Adopted**; [D50](#d50-trusted-device-security-model) keeps this for development and makes
@@ -173,14 +175,13 @@ Nov 7 update (`v0.11.1`): at the owner's direction the LED is off by default, in
 flash, and is turned on from the portal.
 
 ### D55. Heltec Wireless Stick V3 target
-Nov 8 · **Confirmed**. Owner direction. The Wireless Stick V3 is a supported board with its own
-target, `heltec-stick-v3`, and firmware name `heltec-stick-reaper-mesh-v{semver}` (D8). It has the
-WiFi LoRa 32 V3's ESP32-S3FN8, flash, partition layout and SX1262 wiring, so the build reuses the
-V3's board files and SDK defaults; only the board profile and its 0.49-inch 64 x 32 screen differ. No
-protocol, storage or radio change (D41). The owner confirmed the development unit's US/915 MHz
-model and antenna on Nov 8, which opens its radio gate. A board must not be installed as another board's image for real use: it
-would report the wrong identity. A Heltec CubeCell HTCC-AB01 (ASR6501, 16 KB RAM) was checked the
-same day and cannot run Reaper: the firmware needs about 109 KB of RAM. See
+Nov 8 · **Confirmed**. Owner direction. The Wireless Stick V3 is a supported board with its own target,
+`heltec-stick-v3`, and firmware name `heltec-stick-reaper-mesh-v{semver}` (D8). It has the WiFi LoRa 32 V3's
+ESP32-S3FN8, flash, partition layout and SX1262 wiring, so the build reuses the V3's board files and SDK defaults;
+only the board profile and its 0.49-inch 64 x 32 screen differ. No protocol, storage or radio change (D41). The owner
+confirmed the development unit's US/915 MHz model and antenna on Nov 8, which opens its radio gate. A board must not
+be installed as another board's image for real use: it would report the wrong identity. A Heltec CubeCell HTCC-AB01
+(ASR6501, 16 KB RAM) was checked the same day and cannot run Reaper: the firmware needs about 109 KB of RAM. See
 [Hardware](../boards/heltec-stick-v3.md).
 
 ### D56. Desk relay test build
@@ -240,23 +241,22 @@ the website's download page links to. Releases are not code-signed yet. No firmw
 storage change (D41). See [Desktop app](../guides/desktop-app.md) and [Releases](releases.md).
 
 ### D60. Signals add-on with the XIAO ESP32-C5
-Nov 23 · **Superseded** by D65, which removed it. Confirmed by the owner at the time (closes Q14). Owner request: a Seeed Studio XIAO ESP32-C5 that
-listens to Wi-Fi (2.4 and 5 GHz), Bluetooth LE and drone Remote ID broadcasts and reports to the
-apps, either plugged into a computer's USB port or wired to a Heltec V3, which detects it and passes
-its reports through the node's USB or Bluetooth link. The add-on only listens, parses broadcast
-metadata and never Wi-Fi data, and keeps probe capture off by default. It speaks its own sensor
-protocol (`RS` envelope, `sensor-schema.json`), which the node forwards unread. The node change is a
-generic accessory port: detection on a spare UART (GPIO47 and GPIO48), a bounded frame ring, and
-query-based USB messages. No agent or plugin can read a UART on the board, so this needs firmware
-(D41); it adds messages, a feature bit and two field kinds, and changes no existing fixture, storage
-or radio format. The owner approved the accessory port as a node firmware and USB protocol change,
-and the portal's Signals view as an exception to the pause on portal features (D37), like D49. The
-design's own open questions (battery power, image name, an off setting, other boards) stay open
-until the phase that needs them.
+Nov 23 · **Superseded** by D65, which removed it. Confirmed by the owner at the time (closes Q14). Owner request: a
+Seeed Studio XIAO ESP32-C5 that listens to Wi-Fi (2.4 and 5 GHz), Bluetooth LE and drone Remote ID broadcasts and
+reports to the apps, either plugged into a computer's USB port or wired to a Heltec V3, which detects it and passes
+its reports through the node's USB or Bluetooth link. The add-on only listens, parses broadcast metadata and never
+Wi-Fi data, and keeps probe capture off by default. It speaks its own sensor protocol (`RS` envelope,
+`sensor-schema.json`), which the node forwards unread. The node change is a generic accessory port: detection on a
+spare UART (GPIO47 and GPIO48), a bounded frame ring, and query-based USB messages. No agent or plugin can read a UART
+on the board, so this needs firmware (D41); it adds messages, a feature bit and two field kinds, and changes no
+existing fixture, storage or radio format. The owner approved the accessory port as a node firmware and USB protocol
+change, and the portal's Signals view as an exception to the pause on portal features (D37), like D49. The design's
+own open questions (battery power, image name, an off setting, other boards) stay open until the phase that needs
+them.
 
 ### D61. Signals intelligence in the agent
-Nov 23 · **Superseded** by D65, which removed it. Approved by the owner at the time. The Signals tab becomes a tool for tracking and identifying
-nearby transmitters:
+Nov 23 · **Superseded** by D65, which removed it. Approved by the owner at the time. The Signals tab becomes a tool
+for tracking and identifying nearby transmitters:
 
 - a radar around the user, with a detail panel;
 - a local history of every signal, with notes, tags and watch flags (kept until deleted, bounded per
@@ -313,13 +313,13 @@ board's build alone:
   The board's radio bus powers it with the radio and drives both select pins high, as Heltec's
   library leaves them. That works on either version without reading which one a unit is, and each
   select pin is a free header pin on the other version.
-- **Transmit cap** (replaced by [D67](#d67-heltec-v4-output-and-sx1262-reception)). The SX1262 driver's levels run to the chip's +22 dBm, which would overdrive the
-  amplifier: Heltec's own library never sets the chip above +20 dBm on a V4. `REAPER_SX1262_MAX_DBM`
-  (default 22, unchanged for every other board) caps the V4's chip at +9 dBm, so low, medium and
-  high are −9, 0 and +9 dBm at the chip. By Heltec's conversion tables that is about +20 to +22 dBm
-  at the antenna port, inside the +22 dBm the [regional target](../reference/radio-configuration.md#regional-bring-up-target)
-  allows. Using the amplifier's full 28 dBm would need an owner decision and a measurement. Output
-  has not been measured.
+- **Transmit cap** (replaced by [D67](#d67-heltec-v4-output-and-sx1262-reception)). The SX1262 driver's levels run to
+  the chip's +22 dBm, which would overdrive the amplifier: Heltec's own library never sets the chip above +20 dBm on a
+  V4. `REAPER_SX1262_MAX_DBM` (default 22, unchanged for every other board) caps the V4's chip at +9 dBm, so low,
+  medium and high are −9, 0 and +9 dBm at the chip. By Heltec's conversion tables that is about +20 to +22 dBm at the
+  antenna port, inside the +22 dBm the [regional target](../reference/radio-configuration.md#regional-bring-up-target)
+  allows. Using the amplifier's full 28 dBm would need an owner decision and a measurement. Output has not been
+  measured.
 
 The owner's unit (Dec 10) was identified read-only: an ESP32-S3 with 2 MB embedded PSRAM and 16 MB
 flash running Heltec's `heltec_wifi_lora_32_V4` factory test. Its hardware version was not read.
@@ -377,14 +377,16 @@ copied.
 - **Not changed.** The pins that switch the V4's amplifier match the schematic. The T-Beam's
   registers match, except that Meshtastic runs it at +20 dBm without the datasheet's 1% limit; ours
   needs Boost for that. The eight-symbol preamble stays: Meshtastic's 16 is for receivers that sleep.
-- **What stays different.** Meshtastic's Long Slow (SF12, 125 kHz) is about 8.5 dB more sensitive than Long
-  range and takes about 12 times the airtime. LongFast (SF11, 250 kHz) is 3 dB and twice. Both are narrower
-  than the 500 kHz that a single US channel needs under the digital modulation rule. SF12 at 500 kHz would give 2.5 dB for about 1.9 times the airtime.
+- **What stays different.** Meshtastic's Long Slow (SF12, 125 kHz) is about 8.5 dB more sensitive than Long range and
+  takes about 12 times the airtime. LongFast (SF11, 250 kHz) is 3 dB and twice. Both are narrower than the 500 kHz
+  that a single US channel needs under the digital modulation rule. SF12 at 500 kHz would give 2.5 dB for about 1.9
+  times the airtime.
 
-Sources: Heltec's [4.3 schematic](https://resource.heltec.cn/download/WiFi_LoRa_32_V4/Schematic/HTIT-WB32LAF_V4.3.pdf),
-[4.3.1 output measurements](https://resource.heltec.cn/download/WiFi_LoRa_32_V4/HTIT-WB32LAF_V4.3.1_Transmi-Power-Comparison.xlsx)
-and [GC1109 datasheet](https://resource.heltec.cn/download/WiFi_LoRa_32_V4/datasheet/GC1109_EN_V0.9.2.pdf). No KCT8103L
-datasheet was found; its switching table comes from Meshtastic's variant file and Heltec's library.
+Sources: Heltec's [4.3
+schematic](https://resource.heltec.cn/download/WiFi_LoRa_32_V4/Schematic/HTIT-WB32LAF_V4.3.pdf), [4.3.1 output
+measurements](https://resource.heltec.cn/download/WiFi_LoRa_32_V4/HTIT-WB32LAF_V4.3.1_Transmi-Power-Comparison.xlsx)
+and [GC1109 datasheet](https://resource.heltec.cn/download/WiFi_LoRa_32_V4/datasheet/GC1109_EN_V0.9.2.pdf). No
+KCT8103L datasheet was found; its switching table comes from Meshtastic's variant file and Heltec's library.
 
 ### D65. Signals removed
 Dec 29 · **Confirmed**. Owner direction. The Signals tab and its ESP32 scanner add-on (D60, D61) are
@@ -418,11 +420,11 @@ preserve newer settings so older agents can still edit. Storage records 1–4 st
 newer record is written only when needed. Policy changes quiesce queued messages first.
 
 ### D21. Radio frame and mesh
-Nov 1 · **Adopted**; [D50](#d50-trusted-device-security-model) replaced the frame layout with radio
-version 2 (58 bytes of overhead, no CRC-32), and [D77](#d77-radio-format-that-hides-who-and-where) with version 3. An independent radio frame with a 54-byte header and CRC, up to 160 payload
-bytes per fragment and 7 fragments per message. Bounded managed flooding with duplicate
-suppression and hop limits. TX completion is distinct from destination ACK. See
-[radio protocol](../reference/radio-protocol.md) and Q3.
+Nov 1 · **Adopted**; [D50](#d50-trusted-device-security-model) replaced the frame layout with radio version 2 (58
+bytes of overhead, no CRC-32), and [D77](#d77-radio-format-that-hides-who-and-where) with version 3. An independent
+radio frame with a 54-byte header and CRC, up to 160 payload bytes per fragment and 7 fragments per message. Bounded
+managed flooding with duplicate suppression and hop limits. TX completion is distinct from destination ACK. See [radio
+protocol](../reference/radio-protocol.md) and Q3.
 
 ### D22. Channels and relay role
 Nov 1 · **Adopted**. Eight logical channel slots share one radio profile; names add no RF
@@ -436,12 +438,11 @@ threads and direct messages appear in peer threads; v1 remains readable. See
 [messaging and inbox](../reference/messaging.md#reading-the-inbox).
 
 ### D24. Discovery v1
-Nov 1 · **Adopted**; [D50](#d50-trusted-device-security-model) will also require an attached agent
-for beacons and replies, and move them under the team key. A separate control namespace, so text/ACK bytes are unchanged. Beacons,
-discovery responses and location sharing are independent settings, all off by default. A
-presence reply acknowledges discovery only; replies never trigger replies. Manual requests are
-rate-limited with jitter and at most six replies per minute. See
-[discovery and position](../reference/discovery.md).
+Nov 1 · **Adopted**; [D50](#d50-trusted-device-security-model) will also require an attached agent for beacons and
+replies, and move them under the team key. A separate control namespace, so text/ACK bytes are unchanged. Beacons,
+discovery responses and location sharing are independent settings, all off by default. A presence reply acknowledges
+discovery only; replies never trigger replies. Manual requests are rate-limited with jitter and at most six replies
+per minute. See [discovery and position](../reference/discovery.md).
 
 ### D25. Fixed position before GPS
 Nov 1 · **Adopted**. Saved coordinates as offset fixed-point integers shared by USB, storage and
@@ -452,25 +453,39 @@ control payload v2; manual requests stay name-only v1 so older nodes still respo
 Nov 2 · **Confirmed**. T-Beam GPS (Phase 2.2b) is deferred. Fixed positions serve the map. See Q7.
 
 ### D50. Trusted-device security model
-Nov 4 · **Confirmed** by the owner, with all six recommendations accepted (closes Q12). Not yet
-built, so existing behavior stands until each step ships. Four key layers: a relay key on every radio that admits and forwards team frames without reading them; a
-team key that agents load into their radio's memory, protecting headers, beacons and ACKs; channel
-keys on agents; and pairwise direct-message keys on agents using Noise pattern K. A radio with no
-agent attached is a relay and sends nothing of its own (owner direction). Trust starts from
-in-person setup by a team authority, with optional deputies and a sealed backup; losing the authority
-freezes membership and does not stop communications. Keys rotate automatically with a hash ratchet,
-and removing a member needs an explicit rekey. Open operation stays available with today's channel
-keys and the same frame format, and a radio stays silent until a mode is chosen. A small firmware
-alert lets a backgrounded mobile app learn of new messages. Amends D16, D24, D33, D34, D45 and D47
-as each step ships, and sets the direction for Q5 and Q10. The new radio format comes before field
-qualification (D37 otherwise stands). An independent security review is still outstanding. See
-[Security architecture](security-architecture.md). Direct messages are built (D73).
+Nov 4 · **Confirmed** by the owner, with all six recommendations accepted (closes Q12). Not yet built, so existing
+behavior stands until each step ships. Four key layers: a relay key on every radio that admits and forwards team
+frames without reading them; a team key that agents load into their radio's memory, protecting headers, beacons and
+ACKs; channel keys on agents; and pairwise direct-message keys on agents using Noise pattern K. A radio with no agent
+attached is a relay and sends nothing of its own (owner direction). Trust starts from in-person setup by a team
+authority, with optional deputies and a sealed backup; losing the authority freezes membership and does not stop
+communications. Keys rotate automatically with a hash ratchet, and removing a member needs an explicit rekey. Open
+operation stays available with today's channel keys and the same frame format, and a radio stays silent until a mode
+is chosen. A small firmware alert lets a backgrounded mobile app learn of new messages. Amends D16, D24, D33, D34, D45
+and D47 as each step ships, and sets the direction for Q5 and Q10. The new radio format comes before field
+qualification (D37 otherwise stands). An independent security review is still outstanding. See [Security
+architecture](security-architecture.md). Direct messages are built (D73).
 
 ### D51. Team setup in the portal before field qualification
-Nov 4 · **Confirmed**. Owner direction: the owner tests through the web app, so team setup cannot wait behind D37, and test tools are not the way to use it. This is an exception to the pause on portal features, like D49. The portal's Radio network page creates or joins a team by an `RMTEAM1` QR code, adds a radio as a member or relay, and reloads the team key when a radio needs it. It needs no firmware change. This first version has no roster, deputies, rotation or member removal, so anyone with the code can join, and removing someone means creating a new team. A missing PIN only shows a warning for now, although D50 calls for requiring one in team mode. See the [web portal guide](../guides/web-portal.md).
+Nov 4 · **Confirmed**. Owner direction: the owner tests through the web app, so team setup cannot wait behind D37, and
+test tools are not the way to use it. This is an exception to the pause on portal features, like D49. The portal's
+Radio network page creates or joins a team by an `RMTEAM1` QR code, adds a radio as a member or relay, and reloads the
+team key when a radio needs it. It needs no firmware change. This first version has no roster, deputies, rotation or
+member removal, so anyone with the code can join, and removing someone means creating a new team. A missing PIN only
+shows a warning for now, although D50 calls for requiring one in team mode. See the [web portal
+guide](../guides/web-portal.md).
 
 ### D52. Rotation and rekey design
-Nov 5 · **Confirmed** by the owner, with all five recommendations accepted (closes Q13). Rotation (2a) is built in `v0.10.0`, and rekey and relay status (2b) are not. It has had no independent security review. Amends D50 for relays: a radio holding only the relay key forwards frames within an epoch window but erases old keys only on an epoch proof, a value from a one-way chain that agents hold and a relay key cannot produce, because a stolen relay key could otherwise strand relays. A flagged network frame carries proofs, rekeys and relay status to radios with no team key. Until step 4, a rekey reaches only the radios the issuing browser filled, and the portal calls it **Replace relay key**, because it locks out a radio and not a person. The rotation half (2a) is built before the three-node relay test so that test covers epoch changes, and rekey and status (2b) follow it, which changes the roadmap's order. Portal controls for this work are an exception to D37, like D49 and D51. The rotation interval is limited to between 6 hours and 7 days. See the [rotation and rekey design](rotation-design.md).
+Nov 5 · **Confirmed** by the owner, with all five recommendations accepted (closes Q13). Rotation (2a) is built in
+`v0.10.0`, and rekey and relay status (2b) are not. It has had no independent security review. Amends D50 for relays:
+a radio holding only the relay key forwards frames within an epoch window but erases old keys only on an epoch proof,
+a value from a one-way chain that agents hold and a relay key cannot produce, because a stolen relay key could
+otherwise strand relays. A flagged network frame carries proofs, rekeys and relay status to radios with no team key.
+Until step 4, a rekey reaches only the radios the issuing browser filled, and the portal calls it **Replace relay
+key**, because it locks out a radio and not a person. The rotation half (2a) is built before the three-node relay test
+so that test covers epoch changes, and rekey and status (2b) follow it, which changes the roadmap's order. Portal
+controls for this work are an exception to D37, like D49 and D51. The rotation interval is limited to between 6 hours
+and 7 days. See the [rotation and rekey design](rotation-design.md).
 
 ### D38. Keep the schema-driven TLV encoding
 Nov 3 · **Confirmed** (closes Q4). The USB protocol keeps its schema-driven TLV encoding, with
@@ -512,11 +527,11 @@ Nov 2 · **Confirmed**. Routine setup first, technical maintenance under *Advanc
 actions beside their section.
 
 ### D33. Agent-side channel encryption
-Nov 2 · **Adopted**; **superseded in part by [D50](#d50-trusted-device-security-model)** once built:
-radios will hold a relay key and, in memory, a team key, while channel and direct keys stay off radios. XChaCha20-Poly1305 envelopes created in the agent; devices carry
-ciphertext only and never see keys. Direct messages used the channel group key until D73 gave each
-person their own. A channel without
-a key is plaintext, and one with a key is always encrypted (D69). See [security and privacy](../guides/security.md#channel-encryption).
+Nov 2 · **Adopted**; **superseded in part by [D50](#d50-trusted-device-security-model)** once built: radios will hold
+a relay key and, in memory, a team key, while channel and direct keys stay off radios. XChaCha20-Poly1305 envelopes
+created in the agent; devices carry ciphertext only and never see keys. Direct messages used the channel group key
+until D73 gave each person their own. A channel without a key is plaintext, and one with a key is always encrypted
+(D69). See [security and privacy](../guides/security.md#channel-encryption).
 
 ### D68. A channel's key is never replaced
 Dec 29 · **Confirmed**. Owner direction. **Rotate key** is removed from the apps. It replaced the
@@ -528,29 +543,29 @@ always number 1. Team network rotation
 (D52) is separate and stays.
 
 ### D69. A channel with a key is always encrypted
-Dec 29 · **Confirmed**. Owner direction. **Require encryption** and **Remove key** are removed from the
-apps. Turning encryption off sent plain text that other members' apps rejected and strangers could
-read, and showed plain text from anyone as if it came from a member. Having a key is what makes a
-channel encrypted, so nothing saved can turn that off. Public never has one (D72). The saved list of encrypted channels stays, because a PIN-locked app
-needs it to know which channels are encrypted before it can read the keys.
+Dec 29 · **Confirmed**. Owner direction. **Require encryption** and **Remove key** are removed from the apps. Turning
+encryption off sent plain text that other members' apps rejected and strangers could read, and showed plain text from
+anyone as if it came from a member. Having a key is what makes a channel encrypted, so nothing saved can turn that
+off. Public never has one (D72). The saved list of encrypted channels stays, because a PIN-locked app needs it to know
+which channels are encrypted before it can read the keys.
 
 ### D70. A scanned code can replace a wrong key
-Dec 29 · **Confirmed**. Owner direction. Narrows D68. An app that made its own key for a channel its
-members already encrypt could not read them, and scanning the right code did not help, because both
-keys were number 1. **Create a key** is no longer offered on a private channel known to be encrypted
-by others. When a code's key differs from the one held, the app asks, then sends with the code's key.
-That includes a code with a lower number, with a warning. The old key is marked `replaced` in the app's saved keys. It still opens
-messages made with it, so saved history stays readable, including any new ones from someone who
-still has that key, but it is never used to send or share. Codes and envelopes do not change.
+Dec 29 · **Confirmed**. Owner direction. Narrows D68. An app that made its own key for a channel its members already
+encrypt could not read them, and scanning the right code did not help, because both keys were number 1. **Create a
+key** is no longer offered on a private channel known to be encrypted by others. When a code's key differs from the
+one held, the app asks, then sends with the code's key. That includes a code with a lower number, with a warning. The
+old key is marked `replaced` in the app's saved keys. It still opens messages made with it, so saved history stays
+readable, including any new ones from someone who still has that key, but it is never used to send or share. Codes and
+envelopes do not change.
 
 ### D71. Ask before sending unencrypted without a key
-Dec 30 · **Superseded** by [D81](#d81-every-channel-but-public-needs-a-key). From the owner-requested review of both apps. An app with no key for a channel cannot
-tell an open channel from a private one whose key was erased, or that another phone added to the board. So
-it asks once before the first unencrypted message, unless the person created or joined the channel without
-a key. Public is exempt, because it is always open (D72). The answer is remembered apart from
-the messages, so deleting them does not change it.
-Two rules follow the same idea. An unencrypted message hidden by a key can still be opened, because
-it may be a call for help. Location sharing turned off on a board from another app stays off.
+Dec 30 · **Superseded** by [D81](#d81-every-channel-but-public-needs-a-key). From the owner-requested review of both
+apps. An app with no key for a channel cannot tell an open channel from a private one whose key was erased, or that
+another phone added to the board. So it asks once before the first unencrypted message, unless the person created or
+joined the channel without a key. Public is exempt, because it is always open (D72). The answer is remembered apart
+from the messages, so deleting them does not change it. Two rules follow the same idea. An unencrypted message hidden
+by a key can still be opened, because it may be a call for help. Location sharing turned off on a board from another
+app stays off.
 
 ### D72. Public is always open, channels start from Comms, and names do not change
 Dec 30 · **Confirmed**. Owner direction. Three changes to channels in both apps, with no firmware or
@@ -638,7 +653,8 @@ stays as it is for people who don't mind who sees it.
 
 It comes from the app, so it only updates while the app is open and connected. A board with its own GPS sharing
 privately would need keys on the board, which D50 rules out. Since [D79](#d79-signed-messages) a position on a channel
-counts only if it is signed by the member it names. Details: [Private locations](../reference/messaging.md#private-locations).
+counts only if it is signed by the member it names. Details: [Private
+locations](../reference/messaging.md#private-locations).
 
 ### D77. Radio format that hides who and where
 Dec 30 · **Confirmed**. The owner asked for the findings of the security, privacy and location review to be fixed.
@@ -726,88 +742,94 @@ already shares an exact place stays exact, because that was its owner's choice. 
 radio, so a lost one doesn't show where it was.
 
 ### D84. Reactions
-Dec 31 · **Adopted**. Owner request, and an exception to [D37](#d37-field-qualification-before-new-portal-features). People
-can answer a message with one of six emoji. The apps do all of it (D41), so no radio needs new firmware.
+Dec 31 · **Adopted**. Owner request, and an exception to [D37](#d37-field-qualification-before-new-portal-features).
+People can answer a message with one of six emoji. The apps do all of it (D41), so no radio needs new firmware.
 
 - **As private as the message.** A reaction to a direct message or on a private channel is sealed and signed the way the
   message was. On a channel it counts only if its signature isn't someone else's.
 - **A number, not text.** Each one has the same size, also when it is taken back, so its length says nothing. Nobody can
   put words of their own on someone's message.
 - **It names its message by a hash** of the encrypted bytes, or of the message's ID on Public. Both ends already have it.
-- **Little airtime.** One goes out 2 seconds after it is chosen, so changing your mind is free. They go one at a time, after
-  the person's own messages. One that can't go out within a minute is given up, and only the person sends it again.
-- **Not on other networks.** One would arrive on Meshtastic and MeshCore as text without its message, so none is sent there and their
-  messages can't be reacted to.
-- **Cost.** A radio can't tell a reaction from a message. So one takes a place among the 8 it holds, and can wake its screen
-  and light. Avoiding that needs firmware, and is left until reactions have been used on real radios.
+- **Little airtime.** One goes out 2 seconds after it is chosen, so changing your mind is free. They go one at a time,
+  after the person's own messages. One that can't go out within a minute is given up, and only the person sends it
+  again.
+- **Not on other networks.** One would arrive on Meshtastic and MeshCore as text without its message, so none is sent
+  there and their messages can't be reacted to.
+- **Cost.** A radio can't tell a reaction from a message. So one takes a place among the 8 it holds, and can wake its
+  screen and light. Avoiding that needs firmware, and is left until reactions have been used on real radios.
 
 Details: [Reactions](../reference/messaging.md#reactions).
 
 ### D85. Learned routes
-Dec 31 · **Adopted**. Owner request: Reaper Mesh should learn the best route, as Meshtastic and MeshCore do. The details are
-Claude's choices. Until now every radio in reach passed on every message.
+Dec 31 · **Adopted**. Owner request: Reaper Mesh should learn the best route, as Meshtastic and MeshCore do. The
+details are Claude's choices. Until now every radio in reach passed on every message.
 
-- **Only private messages between two people.** Their header is hidden, so a route can't be tied to a name. Public and channels
-  are for everyone, so they still go through every radio. So does a first message, whose header is open.
-- **No list of radios in the message.** The other two put IDs or short hashes of radios in a frame. That would show an outsider who
-  sits between two people, and D77 had just removed such marks. Here each radio knows only that it is on a route, by a key
-  that changes with every route.
+- **Only private messages between two people.** Their header is hidden, so a route can't be tied to a name. Public and
+  channels are for everyone, so they still go through every radio. So does a first message, whose header is open.
+- **No list of radios in the message.** The other two put IDs or short hashes of radios in a frame. That would show an
+  outsider who sits between two people, and D77 had just removed such marks. Here each radio knows only that it is on
+  a route, by a key that changes with every route.
 - **Relays stay simple.** A relay-only radio can be part of a route. It needs no new key.
-- **A route may fail, a message shouldn't.** One round on the route, then all three ordinary rounds. So a wrong or old route costs
-  time and never a chance to arrive.
-- **The fastest way, without weak links.** The first copy wins, because it comes from the shortest and least busy way. A signal
-  close to the limit is left out, since it would work once and then fail.
+- **A route may fail, a message shouldn't.** One round on the route, then all three ordinary rounds. So a wrong or old
+  route costs time and never a chance to arrive.
+- **The fastest way, without weak links.** The first copy wins, because it comes from the shortest and least busy way.
+  A signal close to the limit is left out, since it would work once and then fail.
 - **Short-lived and in memory only.** 15 minutes, because people move. A lost radio shows nothing about old routes.
 - **Why firmware.** A relay has to decide within milliseconds, often with no app attached (D41).
 - **Breaking,** as the owner allows before core v1 (D42, D74): `v0.14.0` drops these frames.
 
-What it costs: in Open mode a stranger nearby can tell for up to 15 minutes that some messages belong together, though not whose they
-are. Not chosen: hiding that too, with a public-key operation in every relay, which is slow on these boards and makes each
-answer longer. Also not chosen: no routes in Open mode, which is where most radios are.
+What it costs: in Open mode a stranger nearby can tell for up to 15 minutes that some messages belong together, though
+not whose they are. Not chosen: hiding that too, with a public-key operation in every relay, which is slow on these
+boards and makes each answer longer. Also not chosen: no routes in Open mode, which is where most radios are.
 
-It was adopted on simulation alone, and new radio features were meant to wait for field tests ([D37](#d37-field-qualification-before-new-portal-features)).
-Details: [Learned routes](../reference/radio-protocol.md#learned-routes).
+It was adopted on simulation alone, and new radio features were meant to wait for field tests
+([D37](#d37-field-qualification-before-new-portal-features)). Details: [Learned
+routes](../reference/radio-protocol.md#learned-routes).
 
 ### D86. Seeing the route
-Dec 31 · **Adopted**. Owner request: show the route a message takes, as Meshtastic's traceroute and MeshCore's path tracing do. The
-details are Claude's choices.
+Dec 31 · **Adopted**. Owner request: show the route a message takes, as Meshtastic's traceroute and MeshCore's path
+tracing do. The details are Claude's choices.
 
-- **The acknowledgment carries it.** A message can ask, and then each radio on the route signs the answer with 3 bytes. There is no
-  separate trace message, so nothing extra is sent. The answer grows by 9 bytes, only when asked.
-- **Marks, not names.** The 3 bytes come from the radio's ID and a key that belongs to that one message. The app tries the radios it knows
-  and sees which fit. A list of IDs or fixed short hashes would undo what D77 and D85 hide.
-- **Off until someone turns it on.** In Open mode anyone who heard the answer can test a radio they already know against the marks. They
-  learn that it passed on a private message, never whose. With only a few radios around, that could help them guess, by ruling
-  radios out. So it is the sender's choice, explained where it is turned on.
-- **Only what someone wrote.** Receipts, reactions, keys and positions never ask. Neither does a first message, whose header is open.
+- **The acknowledgment carries it.** A message can ask, and then each radio on the route signs the answer with 3
+  bytes. There is no separate trace message, so nothing extra is sent. The answer grows by 9 bytes, only when asked.
+- **Marks, not names.** The 3 bytes come from the radio's ID and a key that belongs to that one message. The app tries
+  the radios it knows and sees which fit. A list of IDs or fixed short hashes would undo what D77 and D85 hide.
+- **Off until someone turns it on.** In Open mode anyone who heard the answer can test a radio they already know
+  against the marks. They learn that it passed on a private message, never whose. With only a few radios around, that
+  could help them guess, by ruling radios out. So it is the sender's choice, explained where it is turned on.
+- **Only what someone wrote.** Receipts, reactions, keys and positions never ask. Neither does a first message, whose
+  header is open.
 - **A hint, not proof.** Anyone with the relay key can sign as any radio they know. No decision is made from it.
-- **Breaking only when used.** With it off, every frame is the same as in `v0.15.0`. A `v0.15.0` radio drops a message that asks.
+- **Breaking only when used.** With it off, every frame is the same as in `v0.15.0`. A `v0.15.0` radio drops a message
+  that asks.
 
-Not chosen: showing the strength of each hop, which costs more time on air and tells a listener more. Also not chosen: a trace without a
-message, which would let anyone make a network answer. Like D85, it has never run through a real relay.
-Details: [Showing the route](../reference/radio-protocol.md#showing-the-route).
+Not chosen: showing the strength of each hop, which costs more time on air and tells a listener more. Also not chosen:
+a trace without a message, which would let anyone make a network answer. Like D85, it has never run through a real
+relay. Details: [Showing the route](../reference/radio-protocol.md#showing-the-route).
 
 ### D87. Offline maps
-Dec 31 · **Adopted**. Owner request, and an exception to [D37](#d37-field-qualification-before-new-portal-features). People can
-download a map area and use it without internet. The apps do all of it (D41), so no radio needs new firmware.
+Dec 31 · **Adopted**. Owner request, and an exception to [D37](#d37-field-qualification-before-new-portal-features).
+People can download a map area and use it without internet. The apps do all of it (D41), so no radio needs new
+firmware.
 
 - **Only from services that allow it.** Esri's terms don't, so its maps stay for looking at online. Streets come from
-  [OpenFreeMap](https://openfreemap.org/tos/), which allows a download a person starts of up to 3,000 tiles and 50 MB, four requests at
-  a time. Topo and Satellite come from the US Geological Survey, are in the public domain and only cover the United States. It
-  names no limit, so they get the same one.
-- **The limit is never passed quietly.** The size is worked out from a few real tiles first, and a download that turns out bigger
-  stops. Splitting a large area by itself would go against the terms, so the person chooses less.
-- **The same rules and words in every app.** `agents/web/offline-maps.ts` counts, limits, picks and draws, and is copied to the
-  phone app like the protocol code.
-- **Kept where each platform keeps large files.** IndexedDB in a browser, MapLibre's own store on a phone. Not encrypted: tiles are
-  public, but which ones are there shows where someone plans to go. Erasing local data deletes them.
-- **A street style of our own.** No icons and one bundled font, so nothing else has to be downloaded. In a browser MapLibre GL draws
-  it, and is loaded only then. Leaflet stays, because replacing it would touch every map tool.
+  [OpenFreeMap](https://openfreemap.org/tos/), which allows a download a person starts of up to 3,000 tiles and 50 MB,
+  four requests at a time. Topo and Satellite come from the US Geological Survey, are in the public domain and only
+  cover the United States. It names no limit, so they get the same one.
+- **The limit is never passed quietly.** The size is worked out from a few real tiles first, and a download that turns
+  out bigger stops. Splitting a large area by itself would go against the terms, so the person chooses less.
+- **The same rules and words in every app.** `agents/web/offline-maps.ts` counts, limits, picks and draws, and is
+  copied to the phone app like the protocol code.
+- **Kept where each platform keeps large files.** IndexedDB in a browser, MapLibre's own store on a phone. Not
+  encrypted: tiles are public, but which ones are there shows where someone plans to go. Erasing local data deletes
+  them.
+- **A street style of our own.** No icons and one bundled font, so nothing else has to be downloaded. In a browser
+  MapLibre GL draws it, and is loaded only then. Leaflet stays, because replacing it would touch every map tool.
 - **The web app opens offline** with a small service worker that keeps only its own files. It never touches the
   installer or firmware, where an old copy could do harm.
 
-Not chosen: our own tile server, which costs money and would see where people go. Also not chosen: one map file for each region,
-which is far more than most people need, and needs hosting.
+Not chosen: our own tile server, which costs money and would see where people go. Also not chosen: one map file for
+each region, which is far more than most people need, and needs hosting.
 
 ### D74. Encryption assumes a new system
 Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not
@@ -918,38 +940,79 @@ commit. The firmware is unsigned prototype firmware; signing stays open (Q10). D
 latest `main`. See [Development and CI](development.md#github-pages).
 
 ### D49. Web portal follows the mobile app
-Nov 4 · **Confirmed**. Owner direction: the portal should look like the Reaper Mesh mobile app and support everything it does, including channels and QR creation. This is an owner-directed exception to the pause on new portal features (D37). It adds no firmware, radio or USB change, and no storage or wire format change, so the field qualification plan is unaffected (D41).
+Nov 4 · **Confirmed**. Owner direction: the portal should look like the Reaper Mesh mobile app and support everything
+it does, including channels and QR creation. This is an owner-directed exception to the pause on new portal features
+(D37). It adds no firmware, radio or USB change, and no storage or wire format change, so the field qualification plan
+is unaffected (D41).
 
-- **Same formats.** QR codes carry the existing `RMCH1` invites and `RMKEY1` bundles (D45), so the app and the portal read each other's codes.
-- **Portal features kept.** Search and filters, PIN protection, plugins, and recovery tools have no mobile equivalent and stay. Renaming a channel and Reset Public also stayed until D72.
-- **Mobile features adapted.** Following the phone becomes following this browser, with the same limits. Bluetooth scanning becomes the browser's chooser, and USB stays alongside it. Swiping a row becomes a trash button, shown on hover or focus for conversations and always on a touchscreen.
-- **Earlier removals reversed.** Following the app brings back deleting a sent message and a conversation, and a way to show a node on the map from its thread, which the portal removed on November 3. The portal keeps its confirmation before deleting all of a conversation's messages, which the app does not ask for.
-- **Not carried over.** Orientation lock has no equivalent in a browser tab. Keeping the screen on was left out at first because a desktop browser is not mounted on a rig; D59 adds it for a laptop in a vehicle.
-- **Rejoin on load** is on by default, as on the phone, and can be turned off. Unlike Bluetooth, opening a USB port can restart a board, so this default is one to revisit after use.
-- **New dependencies.** `qrcode-generator`, `jsqr`, `lucide` and `mgrs`, all permissive and with no transitive dependencies. See [third-party notices](third-party-notices.md).
+- **Same formats.** QR codes carry the existing `RMCH1` invites and `RMKEY1` bundles (D45), so the app and the portal
+  read each other's codes.
+- **Portal features kept.** Search and filters, PIN protection, plugins, and recovery tools have no mobile equivalent
+  and stay. Renaming a channel and Reset Public also stayed until D72.
+- **Mobile features adapted.** Following the phone becomes following this browser, with the same limits. Bluetooth
+  scanning becomes the browser's chooser, and USB stays alongside it. Swiping a row becomes a trash button, shown on
+  hover or focus for conversations and always on a touchscreen.
+- **Earlier removals reversed.** Following the app brings back deleting a sent message and a conversation, and a way
+  to show a node on the map from its thread, which the portal removed on November 3. The portal keeps its confirmation
+  before deleting all of a conversation's messages, which the app does not ask for.
+- **Not carried over.** Orientation lock has no equivalent in a browser tab. Keeping the screen on was left out at
+  first because a desktop browser is not mounted on a rig; D59 adds it for a laptop in a vehicle.
+- **Rejoin on load** is on by default, as on the phone, and can be turned off. Unlike Bluetooth, opening a USB port
+  can restart a board, so this default is one to revisit after use.
+- **New dependencies.** `qrcode-generator`, `jsqr`, `lucide` and `mgrs`, all permissive and with no transitive
+  dependencies. See [third-party notices](third-party-notices.md).
 
 See the [web portal guide](../guides/web-portal.md).
 
 ### D59. Map field tools in the portal and desktop app, for a laptop in a vehicle
-Nov 20 · **Confirmed**. Owner direction: keep the portal and desktop app in step with the mobile app's November 7 to 20 features, bearing in mind that the desktop app may run on a laptop in a vehicle. Under D49, this is an exception to the pause on portal features. It needs no firmware, radio, USB or wire format change (D41). The new data lives in local storage under new keys only.
+Nov 20 · **Confirmed**. Owner direction: keep the portal and desktop app in step with the mobile app's November 7 to
+20 features, bearing in mind that the desktop app may run on a laptop in a vehicle. Under D49, this is an exception to
+the pause on portal features. It needs no firmware, radio, USB or wire format change (D41). The new data lives in
+local storage under new keys only.
 
-- **Carried over from the app.** Follow mode on the locate button, a heading, speed and elevation readout while following, bearings in degrees or NATO mils, a true or magnetic north setting for the heading, keeping the screen on while following, breadcrumb trails (an hour-long fading trail for each node, and a recorded track for this computer that can be saved as GPX and cleared), Alpha 1 walking a loop in the demo, and message notifications (sender only by default, full text, or off).
-- **Adapted.** Leaflet cannot rotate the map, so follow mode stays north up and the position dot gets an arrow for the way it faces or travels; there is no heading-up step. Laptops have no compass, so the heading comes from the direction of travel while moving, or from the compass on a phone or tablet. Browsers give no declination, so the portal computes it with NOAA's World Magnetic Model (WMM2025, public domain). Browsers report height above the ellipsoid, which the app corrects with a geoid model the browser lacks, so elevation shows only from a USB GPS. A track records only while the page is open, and a browser may pause location in a hidden tab. Keeping awake also covers recording, because a sleeping laptop records nothing.
-- **Added for vehicles.** A USB GPS receiver (NMEA 0183) can be this computer's location source, read through Web Serial in Chrome and Edge and through the desktop app's serial bridge. It is remembered and reconnects after being unplugged. It also feeds "follow this browser" for the device's position. The radio's reconnect skips the receiver's port.
-- **Desktop app.** Two Rust crates: `keepawake`, which keeps the display and computer awake (system web views do not all offer the Screen Wake Lock API, and it would not stop sleep), and `tauri-plugin-notification`, which provides the standard Notification API in the web view. The page gains only the plugin's permission check, permission request and notify commands. Clicking a desktop notification does not open the conversation.
+- **Carried over from the app.** Follow mode on the locate button, a heading, speed and elevation readout while
+  following, bearings in degrees or NATO mils, a true or magnetic north setting for the heading, keeping the screen on
+  while following, breadcrumb trails (an hour-long fading trail for each node, and a recorded track for this computer
+  that can be saved as GPX and cleared), Alpha 1 walking a loop in the demo, and message notifications (sender only by
+  default, full text, or off).
+- **Adapted.** Leaflet cannot rotate the map, so follow mode stays north up and the position dot gets an arrow for the
+  way it faces or travels; there is no heading-up step. Laptops have no compass, so the heading comes from the
+  direction of travel while moving, or from the compass on a phone or tablet. Browsers give no declination, so the
+  portal computes it with NOAA's World Magnetic Model (WMM2025, public domain). Browsers report height above the
+  ellipsoid, which the app corrects with a geoid model the browser lacks, so elevation shows only from a USB GPS. A
+  track records only while the page is open, and a browser may pause location in a hidden tab. Keeping awake also
+  covers recording, because a sleeping laptop records nothing.
+- **Added for vehicles.** A USB GPS receiver (NMEA 0183) can be this computer's location source, read through Web
+  Serial in Chrome and Edge and through the desktop app's serial bridge. It is remembered and reconnects after being
+  unplugged. It also feeds "follow this browser" for the device's position. The radio's reconnect skips the receiver's
+  port.
+- **Desktop app.** Two Rust crates: `keepawake`, which keeps the display and computer awake (system web views do not
+  all offer the Screen Wake Lock API, and it would not stop sleep), and `tauri-plugin-notification`, which provides
+  the standard Notification API in the web view. The page gains only the plugin's permission check, permission request
+  and notify commands. Clicking a desktop notification does not open the conversation.
 
-See the [web portal guide](../guides/web-portal.md#following-trails-and-tracks) and [Desktop app](../guides/desktop-app.md).
+See the [web portal guide](../guides/web-portal.md#following-trails-and-tracks) and [Desktop
+app](../guides/desktop-app.md).
 
 ### D63. One General page for the settings stored on a board
-Dec 10 · **Confirmed**. Owner direction, after setting up a new board showed that settings were hard to find and were saved in four different ways. It is an owner-directed exception to the pause on portal features (D37), like D49. It changes only how the portal lays settings out and saves them: no firmware, radio, USB or storage change (D41).
+Dec 10 · **Confirmed**. Owner direction, after setting up a new board showed that settings were hard to find and were
+saved in four different ways. It is an owner-directed exception to the pause on portal features (D37), like D49. It
+changes only how the portal lays settings out and saves them: no firmware, radio, USB or storage change (D41).
 
-- **One rule for saving.** General is the only page with Save. It holds every setting stored on the board, and one save writes them all as one revision-checked configuration. Every other page acts at once.
-- **Sections in setup order.** General has Identity (name, region), Radio (mode, power, boost, relay), Position, Discovery, and Screen and light. The separate Radio, Position, Discovery and Screen pages are gone. Region and radio mode are in one draft, so a new board reaches US and Mesh in a single save.
-- **Pending is always shown.** Edited sections are marked, a bar names what is not saved yet and what the last save did, and unsaved changes are kept when the page is left instead of being dropped.
-- **Radio network stays a page**, linked from the Radio section, because its buttons act at once on keys and need a cable or the device button.
+- **One rule for saving.** General is the only page with Save. It holds every setting stored on the board, and one
+  save writes them all as one revision-checked configuration. Every other page acts at once.
+- **Sections in setup order.** General has Identity (name, region), Radio (mode, power, boost, relay), Position,
+  Discovery, and Screen and light. The separate Radio, Position, Discovery and Screen pages are gone. Region and radio
+  mode are in one draft, so a new board reaches US and Mesh in a single save.
+- **Pending is always shown.** Edited sections are marked, a bar names what is not saved yet and what the last save
+  did, and unsaved changes are kept when the page is left instead of being dropped.
+- **Radio network stays a page**, linked from the Radio section, because its buttons act at once on keys and need a
+  cable or the device button.
 - **The Device list is grouped** by where a setting lives: On the device, This app, Tools.
-- **A Finish setting up card** on the Device tab lists a new board's steps in order (region, radio mode, radio network, name) until it has a region and is in Mesh.
-- **The mobile app follows this layout** (D49). It is built in another repository (D48), so the layout it should match is written in the [web portal guide](../guides/web-portal.md#device-settings).
+- **A Finish setting up card** on the Device tab lists a new board's steps in order (region, radio mode, radio
+  network, name) until it has a region and is in Mesh.
+- **The mobile app follows this layout** (D49). It is built in another repository (D48), so the layout it should match
+  is written in the [web portal guide](../guides/web-portal.md#device-settings).
 
 ### D48. Mobile apps are built outside this repository
 Nov 4 · **Confirmed**. Owner direction. This repository holds firmware, the protocol and the web
@@ -958,19 +1021,18 @@ portal, and documents how a mobile app connects; it contains no mobile app (D41)
 app, so this repository records a phone result only when the owner reports it.
 
 ### D47. Bluetooth link with physical-access pairing
-Nov 4 · **Confirmed**; [D50](#d50-trusted-device-security-model) requires a cable or a
-button-opened window for key fills, built in `v0.8.0`, and will require a host key for sessions on provisioned radios. Owner request, so a mobile app can act as an agent. Bluetooth carries the
-same framed bytes as USB, because a phone cannot use USB and no agent or plugin can add a transport
-to the device (D41). There is no radio protocol, USB schema or settings record change. The owner
-requires that a device is never open to random connections: creating a connection needs physical
-access. Owner choices: a 5-second hold on the main button opens pairing and a 15-second hold forgets
-all paired devices; Bluetooth stays off until the first pairing and then accepts paired phones only,
-with no off switch for now; a paired phone has the same access as USB. Passkey on the device screen
-with LE Secure Connections only; at most four paired devices. One host owns the session at a time,
-and the newest hello wins. Rotating private addresses are not
-implemented, so the fixed random address can be recognized over time. The firmware now runs in its
-own task, because Bluetooth reserves early memory on the classic ESP32 and the startup task could not
-get a 24 KB stack. See [Bluetooth link](../reference/bluetooth.md).
+Nov 4 · **Confirmed**; [D50](#d50-trusted-device-security-model) requires a cable or a button-opened window for key
+fills, built in `v0.8.0`, and will require a host key for sessions on provisioned radios. Owner request, so a mobile
+app can act as an agent. Bluetooth carries the same framed bytes as USB, because a phone cannot use USB and no agent
+or plugin can add a transport to the device (D41). There is no radio protocol, USB schema or settings record change.
+The owner requires that a device is never open to random connections: creating a connection needs physical access.
+Owner choices: a 5-second hold on the main button opens pairing and a 15-second hold forgets all paired devices;
+Bluetooth stays off until the first pairing and then accepts paired phones only, with no off switch for now; a paired
+phone has the same access as USB. Passkey on the device screen with LE Secure Connections only; at most four paired
+devices. One host owns the session at a time, and the newest hello wins. Rotating private addresses are not
+implemented, so the fixed random address can be recognized over time. The firmware now runs in its own task, because
+Bluetooth reserves early memory on the classic ESP32 and the startup task could not get a 24 KB stack. See [Bluetooth
+link](../reference/bluetooth.md).
 
 Nov 4 update (`v0.6.0`): at the owner's request the web portal connects over Web Bluetooth and starts
 pairing from Settings. A USB host can now open the window and read the passkey, because a cable is
@@ -980,9 +1042,10 @@ gives boards without screens a route. USB and Bluetooth share one history in the
 reach the same device. Safari has no Web Bluetooth and Brave may need it turned on.
 
 ### D46. Transmit power levels
-Nov 4 · **Confirmed**; [D66](#d66-long-range-by-default-and-the-field-test) makes high the default and changes the airtime limit. Owner request. Transmit power is low, medium or high instead of a dBm number,
-because a person choosing power needs the choice and not the radio's scale. Low is the radio's
-minimum, high its maximum, medium halfway between them in dBm. The default is medium with boost off.
+Nov 4 · **Confirmed**; [D66](#d66-long-range-by-default-and-the-field-test) makes high the default and changes the
+airtime limit. Owner request. Transmit power is low, medium or high instead of a dBm number, because a person choosing
+power needs the choice and not the radio's scale. Low is the radio's minimum, high its maximum, medium halfway between
+them in dBm. The default is medium with boost off.
 
 - **Range.** This replaces the 0–10 dBm development bound with each radio's full range, so the
   Heltec reaches +22 dBm and the T-Beam +17 dBm, or +20 dBm with boost. The limit that remains is

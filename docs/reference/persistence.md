@@ -1,16 +1,30 @@
 # Device configuration authority and storage boundary
 
-`firmware/components/reaper_device/` is the portable C++ configuration authority. It is compiled and fault-tested on the host and runs on every board: through ESP-IDF NVS on the ESP32 boards and Zephyr NVS on the T1000-E. Power-cut behavior on hardware is not yet tested; see [Status](../overview/status.md).
+`firmware/components/reaper_device/` is the portable C++ configuration authority. It is compiled and fault-tested on
+the host and runs on every board: through ESP-IDF NVS on the ESP32 boards and Zephyr NVS on the T1000-E. Power-cut
+behavior on hardware is not yet tested; see [Status](../overview/status.md).
 
 ## Serialized command behavior
 
-The board application must own one serialized authority context, validate connection/link/owner identity, decode framed messages through the shared codec, and call `decode_command` before `apply`. The authority revalidates directly constructed commands too. Storage callbacks are synchronous and must not reenter mutating authority methods. Read-only test observations verify publication ordering; board access still belongs to the serialized context.
+The board application must own one serialized authority context, validate connection/link/owner identity, decode
+framed messages through the shared codec, and call `decode_command` before `apply`. The authority revalidates directly
+constructed commands too. Storage callbacks are synchronous and must not reenter mutating authority methods. Read-only
+test observations verify publication ordering; board access still belongs to the serialized context.
 
-The authority checks boot identity, expected revision, exact retained requests, and per-owner sequence high-water marks. It retains 32 recent results and eight non-evicting owner marks. Evicted requests remain unknown and cannot execute again. Owners and receipts remain volatile; a real boot must create a fresh collision-resistant boot ID before constructing the authority. Never reconstruct/reset this authority under the same boot identity to reclaim marks. Transport reconnect alone must reuse it.
+The authority checks boot identity, expected revision, exact retained requests, and per-owner sequence high-water
+marks. It retains 32 recent results and eight non-evicting owner marks. Evicted requests remain unknown and cannot
+execute again. Owners and receipts remain volatile; a real boot must create a fresh collision-resistant boot ID before
+constructing the authority. Never reconstruct/reset this authority under the same boot identity to reclaim marks.
+Transport reconnect alone must reuse it.
 
-Successful mutations write a complete next configuration record before publishing the new in-memory snapshot or returning committed. A definite failure retains the original state and a rejected receipt. Failed requests still consume their sequence; repeating the same ID cannot write again. New request IDs may retry a deliberately revised operation against a synchronized revision.
+Successful mutations write a complete next configuration record before publishing the new in-memory snapshot or
+returning committed. A definite failure retains the original state and a rejected receipt. Failed requests still
+consume their sequence; repeating the same ID cannot write again. New request IDs may retry a deliberately revised
+operation against a synchronized revision.
 
-The initial missing record yields revision 0, an empty label, and an unset region. Loading an unreadable, corrupt, unsupported-version, or invalid record does not substitute defaults or erase storage: the authority remains unhealthy. Revision wraparound is refused.
+The initial missing record yields revision 0, an empty label, and an unset region. Loading an unreadable, corrupt,
+unsupported-version, or invalid record does not substitute defaults or erase storage: the authority remains unhealthy.
+Revision wraparound is refused.
 
 ## Storage outcomes
 
@@ -20,29 +34,59 @@ The initial missing record yields revision 0, an empty label, and an unset regio
 | NotCommitted | The old record is unchanged | Keep original state; retain rejected receipt |
 | Indeterminate | The record might have changed, or durability cannot be established | Retain unknown outcome; block mutations and snapshots |
 
-An uncertain write never becomes a success just because a read might show matching bytes. The application must return/retain an unknown result when possible, end the logical connection, and expose a storage-recovery condition. It must not serve a possibly stale snapshot, keep advertising writable readiness, auto-reboot, or auto-format NVS. A later actual boot with a fresh identity loads whichever valid complete record survived; the old command outcome remains unknown because its receipt did not survive. Tests cover both old-record and new-record survival, not actual flash power cuts.
+An uncertain write never becomes a success just because a read might show matching bytes. The application must
+return/retain an unknown result when possible, end the logical connection, and expose a storage-recovery condition. It
+must not serve a possibly stale snapshot, keep advertising writable readiness, auto-reboot, or auto-format NVS. A
+later actual boot with a fresh identity loads whichever valid complete record survived; the old command outcome
+remains unknown because its receipt did not survive. Tests cover both old-record and new-record survival, not actual
+flash power cuts.
 
-The backend must implement atomic replacement of one record and accurately classify failures. An NVS adapter must use indeterminate for any error that cannot prove no change.
+The backend must implement atomic replacement of one record and accurately classify failures. An NVS adapter must use
+indeterminate for any error that cannot prove no change.
 
 ## Stored record v1
 
-The internal record format is independent of USB/radio protocol versions. It contains magic `RC`, one-byte schema version 1, little-endian u32 config revision, region byte (0 unset / 1 US / 2 EU), one-byte UTF-8 label length, label bytes, and a little-endian CRC-32/ISO-HDLC over all preceding bytes. Total size is 13–77 bytes. Unknown versions, invalid lengths/text/region, corruption, and truncation are rejected before publishing state. CRC detects corruption; it is not authentication or encryption. A future migration must explicitly support prior storage schemas and downgrade behavior.
+The internal record format is independent of USB/radio protocol versions. It contains magic `RC`, one-byte schema
+version 1, little-endian u32 config revision, region byte (0 unset / 1 US / 2 EU), one-byte UTF-8 label length, label
+bytes, and a little-endian CRC-32/ISO-HDLC over all preceding bytes. Total size is 13–77 bytes. Unknown versions,
+invalid lengths/text/region, corruption, and truncation are rejected before publishing state. CRC detects corruption;
+it is not authentication or encryption. A future migration must explicitly support prior storage schemas and downgrade
+behavior.
 
 ## Evidence
 
-Compiler-backed scenarios test commit ordering, lost-response duplicates, revision conflict, definite failure, uncertain old/new survival, reboot identity, receipt eviction, owner exhaustion, corruption/read failure, record bounds/revision exhaustion, malformed commands, and the framed-message-to-authority boundary. The full host check uses UBSan locally; Linux CI is configured for ASan too. Storage is a fault-injecting in-memory fake. No test here establishes NVS durability or ESP32 task-stack budgets.
+Compiler-backed scenarios test commit ordering, lost-response duplicates, revision conflict, definite failure,
+uncertain old/new survival, reboot identity, receipt eviction, owner exhaustion, corruption/read failure, record
+bounds/revision exhaustion, malformed commands, and the framed-message-to-authority boundary. The full host check uses
+UBSan locally; Linux CI is configured for ASan too. Storage is a fault-injecting in-memory fake. No test here
+establishes NVS durability or ESP32 task-stack budgets.
 
 ## ESP-IDF backend
 
-The device settings path initializes only reaper_nvs, opens namespace reaper, and commits a single configuration blob. Missing keys yield initial state; initialization, size, read, and record failures fail closed. Set/commit errors are indeterminate. There is no erase/reformat fallback. The separate `nvs` partition holds only [Bluetooth](bluetooth.md) keys, address and calibration, and may be reset. Fake NVS API tests cover missing, read, set, commit, and initialization failures; they do not qualify real flash crash safety.
+The device settings path initializes only reaper_nvs, opens namespace reaper, and commits a single configuration blob.
+Missing keys yield initial state; initialization, size, read, and record failures fail closed. Set/commit errors are
+indeterminate. There is no erase/reformat fallback. The separate `nvs` partition holds only [Bluetooth](bluetooth.md)
+keys, address and calibration, and may be reset. Fake NVS API tests cover missing, read, set, commit, and
+initialization failures; they do not qualify real flash crash safety.
 
 ## Radio settings record extension
 
-Record 2 is now supported alongside record 1, with a maximum 151-byte blob. Existing/default radio configuration retains record 1; nondefault policy writes record 2 on an explicit revision-checked commit. The fields and fail-closed migration/downgrade behavior are specified in radio-configuration.md. Missing radio fields in old USB commands preserve current policy rather than replacing it with defaults.
+Record 2 is now supported alongside record 1, with a maximum 151-byte blob. Existing/default radio configuration
+retains record 1; nondefault policy writes record 2 on an explicit revision-checked commit. The fields and fail-closed
+migration/downgrade behavior are specified in radio-configuration.md. Missing radio fields in old USB commands
+preserve current policy rather than replacing it with defaults.
 
 ## Fixed-position record4
 
-Record4 keeps the complete record3 layout and inserts10 bytes immediately before CRC32: share0/1 byte, source0(none)/1(fixed) byte, latitudeLE32, longitudeLE32. Coordinates use degree*10^7 offsets+90/+180 (see [Protocol](protocol.md#fixed-position-v1-phase-22a)), including a valid geographic0,0. Agents write source 0 and 0,0 when position is turned off, so the last place doesn't stay on a radio that may be lost (D83). Maximum record166 bytes. Default position policy continues writing the applicable earlier format; nondefault saved coordinates/source/sharing require4. Unsupported older readers fail closed without erasing. All fields commit with label/region/radio/discovery under the existing CAS and durable-publication boundary. Legacy mutations omitting all position fields preserve them. Failed commits preserve prior policy; indeterminate commits block authority/snapshots and require reboot reconciliation. Power-cut atomicity at every commit phase is not yet qualified.
+Record4 keeps the complete record3 layout and inserts10 bytes immediately before CRC32: share0/1 byte,
+source0(none)/1(fixed) byte, latitudeLE32, longitudeLE32. Coordinates use degree*10^7 offsets+90/+180 (see
+[Protocol](protocol.md#fixed-position-v1-phase-22a)), including a valid geographic0,0. Agents write source 0 and 0,0
+when position is turned off, so the last place doesn't stay on a radio that may be lost (D83). Maximum record166
+bytes. Default position policy continues writing the applicable earlier format; nondefault saved
+coordinates/source/sharing require4. Unsupported older readers fail closed without erasing. All fields commit with
+label/region/radio/discovery under the existing CAS and durable-publication boundary. Legacy mutations omitting all
+position fields preserve them. Failed commits preserve prior policy; indeterminate commits block authority/snapshots
+and require reboot reconciliation. Power-cut atomicity at every commit phase is not yet qualified.
 
 ## Screen settings record 5
 
@@ -102,7 +146,11 @@ Firmware that reads only records 1–9 fails closed on a record 10 after a downg
 
 ## Boot counter
 
-The application keeps a 4-byte boot counter in `reaper_nvs` under the key `boot`, separate from the configuration record, and raises it once per boot before the radio can transmit (D50). A read, write or commit failure, or a counter at its maximum, returns zero, and the radio then transmits nothing. The counter is not part of configuration revisions or snapshots. A board with no saved counter starts from a random value, so erasing the partition does not repeat old message IDs. See [radio protocol](radio-protocol.md#identity-and-boot-counter).
+The application keeps a 4-byte boot counter in `reaper_nvs` under the key `boot`, separate from the configuration
+record, and raises it once per boot before the radio can transmit (D50). A read, write or commit failure, or a counter
+at its maximum, returns zero, and the radio then transmits nothing. The counter is not part of configuration revisions
+or snapshots. A board with no saved counter starts from a random value, so erasing the partition does not repeat old
+message IDs. See [radio protocol](radio-protocol.md#identity-and-boot-counter).
 
 ## Node ID
 
@@ -116,7 +164,17 @@ then restarts. Deleted flash pages are erased, not only marked. Nothing else in 
 
 ## Network keys
 
-The relay chain, device key, cover key, network mode, generation, floor, proven epoch and its proof are stored in the `reaper_keys` partition at `0x218000`, which is two 4 KiB flash sectors, not NVS, because deleted NVS entries can stay readable in flash. The team key is never stored, and neither are [address keys](radio-protocol.md#hidden-packets).
+The relay chain, device key, cover key, network mode, generation, floor, proven epoch and its proof are stored in the
+`reaper_keys` partition at `0x218000`, which is two 4 KiB flash sectors, not NVS, because deleted NVS entries can stay
+readable in flash. The team key is never stored, and neither are [address keys](radio-protocol.md#hidden-packets).
 
-A record is 146 bytes: magic `RK`, version 3, mode, a little-endian u32 sequence, u16 generation, floor and proven epoch, the relay chain, device key, proof and cover key at 32 bytes each, and a CRC-32. Each [proof](radio-protocol.md#epochs) that moves the radio forward writes a record, which is about one erase of each sector per epoch. Hearing a frame never writes one. A version 2 record for Open mode still counts, because it holds no keys. Any other older record reads as no network, and the next save clears it. An update erases the unused sector, writes and reads back the new record there, then erases the old sector, so a power cut leaves one valid record. If both survive, boot uses the higher sequence and erases the other. An invalid or blank area means no network was chosen. A read failure leaves the radio with no network and refuses changes until a reboot reads it cleanly. The CRC detects corruption, and flash is not encrypted until release hardening (D50).
+A record is 146 bytes: magic `RK`, version 3, mode, a little-endian u32 sequence, u16 generation, floor and proven
+epoch, the relay chain, device key, proof and cover key at 32 bytes each, and a CRC-32. Each
+[proof](radio-protocol.md#epochs) that moves the radio forward writes a record, which is about one erase of each
+sector per epoch. Hearing a frame never writes one. A version 2 record for Open mode still counts, because it holds no
+keys. Any other older record reads as no network, and the next save clears it. An update erases the unused sector,
+writes and reads back the new record there, then erases the old sector, so a power cut leaves one valid record. If
+both survive, boot uses the higher sequence and erases the other. An invalid or blank area means no network was
+chosen. A read failure leaves the radio with no network and refuses changes until a reboot reads it cleanly. The CRC
+detects corruption, and flash is not encrypted until release hardening (D50).
 

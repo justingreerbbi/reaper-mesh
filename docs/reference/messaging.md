@@ -74,9 +74,8 @@ The inbox has its own sequence space, separate from configuration revisions.
 - **Read/item** returns one 32-byte chunk of one message, as lowercase hex. Each item repeats
   the origin, stable message ID, channel ID and chunk metadata. A missing reply identifies an
   evicted or invalid request.
-- The app validates every response, bounds every buffer and only shows complete, valid
-  messages. Read retries stop after three attempts, and the app starts over 5 seconds later. No inbox operation sends or changes
-  anything.
+- The app validates every response, bounds every buffer and only shows complete, valid messages. Read retries stop
+  after three attempts, and the app starts over 5 seconds later. No inbox operation sends or changes anything.
 - On reconnect to the same board and boot, a completed cursor is kept and a partial read
   restarts from its first chunk. A new boot resets the cursor. Gaps from eviction are shown,
   never hidden.
@@ -110,7 +109,8 @@ Every frame starts with `RME`, version byte `0x03` and a kind byte. How the radi
   the sender's and recipient's node IDs (8 bytes each, in the order they are written). So a message can't be redirected or
   turned into a receipt. The ephemeral key is new for every message, and its first 8 bytes are the message's
   reference. The upload is made once and resent byte for byte.
-- **Key IDs** are the first 4 bytes of BLAKE2b-512 over `Reaper Mesh key ID` and the public key. They only choose a key. Noise decides if it is right.
+- **Key IDs** are the first 4 bytes of BLAKE2b-512 over `Reaper Mesh key ID` and the public key. They only choose a
+  key. Noise decides if it is right.
 - **Kinds 3 to 5 are not authenticated.** A first key is remembered. A different one is only shown as a warning, and
   kind 5 only adds a hint to a sent message.
 - **Kinds 2 to 5 are not messages.** An app never lists, counts or notifies about them, and never answers a receipt.
@@ -250,7 +250,8 @@ A stopped message has zeros for everything but its kind and time.
 - **Signed on a channel.** Every member has the channel's key, so a position there counts only if its signature is not
   someone else's. An app that can't sign yet doesn't send one.
 - **Direct first.** With both, the one sent to this radio alone is shown.
-- **One receipt** goes back for the first one from someone, so their app knows it can hide the rest. No others do, and none waits for a key: it is sent when it can be, or not at all.
+- **One receipt** goes back for the first one from someone, so their app knows it can hide the rest. No others do, and
+  none waits for a key: it is sent when it can be, or not at all.
 
 The rules are in `packages/agent-core/private-location.ts`, and both apps read
 `packages/protocol/fixtures/private-location-v1.json`.
@@ -277,7 +278,8 @@ the whole encrypted payload as sent. On Public it is the message's ID on the rad
 - **Signed on a channel.** One without a signature, or with someone else's, doesn't count. An app that can't sign yet
   doesn't send one. On Public an unsigned one counts, and like any message there it could be from anyone.
 - **No receipt,** except the first from someone whose header still names both ends, as for a position.
-- **Never bridged.** A radio passes nothing that starts with `RME` to other networks. Messages from them can't be reacted to.
+- **Never bridged.** A radio passes nothing that starts with `RME` to other networks. Messages from them can't be
+  reacted to.
 - **Kept** with their message, for 256 messages and 24 other people on each, behind the app PIN if there is one.
 
 | When | What happens |
@@ -294,10 +296,10 @@ The rules are in `packages/agent-core/reactions.ts`, and both apps read `package
 
 ## Live radio diagnostics
 
-Welcome feature bit 5 advertises diagnostics. A radio query returns the settings revision,
-probe result, effective state and reason, RX and TX counters, free heap and the minimum free
-main-task stack. Since `v0.13.0` it also returns the RSSI and SNR of the last valid frame heard. It uses its own request counter, and only a matching outstanding request can
-update the app's view. Three unanswered probes stop polling. Counters do not prove delivery.
+Welcome feature bit 5 advertises diagnostics. A radio query returns the settings revision, probe result, effective
+state and reason, RX and TX counters, free heap and the minimum free main-task stack. Since `v0.13.0` it also returns
+the RSSI and SNR of the last valid frame heard. It uses its own request counter, and only a matching outstanding
+request can update the app's view. Three unanswered probes stop polling. Counters do not prove delivery.
 
 The radio driver works behind bounded SPI operations and fails closed if a transfer times out.
 A probe at boot never transmits. Listen mode never transmits, including acknowledgments and

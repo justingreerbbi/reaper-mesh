@@ -22,7 +22,8 @@ works. What has been verified on hardware is in [Status](../overview/status.md).
 | Double press | Wake on the main page | Next page |
 | Long press (about 1 s) | Wake on the main page | Return to the main page |
 
-Holding on past the long press reaches two Bluetooth actions: 5 s opens pairing and 15 s forgets all paired devices. Both are drawn over any page and keep the screen on; see [Bluetooth link](bluetooth.md).
+Holding on past the long press reaches two Bluetooth actions: 5 s opens pairing and 15 s forgets all paired devices.
+Both are drawn over any page and keep the screen on; see [Bluetooth link](bluetooth.md).
 
 A single press is reported about 0.3 s after release, once the double-press window has passed.
 Presses are debounced for 30 ms. During the startup sequence, any button skips to the main page.
@@ -66,8 +67,8 @@ most of it, so larger savings need the sleep modes planned later in Phase 4.
 
 ## Screen settings
 
-The **Screen and light** section of the portal's **Device → General** page sets these values, which are stored in the device
-configuration and work with no agent connected. There is no settings page on the device itself.
+The **Screen and light** section of the portal's **Device → General** page sets these values, which are stored in the
+device configuration and work with no agent connected. There is no settings page on the device itself.
 
 | Setting | Values | Default |
 | --- | --- | --- |
@@ -107,18 +108,19 @@ The bolt means plugged in (USB power present), whether or not the battery is cha
 | Seeed SenseCAP T1000-E | SAADC on P0.02 (AIN0) behind a 2:1 divider, read every 2 s; USB power on P0.05. Voltage only, no fuel gauge. No screen, so nothing is drawn | Built; not checked against a meter |
 | RAKwireless WisBlock RAK4631 | None yet. The battery reaches P0.05 (AIN3) through a divider on the core, but the divider has not been checked against a meter, so nothing is read or reported | Not built |
 
-Heltec pin/divider references: the manufacturer's
-[V3.1 schematic](https://resource.heltec.cn/download/WiFi_LoRa_32_V3/HTIT-WB32LA(F)_V3.1_Schematic_Diagram.pdf),
-[V3.2 schematic](https://resource.heltec.cn/download/WiFi_LoRa_32_V3/WiFi_LoRa_32_V3.2_Schematic_Diagram.pdf)
-and [V3.2 ADC example](https://github.com/HelTecAutomation/Heltec_ESP32/blob/master/examples/ESP32/WiFiLoRa32_battery_read/WiFiLoRa32_battery_read.ino).
-ADC setup, calibration or read failures show `?` rather than a stale or invented value.
-Every board otherwise uses the same screen, settings, message, discovery and Bluetooth rules. The
-T-Beam's PMU fuel gauge, USB sensing, extra PWR button and radio boost are hardware-specific.
+Heltec pin/divider references: the manufacturer's [V3.1
+schematic](https://resource.heltec.cn/download/WiFi_LoRa_32_V3/HTIT-WB32LA(F)_V3.1_Schematic_Diagram.pdf), [V3.2
+schematic](https://resource.heltec.cn/download/WiFi_LoRa_32_V3/WiFi_LoRa_32_V3.2_Schematic_Diagram.pdf) and [V3.2 ADC
+example](https://github.com/HelTecAutomation/Heltec_ESP32/blob/master/examples/ESP32/WiFiLoRa32_battery_read/WiFiLoRa32_battery_read.ino).
+ADC setup, calibration or read failures show `?` rather than a stale or invented value. Every board otherwise uses the
+same screen, settings, message, discovery and Bluetooth rules. The T-Beam's PMU fuel gauge, USB sensing, extra PWR
+button and radio boost are hardware-specific.
 
 ## Status LED
 
-Since `v0.11.0` (D53), one LED can show activity with nothing else attached. Since `v0.11.1` it is off until you turn on **Status light** in the portal. Its policy is shared by all
-boards and tested on the host. A board only provides the pin.
+Since `v0.11.0` (D53), one LED can show activity with nothing else attached. Since `v0.11.1` it is off until you turn
+on **Status light** in the portal. Its policy is shared by all boards and tested on the host. A board only provides
+the pin.
 
 | Signal | Pattern |
 | --- | --- |
@@ -142,8 +144,10 @@ Each board has other lights that firmware does not control. From the manufacture
 | Heltec WiFi LoRa 32 V4 | GPIO35 (Heltec's pin definitions), driven as on the WiFi LoRa 32 V3 | High | Not yet observed on hardware |
 | LILYGO T-Beam V1.2 | Red, LED_G5, on GPIO4 through 1 kΩ to 3.3 V | Low | Red, LED_G2, driven by the GPS module's time pulse; blue, LED_G4, on the AXP2101's `CHGLED` output |
 
-Sources: the [Heltec V3.2 schematic](https://resource.heltec.cn/download/WiFi_LoRa_32_V3/WiFi_LoRa_32_V3.2_Schematic_Diagram.pdf)
-and the [T-Beam V1.2 schematic](https://github.com/Xinyuan-LilyGO/LilyGo-LoRa-Series/blob/1991b1ed70915d4f246b841f99f6027166ea7330/schematic/LilyGo_TBeam_V1.2.pdf).
+Sources: the [Heltec V3.2
+schematic](https://resource.heltec.cn/download/WiFi_LoRa_32_V3/WiFi_LoRa_32_V3.2_Schematic_Diagram.pdf) and the
+[T-Beam V1.2
+schematic](https://github.com/Xinyuan-LilyGO/LilyGo-LoRa-Series/blob/1991b1ed70915d4f246b841f99f6027166ea7330/schematic/LilyGo_TBeam_V1.2.pdf).
 
 ## Code map
 

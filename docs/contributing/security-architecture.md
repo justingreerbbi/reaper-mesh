@@ -172,9 +172,10 @@ up every radio again in person.
 
 ## Radio frames: version 2
 
-This replaced radio version 1 outright, with no compatibility layer (D42). [D77](decisions.md#d77-radio-format-that-hides-who-and-where)
-replaced it with version 3 the same way, keeping this split of keys: the hint is gone, the epoch is covered, and private
-headers are sealed once more. The [radio protocol](../reference/radio-protocol.md) has what is built.
+This replaced radio version 1 outright, with no compatibility layer (D42).
+[D77](decisions.md#d77-radio-format-that-hides-who-and-where) replaced it with version 3 the same way, keeping this
+split of keys: the hint is gone, the epoch is covered, and private headers are sealed once more. The [radio
+protocol](../reference/radio-protocol.md) has what is built.
 
 | Part | Fields | Protected by | Estimated bytes |
 | --- | --- | --- | --- |
@@ -303,9 +304,9 @@ each message carries a fresh ephemeral key (`-> e, es, ss`).
   may be offline for hours. An interactive handshake or a double ratchet would stall or lose sync,
   while this keeps no state between messages and needs no reply.
 - **Fits the recovery rules.** The ciphertext is created once and retries reuse it byte for byte.
-- **Smaller.** 66 bytes of overhead against 77 for the RME2 envelope of the time, because a one-time key needs no nonce. Eight of
-  them are short key IDs, so an app can tell an old key from a damaged message.
-  The ephemeral key also serves as the duplicate-suppression ID.
+- **Smaller.** 66 bytes of overhead against 77 for the RME2 envelope of the time, because a one-time key needs no
+  nonce. Eight of them are short key IDs, so an app can tell an old key from a damaged message. The ephemeral key also
+  serves as the duplicate-suppression ID.
 - **Binding.** The source and destination node IDs go in the Noise prologue, so a message cannot be
   redirected.
 
