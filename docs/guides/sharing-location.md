@@ -19,8 +19,8 @@ If you aren't sure, use **Share my location**.
 
 You can only choose people you have written with, or whose code you scanned. Public can't be chosen.
 
-They see you on their map and in **Nodes**. Your place updates as you move, about every 5 minutes at most on Long range. It
-updates only while the app is open on screen and connected to your radio.
+They see you on their map and in **Nodes**. Your place updates as you move, about every 5 minutes at most on Long
+range. It updates only while the app is open on screen and connected to your radio.
 
 **Stop sharing** takes you off their maps. Anyone who received your location can keep what they already have.
 
@@ -35,8 +35,8 @@ Use this for a radio that stays in one place, such as a relay, or when everyone 
 2. Choose how exact it is, turn on sharing and save.
 3. In **Discovery**, turn on automatic announcements if you want it sent regularly.
 
-In Open mode, anyone in range can read it, even if your channels are private. Turning it off also erases the place from your
-radio.
+In Open mode, anyone in range can read it, even if your channels are private. Turning it off also erases the place
+from your radio.
 
 Starting **Share my location** turns this off for that radio, so you don't show your place openly by mistake.
 

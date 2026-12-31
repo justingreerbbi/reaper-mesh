@@ -133,7 +133,8 @@ apply.
   make every message arrive.
 - **Not invisible.** Strangers can't see who writes to whom on a private channel or in a team, but anyone can tell that
   a radio is sending. See [What strangers can see](../guides/security.md#what-strangers-can-see).
-- **Not a full replacement for Meshtastic or MeshCore.** Both do more. The [comparison](comparison.md) lists what each has.
+- **Not a full replacement for Meshtastic or MeshCore.** Both do more. The [comparison](comparison.md) lists what each
+  has.
 - **Not a Meshtastic or MeshCore device.** It uses its own protocol, and Meshtastic was only a reference for
   terminology. The one exception is Public on a Heltec V4, which can also reach both networks' default public
   channels when its switch is on. See

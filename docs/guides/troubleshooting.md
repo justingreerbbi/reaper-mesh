@@ -11,7 +11,8 @@ Check these on **both** radios. They must match:
 3. **Radio network** is the same: both in Open mode, or both on the same team.
 4. The antenna is attached.
 
-Then put the radios in the same room and try again. If that works, the problem is distance. See [Get more range](range.md).
+Then put the radios in the same room and try again. If that works, the problem is distance. See [Get more
+range](range.md).
 
 | It says | What to do |
 | --- | --- |
@@ -23,8 +24,8 @@ Then put the radios in the same room and try again. If that works, the problem i
 
 ## You missed messages
 
-A radio keeps only its **latest 8 messages** while no app is connected. Older ones are lost, and the app tells you when that
-happened. Ask people to send them again.
+A radio keeps only its **latest 8 messages** while no app is connected. Older ones are lost, and the app tells you
+when that happened. Ask people to send them again.
 
 After a radio restarts, connect your app once. Until then, the radio can't collect messages for your private channels.
 
@@ -37,8 +38,8 @@ Messages can reach a phone in the background, but not after you close the app co
 3. Close anything else using it, such as another tab or the firmware installer.
 4. Unplug the cable, wait a few seconds and plug it back in.
 
-If the radio connected before and then went silent on USB, step 4 usually brings it back. This has happened now and then with
-the Heltec V4, and the cause isn't known yet.
+If the radio connected before and then went silent on USB, step 4 usually brings it back. This has happened now and
+then with the Heltec V4, and the cause isn't known yet.
 
 ## Bluetooth won't pair
 
@@ -75,6 +76,6 @@ Run the same install again. That has worked every time so far. See
 
 ## Still stuck?
 
-Email us from the [support page](https://reapermesh.com/support/), or
-[open an issue](https://github.com/justingreerbbi/reaper-mesh/issues). Say which board you have, the firmware version, and the app
-version. Don't include channel codes, team codes or keys.
+Email us from the [support page](https://reapermesh.com/support/), or [open an
+issue](https://github.com/justingreerbbi/reaper-mesh/issues). Say which board you have, the firmware version, and the
+app version. Don't include channel codes, team codes or keys.

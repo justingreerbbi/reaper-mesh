@@ -12,8 +12,8 @@ setting. Try these in order.
 
 ## 2. Use a proper 915 MHz antenna
 
-The small antenna in the box is often the weakest part. Check that yours is made for **915 MHz**, and that it is screwed on
-all the way. Never send without one, because that can damage the radio.
+The small antenna in the box is often the weakest part. Check that yours is made for **915 MHz**, and that it is
+screwed on all the way. Never send without one, because that can damage the radio.
 
 ## 3. Check the settings
 
@@ -30,39 +30,44 @@ They are in **Device → Radio** in the phone app, and **Device → General → 
 A radio with **Relay** on passes messages along, so a third radio on high ground can join two people who can't hear each
 other. It needs the same **Range** and **radio network** as yours.
 
-Find each other in **Nodes** while you are still close. **Discover** only reaches radios yours can hear directly, and doesn't
-pass through the one in between.
+Find each other in **Nodes** while you are still close. **Discover** only reaches radios yours can hear directly, and
+doesn't pass through the one in between.
 
 Relaying has been tested with three radios on a desk, not yet with radios far apart.
 
 ### It learns the best route
 
-You don't have to set anything up. The first private message to someone goes through every radio in reach, and finds the way.
-The next ones go only through the radios they need. That leaves more room on the air for everyone.
+You don't have to set anything up. The first private message to someone goes through every radio in reach, and finds
+the way. The next ones go only through the radios they need. That leaves more room on the air for everyone.
 
-- To see it, tap a private message you sent. It says **learned route**, and whether it went straight there or through other radios.
-- If a radio on the way is switched off or moves, the message goes through every radio again. It can take a few seconds longer.
+- To see it, tap a private message you sent. It says **learned route**, and whether it went straight there or through
+  other radios.
+- If a radio on the way is switched off or moves, the message goes through every radio again. It can take a few
+  seconds longer.
 - A route is learned again after 15 minutes, because people move.
 - Public and private channels always go through every radio.
 
-Every radio needs firmware `v0.15.0` or newer. This has been tested in simulation and between two real radios on a desk, not yet
-through a real relay.
+Every radio needs firmware `v0.15.0` or newer. This has been tested in simulation and between two real radios on a
+desk, not yet through a real relay.
 
 ### See the route a message took
 
 You can see the name of each radio that passed on a private message. This is off until you turn it on:
 
-1. Open **Device**, then **Private messages**, and turn on **Show the route of my private messages**. Or tap a private message
-   you sent, and choose **Show routes**.
+1. Open **Device**, then **Private messages**, and turn on **Show the route of my private messages**. Or tap a private
+   message you sent, and choose **Show routes**.
 2. Send a private message.
 3. Tap it once it has arrived. It shows the way, such as **You → Relay Ridge → Alpha 1**.
 
+The [phone app guide](phone-app.md#reactions) has a picture of it.
+
 - **A radio you haven't met** is one that your app has no name for yet.
-- It may say that the route isn't known. The message still arrived, but its answer came back without the route. In a simulated busy
-  network this happened to about one message in six.
+- It may say that the route isn't known. The message still arrived, but its answer came back without the route. In a
+  simulated busy network this happened to about one message in six.
 - After a route is learned, you see the way the answer came back. That is nearly always the way the message went.
 - The first message to someone new has no route to show. Public and private channels never do.
-- **Every radio needs firmware `v0.16.0`**, theirs and the ones between you. Older radios drop messages that ask for their route.
+- **Every radio needs firmware `v0.16.0`**, theirs and the ones between you. Older radios drop messages that ask for
+  their route.
 - It tells people nearby a little more. [What that is](security.md#what-strangers-can-see)
 
 This has been tested in simulation and between two real radios on a desk, not yet
@@ -86,7 +91,8 @@ The [web portal guide](web-portal.md#field-test) explains each number. Both radi
 
 ## What to expect
 
-The project's own tests got answers from **461 m** on foot, and from **1,184 m** with an antenna on a truck. Your result can be much better or much worse. The full list is in
+The project's own tests got answers from **461 m** on foot, and from **1,521 m** in a truck, with the other radio 25
+feet up in a tree. Your result can be much better or much worse. The full list is in
 [Status](../overview/status.md#field-qualification).
 
 ## If it's still short

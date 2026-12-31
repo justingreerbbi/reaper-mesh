@@ -15,7 +15,7 @@ when that changes. Plans belong in the [roadmap](roadmap.md) and release notes i
 | Phase | State |
 | --- | --- |
 | 1 — Working communications | **Complete.** Two boards exchange messages with acknowledgments, and three boards relay on a desk. Relay with separated boards, range and power-cut tests are still open release gates |
-| 2 — Discovery and field portal | **Active.** Discovery and fixed positions work on two boards. GPS is deferred. New portal features wait for field testing |
+| 2 — Discovery and field portal | **Active.** Discovery and fixed positions work on two boards. GPS is deferred. New portal features wait for field testing, unless the owner asks for one |
 | 3 — Encrypted channels | **First version works** on two boards, including recovery from interrupted uploads. A security review is open |
 | 4 — Device screen and power | **In progress.** Screen pages, buttons, screen settings, battery display and a status LED are built. Sleep modes are not |
 
@@ -61,22 +61,22 @@ on each. **Experimental** boards have not yet exchanged radio messages with the 
 
 ## Website and mobile app
 
-The website is live at <https://reapermesh.com/> (checked November 8): a landing page at the root,
-the web portal at `/web/`, the firmware installer at `/flash/`, and the mobile app, support and
-privacy pages the store listings link to. HTTPS works, and `www`, plain `http` and the old
-`justingreerbbi.github.io/reaper-mesh/` address redirect to it. The installer serves
-`v0.14.0` for all six boards, built by CI from `ecc33a5` (checked December 30). Installing from the
-live installer onto a board has not been reported yet. Range results are under
-[Field qualification](#field-qualification).
+The website is live at <https://reapermesh.com/> (checked November 8): a landing page at the root, the web portal at
+`/web/`, the firmware installer at `/flash/`, and the mobile app, support and privacy pages the store listings link
+to. HTTPS works, and `www`, plain `http` and the old `justingreerbbi.github.io/reaper-mesh/` address redirect to it.
+The installer serves `v0.14.0` for all six boards, built by CI from `9165695` (checked December 31). `v0.15.0` and
+`v0.16.0` have not reached it, because the checks on GitHub failed for both and the site only deploys when they pass.
+The cause of the last failure, a firmware test that no longer compiled, is fixed on `main`. Installing from the live
+installer onto a board has not been reported yet. Range results are under [Field qualification](#field-qualification).
 
 The iOS app is live on the [App Store](https://apps.apple.com/us/app/reaper-mesh/id6832375918), and the
 site's App Store buttons link to the listing. The version there is 1.1.6 (November 10, checked
-December 30). It is from before the range setting, private direct messages, private location and signatures, so it
+December 31). It is from before the range setting, private direct messages, private location and signatures, so it
 can't exchange direct messages with the current apps. The version with them runs on the owner's iPhone and
 is not in the store yet. The Google Play button says "Coming soon" until the Android app is approved. The
 app is developed in its own repository (D48), which is not public and holds its test results.
 
-**The desktop app has no download.** No release with its files has been published (checked December 30), so
+**The desktop app has no download.** No release with its files has been published (checked December 31), so
 the download page says "Coming soon".
 
 ## Development boards
@@ -106,22 +106,22 @@ with esptool).
 
 ## Field qualification
 
-New portal features are paused until these pass. Procedures are in the
+New portal features are paused until these pass, unless the owner asks for one. Procedures are in the
 [field qualification plan](../contributing/field-qualification.md).
 
 | Test | State |
 | --- | --- |
 | Three-node relay | **Desk runs pass** in Open mode, in Team mode, with a relay-key-only relay and for key rotation through a relay, after a fragment-spacing fix. Separated boards are next ([details](../contributing/field-qualification.md#1-three-node-relay)) |
-| Outdoor range | A walk on Fast with `v0.12.0` (December 29, owner-reported) lost contact at 223 m. On Long range the same day: 461 m and 393 m on foot with `v0.13.0`, then 1,184 m from a truck with an external antenna and `v0.13.1` on the V4. Antennas and T-Beam placement differed between runs, so these are not a firmware-only comparison. The far limit is now the V4 hearing the T-Beam, which sends about 12 dB less power by nominal figures |
+| Outdoor range | A walk on Fast with `v0.12.0` (December 29, owner-reported) lost contact at 223 m. On Long range the same day: 461 m and 393 m on foot with `v0.13.0`, then, with `v0.13.1` on the V4 and an external antenna on a truck, 1,184 m, and 1,521 m with the T-Beam 25 feet up in a tree (all owner-reported). Antennas and T-Beam placement differed between runs, so these are not a firmware-only comparison. The far limit is now the V4 hearing the T-Beam, which sends about 12 dB less power by nominal figures |
 | Power loss and interrupted flash | Not started |
 | 24-hour soak | Not started |
 
 ## Automated checks
 
-`npm run check` passes all 686 tests on macOS (December 31): strict TypeScript, generated-schema
-and vendor checks, compiler-backed host tests and the web and installer builds. CI runs these plus the
-standalone firmware tests, formatting, shell lint and all six board builds. It passed on `main` at
-`ecc33a5`, because the site deploys only after it does; see
+`npm run check` passes all 708 tests on macOS (December 31): strict TypeScript, generated-schema and vendor checks,
+compiler-backed host tests and the web and installer builds. CI runs these plus the standalone firmware tests,
+formatting, shell lint and all six board builds. `npm run check` doesn't build the standalone firmware tests, so run
+those too after a firmware change: all 186 pass on macOS (December 31). CI last passed on `main` at `9165695`; see
 [Development and CI](../contributing/development.md).
 
 ## Not started or deferred
@@ -130,7 +130,7 @@ standalone firmware tests, formatting, shell lint and all six board builds. It p
 - More than one board at a time in the browser (needs per-device journaling).
 - Code plugins such as weather radar, ADS-B and APRS (needs the sandbox design first, D40).
 - Processor sleep modes.
-- EU transmission and other boards. The Heltec V4's full 28 dBm amplifier output (D64).
+- EU transmission and other boards.
 - Signed releases, automatic rollback and a published support policy.
 - The rest of the security model (D50): rekeying and relay status (step 2b), background
   delivery in the mobile app (3), the team roster (4; its private direct

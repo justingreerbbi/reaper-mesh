@@ -36,9 +36,10 @@ Nothing is released until the owner says so: pushing a version tag is what start
 5. **Watch** Actions → **Release**. It takes about 30 minutes. When it finishes, the release is on
    GitHub.
 6. **First release only:** in `agents/site/download/index.html`, replace the "Coming soon" buttons with links to
-   `https://github.com/justingreerbbi/reaper-mesh/releases/latest/download/` and the file names below, which always fetch the
-   newest release. Remove the "nothing to download yet" notes from the [desktop app guide](../guides/desktop-app.md), the
-   README, [Features](../overview/features.md), [Status](../overview/status.md) and `agents/comparison.json`.
+   `https://github.com/justingreerbbi/reaper-mesh/releases/latest/download/` and the file names below, which always
+   fetch the newest release. Remove the "nothing to download yet" notes from the [desktop app
+   guide](../guides/desktop-app.md), the README, [Features](../overview/features.md), [Status](../overview/status.md)
+   and `agents/comparison.json`.
 
 Before core v1, versions stay at `0.x` (D42). Bump the minor version for anything that needs boards
 updated together, and the patch version for the rest.

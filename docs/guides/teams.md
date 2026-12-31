@@ -19,8 +19,8 @@ You don't need a team to have private conversations. [Private channels](private-
 
 ## Before you start
 
-Each radio must agree to the change. Connect over USB, or hold the radio's **main button for 5 seconds**, which allows it for
-2 minutes over Bluetooth.
+Each radio must agree to the change. Connect over USB, or hold the radio's **main button for 5 seconds**, which allows
+it for 2 minutes over Bluetooth.
 
 ## Create the team
 
@@ -50,8 +50,8 @@ A relay passes your team's messages on, but can't read them. It suits a radio yo
 
 - **After a radio restarts, connect an app to it.** A member's radio forgets the team key when it loses power, and the app
   gives it back. A relay keeps working by itself.
-- **Keys change by themselves** every 24 hours, unless you choose another time. This needs one app on the team to be open and
-  connected. The other radios follow when they hear it.
+- **Keys change by themselves** every 24 hours, unless you choose another time. This needs one app on the team to be
+  open and connected. The other radios follow when they hear it.
 - **A radio that was away for a long time** may need to be added again. The app says so.
 
 ## If you lose a radio, or someone leaves
@@ -62,8 +62,8 @@ You can't remove one member yet. Start again instead:
 2. Add every radio you keep.
 3. Make new private channels too, if the person had their codes.
 
-A lost relay can't read your messages. A lost member's radio forgets the team key without power, but the phone or browser that
-went with it still has it. If you lost that too, make a new team.
+A lost relay can't read your messages. A lost member's radio forgets the team key without power, but the phone or
+browser that went with it still has it. If you lost that too, make a new team.
 
 ## Go back to Open mode
 

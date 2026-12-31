@@ -13,8 +13,8 @@ and choose **Use simulated device**.
 - **An antenna for each board**, screwed on before you plug it in. Sending without one can damage the radio.
 - **A USB data cable.** Some cables only charge, and those won't work.
 - **A computer** with Chrome, Edge or Brave, to install the firmware.
-- **An app for each person.** For now, use the web app for both, each on their own computer. The
-  [iPhone app](phone-app.md) in the App Store is older than this firmware, and can't swap direct messages with it until its
+- **An app for each person.** For now, use the web app for both, each on their own computer. The [iPhone
+  app](phone-app.md) in the App Store is older than this firmware, and can't swap direct messages with it until its
   update is out. The Android app isn't out yet. The web app talks to one board at a time.
 
 Reaper Mesh works in the US 915 MHz band only for now.

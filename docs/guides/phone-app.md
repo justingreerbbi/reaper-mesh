@@ -7,10 +7,10 @@ sending. It needs no account, no internet and no cell signal. Only the map pictu
 coming.
 
 > [!IMPORTANT]
-> The App Store has version 1.1.6 from November 2026. It is older than the current firmware. It has no **Range** setting,
-> private direct messages, **Share my location** or **+** in Comms, and it can't swap direct messages with today's web app.
-> Until the update is out, use the [web app](https://reapermesh.com/web/) with firmware `v0.14.0`. This page describes the
-> version that is coming.
+> The App Store has version 1.1.6 from November 2026. It is older than the current firmware. It has no **Range**
+> setting, private direct messages, **Share my location** or **+** in Comms, and it can't swap direct messages with
+> today's web app. Until the update is out, use the [web app](https://reapermesh.com/web/) with firmware `v0.14.0`.
+> This page describes the version that is coming.
 
 You also need a radio with Reaper Mesh on it. [Your first message with two radios](first-message.md) starts from the
 beginning. To look around without one, tap **Try the demo** on the first screen.
@@ -83,6 +83,10 @@ Each message shows how far it got:
 Tap the smiley next to a message, or hold the message, and choose 👍 👎 ❤️ 😂 ‼️ or ❓. Tap your reaction again to take it
 back.
 
+<p align="center">
+  <img src="../assets/screenshots/phone-reactions-route.png" alt="Two phone screens of the same private conversation: one with the six reactions open under a message, and one showing that a message went from You through Relay Ridge to Alpha 1." width="55%">
+</p>
+
 - **As private as the message.** On a private channel or in a direct message, only the people in it can see a reaction. On
   Public anyone can.
 - **It uses airtime,** nearly as much as a short message. One 👍 from everyone in a big group adds up.
@@ -114,9 +118,9 @@ Anyone who receives your location can keep it after you stop. [Share your locati
 
 ## Maps without internet
 
-While you are still online, open **Map layers** and choose **Download this area**. Streets work worldwide, and Topo and Satellite in
-the United States. Without internet, the map switches to your saved areas by itself. Messages, positions and your saved points work
-without any map. See [Use the map](map.md#before-you-lose-signal).
+While you are still online, open **Map layers** and choose **Download this area**. Streets work worldwide, and Topo
+and Satellite in the United States. Without internet, the map switches to your saved areas by itself. Messages,
+positions and your saved points work without any map. See [Use the map](map.md#before-you-lose-signal).
 
 ## Using one radio with a phone and a computer
 

@@ -280,11 +280,11 @@ Someone who shares with you appears on the map and in **Nodes**, marked as share
 
 ### Following this browser
 
-**Position → This browser** saves your browser's location to the board as its fixed position,
-turns sharing on, and keeps updating it while the page is open. To spare the board's flash, it
-updates only after you move 25 m, no more often than once per beacon interval, and ignores fixes
-worse than 100 m. **How exact** starts at about 1 km, and the place is rounded before the board gets it. In Open mode
-anyone in range can read it, even if your channels are encrypted. To share it with chosen people only, see [Sharing your location](#sharing-your-location).
+**Position → This browser** saves your browser's location to the board as its fixed position, turns sharing on, and
+keeps updating it while the page is open. To spare the board's flash, it updates only after you move 25 m, no more
+often than once per beacon interval, and ignores fixes worse than 100 m. **How exact** starts at about 1 km, and the
+place is rounded before the board gets it. In Open mode anyone in range can read it, even if your channels are
+encrypted. To share it with chosen people only, see [Sharing your location](#sharing-your-location).
 
 The choice is for that board only. This browser remembers it for each board, and following starts
 when the board confirms the save. Connecting another board, such as a new repeater, writes nothing

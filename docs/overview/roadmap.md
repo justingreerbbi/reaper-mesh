@@ -10,18 +10,21 @@ Before adding features, Reaper Mesh has to prove its radio core works with more 
 boards and outside the lab. Results from these tests could still change the radio protocol,
 which is cheaper to do now than after more features depend on it.
 
-Until relay and range testing pass, new web portal features are paused. Portal work is limited
-to bug fixes, testing on real devices, and keeping the portal in step with the mobile app
-(D49), including team setup (D51), key rotation controls (D52) and the field test (D66).
+Until relay and range testing pass, new web portal features are paused, apart from ones the owner asks for, such as
+reactions (D84), learned routes (D85, D86) and offline maps (D87). Other portal work is limited to bug fixes, testing
+on real devices, and keeping the portal in step with the mobile app (D49), including team setup (D51), key rotation
+controls (D52) and the field test (D66).
 
 ## Next, in order
 
-1. **Finish the three-node relay test with separated boards.** The desk runs pass in Open mode,
-   in Team mode, with a relay-key-only relay and for key rotation through a relay. Do it with `v0.16.0`, and check
-   that the second private message follows a [learned route](../reference/radio-protocol.md#learned-routes) (D85), and that the app
-   shows the relay's name on it (D86).
+1. **Finish the three-node relay test with separated boards.** The desk runs pass in Open mode, in Team mode, with a
+   relay-key-only relay and for key rotation through a relay. Do it with `v0.16.0`, and check that the second private
+   message follows a [learned route](../reference/radio-protocol.md#learned-routes) (D85), and that the app shows the
+   relay's name on it (D86).
 2. **Outdoor range test**, on Fast and then Long range, with the portal's Field test (D66). The first
-   walk, on Fast before the receiver fixes, stopped at 223 m. Long range with `v0.13.1` on the V4 has reached 1,184 m from a truck; next is the T-Beam higher up with a better antenna.
+   walk, on Fast before the receiver fixes, stopped at 223 m. Long range with `v0.13.1` on the V4 has
+   reached 1,521 m from a truck, with the T-Beam 25 feet up in a tree. Next is finding out why the V4 hears more noise in
+   the truck than on foot.
 3. **Power-loss, interrupted-flash and 24-hour soak tests.**
 4. **Rekey and relay status** (security step 2b), with portal controls. The protocol freeze
    depends on it. See the [rotation and rekey design](../contributing/rotation-design.md).
@@ -33,9 +36,10 @@ to bug fixes, testing on real devices, and keeping the portal in step with the m
 
 ## Before the next app releases
 
-- **iPhone:** send the current app to the App Store. The version there can't exchange direct messages with today's web app.
-  Then remove the notes about it from the [phone app](../guides/phone-app.md) and [first message](../guides/first-message.md)
-  guides, the README, [Features](features.md), [the comparison](comparison.md) and the website.
+- **iPhone:** send the current app to the App Store. The version there can't exchange direct messages with today's web
+  app. Then remove the notes about it from the [phone app](../guides/phone-app.md) and [first
+  message](../guides/first-message.md) guides, the README, [Features](features.md), [the comparison](comparison.md)
+  and the website.
 - **Desktop:** publish a release, then bring back the download buttons ([Releases](../contributing/releases.md)).
 
 ## When the Android app is approved
@@ -48,14 +52,14 @@ When Google Play approves the Android app, replace its "Coming soon" button on t
 
 ### Messaging and map portal (Phase 2.3)
 
-- **Quiet reactions:** let a radio tell a reaction from a message, so one doesn't light it up or take a place in its inbox.
-  Needs firmware (D84).
+- **Quiet reactions:** let a radio tell a reaction from a message, so one doesn't light it up or take a place in its
+  inbox. Needs firmware (D84).
 - Per-channel **auto-add** for shared map items, and an explicit channel choice when sharing
   (D43).
 - One coherent pass over the map tools, which still feel unfinished end to end, including
   touch drawing.
-- **More for offline maps:** hillshade, a map file you already have (such as MBTiles or PMTiles), and topo maps outside the United
-  States, once there is a source that allows it (D87).
+- **More for offline maps:** hillshade, a map file you already have (such as MBTiles or PMTiles), and topo maps
+  outside the United States, once there is a source that allows it (D87).
 - Choosing between several connected boards (needs per-device journaling first).
 
 ### Security (D50 steps 3 to 7)
@@ -94,7 +98,8 @@ When Google Play approves the Android app, replace its "Coming soon" button on t
 - **Heltec V4 (D64):** on the owner's unit, an install from the installer page, the screen pages, button
   gestures, LED and battery; the cause of its USB link hanging; radio links with boards
   other than the T-Beam, and a measurement of its output power.
-- **Meshtastic and MeshCore on Public (D75):** boards other than the V4. Passing these messages on to other boards is an open question.
+- **Meshtastic and MeshCore on Public (D75):** boards other than the V4. Passing these messages on to other boards is
+  an open question.
 - **RAK4631 (D62):** an install from the installer page, radio links with the other boards,
   Bluetooth pairing and the LED on the owner's unit; battery voltage once its divider is checked
   against a meter.

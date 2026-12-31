@@ -213,7 +213,9 @@ no automatic rollback yet.
 
 ## What the updater checks
 
-The command-line updater (`tools/update-firmware.py`) refuses to write unless everything matches. The Pages build runs the same validation on every firmware image before publishing it, and the browser installer repeats the hash, chip, flash-size and security checks on the board itself:
+The command-line updater (`tools/update-firmware.py`) refuses to write unless everything matches. The Pages build runs
+the same validation on every firmware image before publishing it, and the browser installer repeats the hash, chip,
+flash-size and security checks on the board itself:
 
 - **Source:** the build is from a clean, committed tree, with supported protocol and storage
   schemas and the pinned SDK.

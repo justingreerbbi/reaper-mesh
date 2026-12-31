@@ -22,25 +22,31 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
-- **Added:** download a map area and use it without internet, in the web, desktop and phone apps (D87). **Map layers**,
-  **Download this area**. Streets work worldwide, topo and satellite in the United States. You see the size first, and can pause it,
-  rename it and delete it.
+- **Updated:** the [comparison](comparison.md), [features](features.md) and guides now cover reactions, learned
+  routes, seeing the route and offline maps, with what has and hasn't been tried on real radios. The farthest answer
+  so far is 1,521 m.
+- **Fixed:** a firmware test that no longer compiled. It had stopped `v0.16.0` from reaching the website and installer.
+- **Added:** download a map area and use it without internet, in the web, desktop and phone apps (D87). **Map
+  layers**, **Download this area**. Streets work worldwide, topo and satellite in the United States. You see the size
+  first, and can pause it, rename it and delete it.
 - **Added:** a browser that has opened the web app once can open it again without internet.
 - **Erase everything** also deletes downloaded maps. They are not encrypted.
 - **No firmware change.** Radios don't need an update for this.
-- **Tested on a computer:** real downloads in Chrome and in the iOS simulator, then used with the internet cut off and the app
-  opened again. **Not tested:** a real phone, Android, Safari, Firefox, the desktop app itself, or in the field.
+- **Tested on a computer:** real downloads in Chrome and in the iOS simulator, then used with the internet cut off and
+  the app opened again. **Not tested:** a real phone, Android, Safari, Firefox, the desktop app itself, or in the
+  field.
 
 ## v0.16.0 — December 31, 2026
 
 - **Added:** see the route a private message took, such as **You → Relay Ridge → Alpha 1** (D86). Turn it on under **Device**,
   **Private messages**, or from a message you sent. It is off at first, because in Open mode it tells people nearby a little more:
   that a radio they know passed on a private message, though never whose.
-- **Update every radio before you turn it on.** Radios on `v0.15.0` or earlier drop messages that ask for their route. With it
-  off, `v0.15.0` and `v0.16.0` work together.
-- **Tested mostly in simulation.** Every route shown was one the radios could have taken. In a network of 40 made-up radios, about one message
-  in six arrived without its route. Between two real radios on a desk, messages followed a learned
-  route straight there in both directions, and answers brought it back. Neither has been tried through a real relay.
+- **Update every radio before you turn it on.** Radios on `v0.15.0` or earlier drop messages that ask for their route.
+  With it off, `v0.15.0` and `v0.16.0` work together.
+- **Tested mostly in simulation.** Every route shown was one the radios could have taken. In a network of 40 made-up
+  radios, about one message in six arrived without its route. Between two real radios on a desk, messages followed a
+  learned route straight there in both directions, and answers brought it back. Neither has been tried through a real
+  relay.
 - **Not included:** Public, private channels and a first message to someone new have no route to show.
 
 ## v0.15.0 — December 31, 2026
@@ -55,8 +61,9 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   between real radios.
 - **Not included:** Public, private channels and a first message to someone new still go through every radio.
 - **Added:** reactions (D84). Answer a message with 👍 👎 ❤️ 😂 ‼️ or ❓ in the web, desktop and phone apps. On private
-  channels and in direct messages they are encrypted like the message. They need no new firmware, but everyone needs an
-  updated app: an older one lists a reaction as a message it can't read. Tested on a computer only, not between real radios.
+  channels and in direct messages they are encrypted like the message. They need no new firmware, but everyone needs
+  an updated app: an older one lists a reaction as a message it can't read. Tested on a computer only, not between
+  real radios.
 - **Added:** a [comparison](comparison.md) with Meshtastic and MeshCore, here and at <https://reapermesh.com/compare/>, that
   shows what each one has and doesn't have.
 - **Added:** guides for [private direct messages](../guides/direct-messages.md), [teams](../guides/teams.md),
@@ -117,10 +124,11 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
   takes you off their maps. Starting turns off the position your radio announces openly. No firmware change.
   Tested in simulation, not on radios.
 - **Fixed:** the warning under **Position** said anyone in range can see it, even on a team, where only the team can.
-- **Added:** direct messages are private (D73). Only you and the other person's app can read them, and their app
-  shows that they came from you. Your app makes a key for each radio and swaps it on the first message. If theirs hasn't
-  arrived, your message waits and is never sent open. If someone uses a new key as them, you are told, and your messages keep going to the key you know.
-  **Device → Private messages** has a code to check each other in person, and copies your key to your second device.
+- **Added:** direct messages are private (D73). Only you and the other person's app can read them, and their app shows
+  that they came from you. Your app makes a key for each radio and swaps it on the first message. If theirs hasn't
+  arrived, your message waits and is never sent open. If someone uses a new key as them, you are told, and your
+  messages keep going to the key you know. **Device → Private messages** has a code to check each other in person, and
+  copies your key to your second device.
 - **Changed:** a direct message shows **Reached their radio** first, then **Delivered** once their app has opened it.
 - **Changed:** a direct message that isn't private is never shown. That includes direct messages from before this
   change. They stay saved. No firmware or protocol change.
@@ -130,8 +138,8 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 - **Added:** a **+** at the top of Comms, with **Create a channel** and **Join with a code** (D72). A new channel shows
   its QR code first, then opens its conversation. A joined one opens its conversation.
 - **Changed:** Public is always open and can't be encrypted (D72). Nobody can create, scan or share a key for it.
-- **Removed:** renaming a channel. A channel keeps the name it was created with. None of these three change the firmware or
-  the protocol. Not tested on hardware.
+- **Removed:** renaming a channel. A channel keeps the name it was created with. None of these three change the
+  firmware or the protocol. Not tested on hardware.
 - **Changed:** apps ask before the first unencrypted message on a channel they have no key for, unless you created or
   joined it without one (D71). Before, a private channel whose key had been erased looked like an open one.
 - **Fixed:** location sharing that is turned off in another app stays off. The portal used to turn it back on within
@@ -157,12 +165,12 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 - **Changed:** High power on the Heltec V4 is about +28.7 dBm at the antenna by Heltec's measurements, up from about +22
   (D67). The old cap assumed the amplifier would be overdriven, which its schematic shows is wrong. Medium rises too.
 - **Fixed:** SX1262 boards (both V3s, the V4 and the RAK4631) set the chip's receive-sensitivity patch, check that
-  their radio settings reached the chip, and set the receiver up again after a minute of silence, in
-  case its gain is stuck. Firmware `v0.13.1` works with `v0.13.0` boards. Installed on the owner's V4 on
-  December 29: its settings were kept and the radio started with every setting read back. On an owner-reported
-  drive the same day, with an external antenna on the truck and the T-Beam at eye level with a small antenna, the farthest
-  answer was 1,184 m, against 393 m on the last walk. Near the same spots the V4 was heard about 14 dB stronger; the firmware
-  should give about 6.5 dB of that and the truck antenna and T-Beam placement the rest, which one drive cannot separate.
+  their radio settings reached the chip, and set the receiver up again after a minute of silence, in case its gain is
+  stuck. Firmware `v0.13.1` works with `v0.13.0` boards. Installed on the owner's V4 on December 29: its settings were
+  kept and the radio started with every setting read back. On an owner-reported drive the same day, with an external
+  antenna on the truck and the T-Beam at eye level with a small antenna, the farthest answer was 1,184 m, against 393
+  m on the last walk. Near the same spots the V4 was heard about 14 dB stronger; the firmware should give about 6.5 dB
+  of that and the truck antenna and T-Beam placement the rest, which one drive cannot separate.
 - **Fixed:** a field test with a board on Boost counted that board's silence as lost tests. On Long range
   such a board may answer only about every 35 seconds, and one missed answer showed as about seven
   losses in a row. The test now keeps that pause after a loss too, and says to turn Boost off. No

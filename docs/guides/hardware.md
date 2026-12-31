@@ -46,10 +46,10 @@ The firmware never guesses the region from your computer's time zone.
 ## Buttons
 
 Every board except the RAK4631 has one **main button**; its page says which one it is. On boards with a screen, one
-press turns the screen on or off, two presses go to the next page, and a long press returns to the
-main page. Holding it for **5 seconds** opens Bluetooth pairing, and holding it
-for **15 seconds** forgets every paired phone. The RAK4631 has no button, so pairing starts from the web portal over USB. See
-[Device screen and buttons](../reference/device-display.md).
+press turns the screen on or off, two presses go to the next page, and a long press returns to the main page. Holding
+it for **5 seconds** opens Bluetooth pairing, and holding it for **15 seconds** forgets every paired phone. The
+RAK4631 has no button, so pairing starts from the web portal over USB. See [Device screen and
+buttons](../reference/device-display.md).
 
 ## Several boards on one computer
 

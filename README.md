@@ -120,11 +120,13 @@ picture, in plain language, is in **[How Reaper Mesh works](docs/overview/how-it
 | 🧪 | **Public with Meshtastic and MeshCore** | Optional, on the Heltec V4, and off by default. [What it does and what it costs](docs/guides/meshtastic-and-meshcore.md) |
 | 🧪 | **Hidden headers and signatures** | Strangers can't see who writes to whom, and private channels show who really wrote a message. [What strangers can see](docs/guides/security.md#what-strangers-can-see) |
 | 🧪 | **Private location sharing** | Share where you are, encrypted, with people and private channels you choose |
+| 🧪 | **Offline maps** | Download an area before you go: streets worldwide, topo and satellite in the US. [How to](docs/guides/map.md#before-you-lose-signal) |
+| 🧪 | **Reactions** | Answer a message with an emoji, as private as the message itself |
 | 🧪 | **Desktop app** | The web app and installer for macOS, Windows and Linux. No download yet; [build it yourself](docs/guides/desktop-app.md) |
 | 🧪 | **Learns the best route** | Private messages go only through the radios they need. Not yet tried through a real relay. [How it works](docs/guides/range.md#it-learns-the-best-route) |
 | 🧪 | **Shows the route** | Turn it on to see which radios passed on your private message. Not yet tried through a real relay. [How to use it](docs/guides/range.md#see-the-route-a-message-took) |
 | 🧪 | **Relaying through a third radio** | Passes with three radios on a desk; separated radios next |
-| 🧪 | **Range and long-run testing** | Answers from up to 1,184 m so far. Long-run tests are next; see the [roadmap](docs/overview/roadmap.md) |
+| 🧪 | **Range and long-run testing** | Answers from up to 1,521 m so far. Long-run tests are next; see the [roadmap](docs/overview/roadmap.md) |
 | 🔜 | **GPS, sleep modes, code plugins, EU band** | On the [roadmap](docs/overview/roadmap.md) |
 
 ✅ verified on real hardware · 🧪 built, not fully tested on real radios · 🔜 planned.

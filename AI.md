@@ -1,8 +1,8 @@
 # Reaper Mesh: contributor handoff
 
-Reaper Mesh is custom LoRa firmware for low-cost LoRa boards (the
-[board list](docs/boards/README.md)), plus a browser agent that talks to a node over USB or Bluetooth. It uses its own documented protocol; Meshtastic is
-a functional reference only.
+Reaper Mesh is custom LoRa firmware for low-cost LoRa boards (the [board list](docs/boards/README.md)), plus a browser
+agent that talks to a node over USB or Bluetooth. It uses its own documented protocol; Meshtastic is a functional
+reference only.
 
 ## Project principles
 
@@ -12,12 +12,11 @@ a functional reference only.
   New features go in agents and plugins so boards rarely need firmware updates. Do not add
   features to firmware just because they are requested; a firmware or protocol change needs a
   stated reason why an agent or plugin cannot do it.
-- **Not stable yet (D42).** The project is in active development, used only by its maintainer
-  and not deployed. Until core v1, breaking protocol or storage changes are allowed with owner
-  approval when they simplify the core; propose one instead of adding another compatibility
-  layer for an earlier prototype build. Encryption changes assume a new system (D74): no
-  support for older apps, keys or encrypted data, but never erase saved data. Fixtures are still changed only deliberately, never
-  silently. Full compatibility rules start at core v1.
+- **Not stable yet (D42).** The project is in active development, used only by its maintainer and not deployed. Until
+  core v1, breaking protocol or storage changes are allowed with owner approval when they simplify the core; propose
+  one instead of adding another compatibility layer for an earlier prototype build. Encryption changes assume a new
+  system (D74): no support for older apps, keys or encrypted data, but never erase saved data. Fixtures are still
+  changed only deliberately, never silently. Full compatibility rules start at core v1.
 
 See [design principles](docs/overview/how-it-works.md#design-principles) and the
 [product requirements](docs/contributing/plan.md#product-requirements).
@@ -141,6 +140,6 @@ desktop or browser control only for necessary visual or hardware checks.
 Write commits, branch names and pull requests in the format in
 [Commits and pull requests](docs/contributing/commits-and-prs.md) (`type(scope): summary`).
 
-Define observable acceptance criteria before coding. Install tools with
-`npm ci --ignore-scripts` and run `npm run check` (needs a C++17 compiler). Report what ran,
-what passed and what was not verified.
+Define observable acceptance criteria before coding. Install tools with `npm ci --ignore-scripts` and run `npm run
+check` (needs a C++17 compiler). After a firmware change, also run the CMake/CTest build in `firmware/README.md`,
+because CI does and the website deploys only when CI passes. Report what ran, what passed and what was not verified.

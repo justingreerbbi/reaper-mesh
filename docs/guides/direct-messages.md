@@ -46,8 +46,8 @@ The conversation then shows **Verified**. The code is safe to show anyone. It on
 
 ## If the app says someone's key changed
 
-A new phone or an erased app causes this. So does someone pretending to be them. Nothing is blocked, and your messages keep
-going to the key you already know.
+A new phone or an erased app causes this. So does someone pretending to be them. Nothing is blocked, and your messages
+keep going to the key you already know.
 
 1. Ask the person, in person or some other way, whether they changed phones.
 2. If they did, scan their new code, or choose **Use new key…**.

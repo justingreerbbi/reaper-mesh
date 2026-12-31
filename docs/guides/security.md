@@ -128,10 +128,10 @@ way. If someone you know always signs and then doesn't, check with them.
 
 ## Direct messages
 
-A direct message can only be read by your app and the other person's (D73). Everyone else on the channel, on
-your team, or holding either radio sees only scrambled bytes. There is nothing to turn on, and no way to send one open.
-[Private direct messages](direct-messages.md) explains waiting for a key, checking each other's codes, a changed key, and using one
-radio with a phone and a browser.
+A direct message can only be read by your app and the other person's (D73). Everyone else on the channel, on your
+team, or holding either radio sees only scrambled bytes. There is nothing to turn on, and no way to send one open.
+[Private direct messages](direct-messages.md) explains waiting for a key, checking each other's codes, a changed key,
+and using one radio with a phone and a browser.
 
 **What protects them:**
 
@@ -195,16 +195,17 @@ because those keys are only in the apps.
   both radios, and discovery and announced positions are readable by anyone in range.
 - **Learned routes leave a trace** (D85). Your private messages go through a few chosen radios, so someone who listens in
   several places can see which radios are passing something on. Nothing says who it is from or for.
-- **Showing the route tells a little more** (D86). It is off until you turn it on. The radios on the way then mark the answer to
-  your message. The marks change every time and hold no names. In Open mode, a stranger who hears the answer and already
-  knows a radio's ID can tell that it passed on a private message. You and the other person are never marked. But with only
-  a few radios around, ruling some out could help them guess who is writing. In Team mode only your team, and
-  radios you gave the relay key, can do this. The route is a hint and not proof, because any of them could fake a mark.
+- **Showing the route tells a little more** (D86). It is off until you turn it on. The radios on the way then mark the
+  answer to your message. The marks change every time and hold no names. In Open mode, a stranger who hears the answer
+  and already knows a radio's ID can tell that it passed on a private message. You and the other person are never
+  marked. But with only a few radios around, ruling some out could help them guess who is writing. In Team mode only
+  your team, and radios you gave the relay key, can do this. The route is a hint and not proof, because any of them
+  could fake a mark.
 - **Open mode can be disturbed.** Anyone can send made-up names, positions and Public messages there, or start a
   conversation as someone new. They can't write on your private channels, or confirm your messages in someone's
   place once your apps have each other's keys. Nothing stops someone from jamming the radio.
-- **A radio that restarted** may accept one recorded message again, until it has heard the sender. Apps recognize it by its
-  ID and don't show it twice.
+- **A radio that restarted** may accept one recorded message again, until it has heard the sender. Apps recognize it
+  by its ID and don't show it twice.
 - **The PIN is a convenience lock.** A 4–6 digit PIN cannot resist offline guessing of copied
   browser storage, and nothing protects an unlocked app from malicious extensions or malware.
 - **The hosted portal's storage belongs to its domain.** Browsers isolate storage by origin, and
@@ -244,11 +245,10 @@ is never stored. Cooldown state survives reloads.
 
 ### Team codes and radio frames
 
-A team code is `RMTEAM2.` followed by base64url JSON holding `format`, `name`, `generation`,
-`epoch`, `relay`, `team`, `proof`, `proofStart` and `rotationHours`. The cover key that hides the epoch is worked out from
-it. It carries the keys for the current epoch only, so someone joining cannot read traffic recorded before then. How frames are
-sealed, how epochs and proofs work and what each radio stores are in
-[Radio protocol](../reference/radio-protocol.md) and the
+A team code is `RMTEAM2.` followed by base64url JSON holding `format`, `name`, `generation`, `epoch`, `relay`, `team`,
+`proof`, `proofStart` and `rotationHours`. The cover key that hides the epoch is worked out from it. It carries the
+keys for the current epoch only, so someone joining cannot read traffic recorded before then. How frames are sealed,
+how epochs and proofs work and what each radio stores are in [Radio protocol](../reference/radio-protocol.md) and the
 [rotation design](../contributing/rotation-design.md).
 
 ### Test it on hardware

@@ -8,8 +8,9 @@ same code, so everything the portal does works the same way (D58).
 ## Download and install
 
 > [!IMPORTANT]
-> **There is nothing to download yet.** The app works on a Mac, but no release with its files has been published. Until then,
-> use the [web portal](https://reapermesh.com/web/) in Chrome, Edge or Brave, or [build it yourself](#build-it-yourself).
+> **There is nothing to download yet.** The app works on a Mac, but no release with its files has been published.
+> Until then, use the [web portal](https://reapermesh.com/web/) in Chrome, Edge or Brave, or [build it
+> yourself](#build-it-yourself).
 
 Once released, it will be on the [download page](https://reapermesh.com/download/), with these files:
 
@@ -72,9 +73,9 @@ those web views lack.
 | Notifications | `tauri-plugin-notification` | Provides the standard Notification API in the web view, which the portal uses for message notifications |
 
 The page can only call the five serial commands, `keep_awake`, `hold_page`, `leave_anyway`, the notification plugin's
-permission and notify commands, and Tauri's core channel features (`capabilities/default.json`), and its content security
-policy allows scripts only from the app itself, map images from Esri, and map downloads from OpenFreeMap and the US Geological
-Survey. Requests name the app and its version, as OpenFreeMap asks.
+permission and notify commands, and Tauri's core channel features (`capabilities/default.json`), and its content
+security policy allows scripts only from the app itself, map images from Esri, and map downloads from OpenFreeMap and
+the US Geological Survey. Requests name the app and its version, as OpenFreeMap asks.
 
 ## Build it yourself
 
