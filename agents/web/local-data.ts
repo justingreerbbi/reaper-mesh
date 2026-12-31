@@ -1,15 +1,21 @@
+import { OFFLINE_DATABASE } from './offline-store.ts';
+
 export const WIPE_SIGNAL = 'reaper-mesh.wipe.v1';
 export const RECOVERY_LOCK = 'reaper-mesh-usb-recovery-v1';
 /** Left in some browsers by a feature that was removed (D65). Nothing reads or writes it now. */
 const RETIRED_DATABASE = 'reaper-mesh-signals';
-/** Deletes that database, so a wipe still leaves nothing behind. */
-export function deleteRetiredDatabase() {
+function deleteDatabase(name: string) {
   return new Promise<void>((resolve, reject) => {
-    const request = indexedDB.deleteDatabase(RETIRED_DATABASE);
+    const request = indexedDB.deleteDatabase(name);
     request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error);
     request.onblocked = () => resolve(); // Finishes once other tabs close their connections.
   });
+}
+/** Deletes the saved maps and the retired database, so a wipe leaves nothing behind. */
+export async function deleteAppDatabases() {
+  await deleteDatabase(OFFLINE_DATABASE);
+  await deleteDatabase(RETIRED_DATABASE);
 }
 /**
  * Erases this browser's Reaper Mesh data, for a wipe just asked for and for one that a closed page

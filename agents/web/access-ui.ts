@@ -1,7 +1,7 @@
 // App PIN lock, PIN settings and the emergency local data wipe.
 import {
   clearLocalAppData,
-  deleteRetiredDatabase,
+  deleteAppDatabases,
   eraseLocalData,
   WIPE_SIGNAL,
 } from './local-data.ts';
@@ -121,7 +121,7 @@ const eraseAll = () =>
     local: localStorage,
     session: sessionStorage,
     locks: navigator.locks,
-    deleteDatabase: deleteRetiredDatabase,
+    deleteDatabase: deleteAppDatabases,
   });
 /** Finishes a wipe that was cut short, for example by closing the page while it ran. */
 export async function resumeWipe() {

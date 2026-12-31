@@ -2,6 +2,9 @@ import type { MapItem } from '../../packages/protocol/map-item.ts';
 import L from 'leaflet';
 import type { FieldTestPoint, FieldTestRun } from '../../packages/agent-core/field-test.ts';
 import type { LngLat } from './geo.ts';
+import { outlineOf, type Bounds } from './offline-maps.ts';
+import { drawSaved } from './offline-layer.ts';
+import type { OfflineStore, SavedArea, WebMap } from './offline-store.ts';
 
 export type MapPoint = Readonly<{
   id: string;
@@ -75,6 +78,11 @@ export class FieldMap {
   #annotationBounds: L.LatLng[] = [];
   #tiles: L.TileLayer | undefined;
   #basemap = '';
+  /** Saved maps drawn in place of the online one, and what they were drawn from. */
+  #saved: L.LayerGroup | undefined;
+  #savedSignature = '';
+  #areas = L.layerGroup();
+  #areaSignature = '';
   #tool: L.LayerGroup;
   #me: L.Marker | undefined;
   #trails: L.LayerGroup;
@@ -99,6 +107,8 @@ export class FieldMap {
   onAnnotation?: (id: string, context: boolean) => void;
   onSelect?: (id: string | undefined) => void;
   onMove?: () => void;
+  /** An online map tile arrived, or didn't. */
+  onTile?: (loaded: boolean) => void;
   /** The user dragged the map, which ends following. */
   onUserDrag?: () => void;
 
@@ -180,7 +190,8 @@ export class FieldMap {
       attribution: basemap.attribution,
       maxNativeZoom: basemap.maxZoom,
       maxZoom: basemap.maxZoom + 3,
-    }).addTo(this.map);
+    });
+    if (!this.#saved) this.#tiles.addTo(this.map);
     this.#tiles.on('tileerror', event => {
       // The internet can come back without the browser saying so, so each missing tile is retried.
       const { tile } = event as L.TileErrorEvent & { tile: HTMLImageElement };
@@ -188,13 +199,53 @@ export class FieldMap {
       setTimeout(() => {
         if (tile.isConnected && tile.src === source) tile.src = source;
       }, TILE_RETRY_MS);
-      const status = document.getElementById('tile-status');
-      if (status) status.hidden = false;
+      this.onTile?.(false);
     });
-    this.#tiles.on('tileload', () => {
-      const status = document.getElementById('tile-status');
-      if (status) status.hidden = true;
-    });
+    this.#tiles.on('tileload', () => this.onTile?.(true));
+  }
+
+  /** Draws saved maps in place of the online one, or goes back to it when there are none. */
+  setSaved(store: OfflineStore, maps: readonly WebMap[], light: boolean, imperial: boolean) {
+    const signature = maps.length ? JSON.stringify([maps.map(map => map.id), light, imperial]) : '';
+    if (signature === this.#savedSignature) return;
+    this.#savedSignature = signature;
+    this.#saved?.remove();
+    this.#saved = undefined;
+    if (maps.length) {
+      this.#tiles?.remove();
+      this.#saved = L.layerGroup().addTo(this.map);
+      drawSaved(this.#saved, store, maps, light, imperial);
+    } else this.#tiles?.addTo(this.map);
+  }
+  /** Dashed boxes around saved areas, named. */
+  setAreas(areas: readonly SavedArea[]) {
+    const signature = JSON.stringify(areas.map(area => [area.id, area.name]));
+    if (signature === this.#areaSignature) return;
+    this.#areaSignature = signature;
+    this.#areas.clearLayers();
+    for (const area of areas)
+      L.polygon(
+        outlineOf(area.bounds).map(([lng, lat]) => L.latLng(lat, lng)),
+        { color: '#4aa3ff', weight: 2, dashArray: '8 6', fill: false, interactive: false },
+      )
+        .bindTooltip(escapeHtml(area.name), {
+          permanent: true,
+          className: 'saved-area-label',
+          // Under the crosshair, not behind it.
+          direction: 'bottom',
+          offset: [0, 24],
+        })
+        .addTo(this.#areas);
+    this.#areas.addTo(this.map);
+  }
+  bounds(): Bounds {
+    const view = this.map.getBounds();
+    return [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()];
+  }
+  fitArea(bounds: Bounds) {
+    this.#userMoved = true;
+    this.map.invalidateSize({ animate: false });
+    this.map.fitBounds(L.latLngBounds(outlineOf(bounds).map(([lng, lat]) => [lat, lng])));
   }
 
   /** Dragging draws while placing with a mouse. A finger still needs to be able to pan. */

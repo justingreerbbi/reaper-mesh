@@ -31,16 +31,19 @@
     "@types/node": "24.19.2",
     "@types/w3c-web-serial": "1.0.8",
     "@types/w3c-web-usb": "1.0.14",
+    "fake-indexeddb": "6.2.9",
     "prettier": "3.9.10",
     "typescript": "7.0.2",
     "vite": "8.3.5"
   },
   "dependencies": {
+    "@maplibre/maplibre-gl-leaflet": "0.1.4",
     "esptool-js": "0.7.0",
     "jsqr": "1.4.0",
     "leaflet": "1.9.4",
     "libsodium-wrappers-sumo": "0.8.4",
     "lucide": "1.68.0",
+    "maplibre-gl": "6.23.1",
     "mgrs": "2.2.0",
     "qrcode-generator": "2.0.4"
   }

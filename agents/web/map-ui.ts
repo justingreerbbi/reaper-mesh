@@ -73,6 +73,7 @@ import {
 } from './geo.ts';
 import { currentView, onViewChange, setView } from './nav.ts';
 import { setIcon } from './ui.ts';
+import { endPreview, initOffline, renderOffline } from './offline-ui.ts';
 
 let selectedNode = '';
 let me: LngLat | undefined;
@@ -300,7 +301,8 @@ export function renderMap() {
   );
   setKeepAwakeAllowed(preferences.keepAwake);
   renderTrack();
-  document.querySelector<HTMLElement>('.map-view')!.dataset.basemap = preferences.basemap;
+  document.querySelector<HTMLElement>('.map-view')!.dataset.basemap =
+    renderOffline() ?? preferences.basemap;
   for (const button of element('map-basemaps').querySelectorAll<HTMLButtonElement>('button')) {
     const active = button.dataset.basemap === preferences.basemap;
     button.classList.toggle('is-active', active);
@@ -448,6 +450,9 @@ export function initMap() {
   fieldMap.onUserDrag = () => setFollowing(false);
   onFix(onLocation);
   initTrack(showMessage);
+  initOffline(fieldMap, () => {
+    if (!element('map-layers-panel').hidden) togglePopover('map-layers-panel');
+  });
   element('map-basemaps').replaceChildren(
     ...BASEMAPS.map(row => {
       const button = document.createElement('button');
@@ -455,7 +460,10 @@ export function initMap() {
       button.textContent = row.label;
       button.dataset.basemap = row.id;
       button.setAttribute('role', 'radio');
-      button.addEventListener('click', () => setPreference('basemap', row.id));
+      button.addEventListener('click', () => {
+        endPreview();
+        setPreference('basemap', row.id);
+      });
       return button;
     }),
   );

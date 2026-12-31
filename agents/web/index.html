@@ -473,6 +473,12 @@
             <label id="map-tests-row" class="toggle-row" hidden>
               <span>Field test</span><input id="map-show-tests" type="checkbox" checked />
             </label>
+            <button id="map-download" class="compact" type="button">
+              <i data-icon="download"></i>Download this area
+            </button>
+            <button id="map-saved-areas" class="compact" type="button">
+              <i data-icon="layers"></i>Saved areas
+            </button>
           </div>
           <div id="map-items-panel" class="map-popover map-drawer" hidden>
             <label class="sr-only" for="map-item-search">Search map items</label>
@@ -492,8 +498,24 @@
                 <small class="muted">Drop a point, or discover nodes that share a position.</small>
               </div>
             </div>
-            <div id="tile-status" class="notice" data-tone="warn" role="status" hidden>
-              Basemap unavailable. Reported positions still work.
+            <div
+              id="offline-status"
+              class="notice map-floating"
+              data-tone="warn"
+              role="status"
+              hidden
+            >
+              <span id="offline-status-text"></span>
+              <button
+                id="offline-status-close"
+                class="round compact"
+                type="button"
+                aria-label="Back to the online map"
+                title="Back to the online map"
+                hidden
+              >
+                <i data-icon="x"></i>
+              </button>
             </div>
             <div id="map-workspace-error" class="notice" data-tone="bad" role="alert" hidden></div>
             <div id="map-message" class="notice map-floating" data-tone="warn" role="status" hidden>
@@ -507,6 +529,32 @@
                 <i data-icon="x"></i>
               </button>
             </div>
+            <section
+              id="map-download-panel"
+              class="map-panel map-download"
+              aria-labelledby="download-title"
+              hidden
+            >
+              <div class="sheet-head">
+                <strong id="download-title" class="grow">Download this area</strong>
+                <button id="download-close" class="round compact" type="button" aria-label="Close">
+                  <i data-icon="x"></i>
+                </button>
+              </div>
+              <small id="download-about" class="muted"></small>
+              <div id="download-kinds" class="segmented" role="group" aria-label="Maps"></div>
+              <div
+                id="download-detail"
+                class="segmented"
+                role="radiogroup"
+                aria-label="Detail"
+              ></div>
+              <small id="download-note" class="muted" role="status" hidden></small>
+              <div class="map-download-start">
+                <small id="download-size" class="grow" role="status"></small>
+                <button id="download-start" class="primary compact" type="button">Download</button>
+              </div>
+            </section>
             <div id="map-measure-panel" class="map-panel" hidden>
               <div class="panel-text">
                 <strong id="measure-total"></strong>
@@ -2228,6 +2276,20 @@
       </div>
       <div id="map-detail-body" class="field-stack muted small"></div>
       <div id="map-detail-actions" class="sheet-actions wrap"></div>
+    </dialog>
+
+    <dialog id="saved-areas" class="sheet" aria-labelledby="saved-areas-title">
+      <div class="sheet-head">
+        <h2 id="saved-areas-title" class="grow">Saved areas</h2>
+        <button id="saved-areas-close" class="round compact" type="button" aria-label="Close">
+          <i data-icon="x"></i>
+        </button>
+      </div>
+      <p id="saved-areas-empty" class="muted"></p>
+      <div id="saved-area-list" class="row-list"></div>
+      <small id="saved-areas-note" class="faint" hidden>
+        This browser may clear saved maps if it runs low on space. Check them before you go.
+      </small>
     </dialog>
 
     <dialog id="map-share" class="sheet" aria-labelledby="map-share-title">

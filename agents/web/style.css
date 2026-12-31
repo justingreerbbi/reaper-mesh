@@ -1018,6 +1018,67 @@ button.filled {
   padding-right: 18px;
   pointer-events: none;
 }
+.map-download {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 10px 14px 12px;
+  border-radius: var(--radius-card);
+}
+.map-download-start {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#download-size.is-problem,
+.saved-area-problem {
+  color: var(--warn);
+}
+.saved-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: var(--surface-raised);
+}
+.saved-area .panel-text {
+  flex: 1 1 200px;
+}
+.saved-area .panel-text .saved-area-problem {
+  white-space: normal;
+}
+.saved-area progress {
+  width: 100%;
+  height: 6px;
+  margin-top: 4px;
+  accent-color: var(--accent);
+}
+.saved-area-actions {
+  display: flex;
+  gap: 4px;
+}
+.saved-area-label::before {
+  display: none;
+}
+.saved-area-rename {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+}
+.saved-area-rename input {
+  flex: 1;
+  min-width: 0;
+}
+/* MapLibre's own stylesheet is mostly for controls this map doesn't have. */
+.leaflet-gl-layer {
+  position: absolute;
+}
+.maplibregl-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
 .map-floating {
   background: var(--map-overlay);
   padding-right: 4px;
@@ -1868,6 +1929,8 @@ small:empty {
     left: 10px;
     right: 10px;
     bottom: 10px;
+    /* Over the scale bar, which is in the same corner. */
+    z-index: 1001;
   }
   .map-coordinate {
     top: 10px;
