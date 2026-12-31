@@ -16,6 +16,30 @@ use tauri::{Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 const SERIAL_SHIM: &str = include_str!("../../../../dist/desktop-shim/serial-shim.js");
 const WEBSITE: &str = "https://reapermesh.com";
 
+/// The web view's usual name for each system with this app's added, as the street map service's
+/// terms ask. On Windows it only has to look like the Chromium that WebView2 is.
+#[cfg(target_os = "macos")]
+const USER_AGENT: &str = concat!(
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) ",
+    "ReaperMesh/",
+    env!("CARGO_PKG_VERSION"),
+    " (+https://reapermesh.com)"
+);
+#[cfg(target_os = "windows")]
+const USER_AGENT: &str = concat!(
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ",
+    "Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0 ReaperMesh/",
+    env!("CARGO_PKG_VERSION"),
+    " (+https://reapermesh.com)"
+);
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+const USER_AGENT: &str = concat!(
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 ",
+    "Safari/605.1.15 ReaperMesh/",
+    env!("CARGO_PKG_VERSION"),
+    " (+https://reapermesh.com)"
+);
+
 /// The app's own pages: the portal (web/) and the installer (flash/).
 fn local_path(url: &Url) -> Option<&str> {
     let local = url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost");
@@ -140,6 +164,7 @@ fn main() {
                 .title("Reaper Mesh")
                 .inner_size(1280.0, 860.0)
                 .min_inner_size(380.0, 600.0)
+                .user_agent(USER_AGENT)
                 .initialization_script(SERIAL_SHIM)
                 .on_navigation(move |url| {
                     allow_navigation(url)
