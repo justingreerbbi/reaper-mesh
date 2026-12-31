@@ -577,6 +577,14 @@ function openShare(id: number, open = openPage) {
   open('channel-share');
 }
 
+/** Opens the page for a new channel, ready for its name. */
+export function startChannel() {
+  setNotice('channels-error', undefined);
+  openPageFromComms('channels');
+  render();
+  element('channel-new-name').focus();
+}
+
 export function initChannels() {
   const closeMenu = bindMenu(
     element<HTMLButtonElement>('new-channel'),
@@ -585,10 +593,7 @@ export function initChannels() {
   );
   element('new-channel-create').addEventListener('click', () => {
     closeMenu();
-    setNotice('channels-error', undefined);
-    openPageFromComms('channels');
-    render();
-    element('channel-new-name').focus();
+    startChannel();
   });
   element('new-channel-join').addEventListener('click', () => {
     closeMenu();

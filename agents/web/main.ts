@@ -46,6 +46,7 @@ import {
   resumeBrowsing,
 } from './connection-ui.ts';
 import { initFieldTest, renderFieldTest, tickFieldTest } from './field-test-ui.ts';
+import { initGuide, renderGuide } from './getting-started-ui.ts';
 import { initNodes, renderNodes } from './nodes-ui.ts';
 import { initDevice, renderDevice } from './device-ui.ts';
 import { currentPage, currentView, initNavigation, openPage, setView } from './nav.ts';
@@ -71,6 +72,7 @@ initConnection();
 initNodes();
 initDevice();
 initFieldTest();
+initGuide();
 
 const places = new PlaceKeeper(sessionStorage, localStorage, () => recovery.writable);
 /** Nothing is saved before the last place is back, or the starting screen would replace it. */
@@ -136,6 +138,7 @@ function renderApp() {
   mapWorkspace.update();
   renderMap();
   renderFieldTest();
+  renderGuide();
   syncSegmented();
   settleCommands(model, ready, setError, settleLateSave);
 }

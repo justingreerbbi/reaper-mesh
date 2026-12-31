@@ -2,6 +2,7 @@
 // notices above a direct conversation, and the two codes. The rules are in agent-core.
 import type { ChannelReading } from '../../packages/agent-core/channel-keys.ts';
 import type { ReceivedItem } from '../../packages/agent-core/private-messages.ts';
+import { guideBeforePrivate } from './guide.ts';
 import { pathNodes } from '../../packages/agent-core/route-path.ts';
 import type { SerialAdapter } from '../../packages/agent-core/serial.ts';
 import type { Content } from '../../packages/protocol/content.ts';
@@ -203,6 +204,8 @@ function askSetup() {
   if (connection.sync.state !== 'ready' || connection.radioInfo?.reason !== 'ready') return;
   if (currentPrivate().identity(connection.device) !== 'unsettled') return;
   if (isShowing('private') || isShowing('channel-scan')) return;
+  // The walkthrough gets to private messages in its last step, so this waits until then.
+  if (guideBeforePrivate()) return;
   setupSheet.showModal();
 }
 function settle() {

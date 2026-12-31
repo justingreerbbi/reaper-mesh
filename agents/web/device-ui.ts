@@ -1,4 +1,5 @@
 // The Device tab's home page, Diagnostics, and This app.
+import { guideRuns } from './guide.ts';
 import { readSignal } from '../../packages/protocol/link-test.ts';
 import {
   access,
@@ -235,7 +236,8 @@ const SETUP_TARGETS: Record<SetupStepId, () => void> = {
 function renderNextStep(config: Config | undefined) {
   const step = config && nextSetupStep(config, networkChoice());
   const button = element<HTMLButtonElement>('comms-setup');
-  button.hidden = !step;
+  // The walkthrough's card says the same while it runs.
+  button.hidden = !step || guideRuns();
   if (!step) return;
   text('comms-setup-text', step.next);
   button.onclick = SETUP_TARGETS[step.id];

@@ -556,6 +556,8 @@ export function renderConnection(model: ConfigModel, active: boolean, cleanupErr
   readOnly.disabled = active || busy;
 }
 
+export const connectDemo = () => void attemptConnect({ kind: 'demo' }, false);
+
 export function initConnection() {
   setRadioPortSource(() =>
     wanted?.kind === 'usb' ? (wanted.port as unknown as SerialPort) : undefined,
@@ -566,10 +568,7 @@ export function initConnection() {
   });
   element('connect-usb').addEventListener('click', () => void connectUsb());
   element('connect-ble').addEventListener('click', () => void connectBluetooth());
-  element('connect-sim').addEventListener(
-    'click',
-    () => void attemptConnect({ kind: 'demo' }, false),
-  );
+  element('connect-sim').addEventListener('click', connectDemo);
   element('connect-browse').addEventListener('click', () => {
     browsing = true;
     connectProblem = '';

@@ -197,6 +197,8 @@ export function setConnectAction(action: () => void) {
   connectAction = action;
 }
 export const lastDeviceId = () => lastDevice;
+/** What this person has sent on the device, as last drawn. */
+export let sentMessages: readonly Outgoing[] = [];
 /** Opens this conversation once its device is known, which can take until it connects. */
 export function returnToConversation(conversation: OpenConversation | undefined) {
   returning = conversation;
@@ -718,6 +720,7 @@ export function renderMessages() {
       .filter(m => m.encryptionState !== 'control'),
     ...waitingEntries(),
   ];
+  sentMessages = history;
   const received = inbox.filter(m => !messageState?.deleted(receivedKey(mode.value, m)));
   const incoming = received
     .map((m): Incoming => readReceived(m))

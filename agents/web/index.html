@@ -19,14 +19,16 @@
     <div class="app" data-view="comms" data-session="out">
       <!-- The only route until a session is up; it returns when the user disconnects. -->
       <section id="connect-screen" class="connect-screen" aria-label="Connect a device">
+        <!-- The walkthrough's welcome and questions. It takes the whole screen, once. -->
+        <div id="guide-welcome" class="guide-welcome" hidden></div>
         <div class="connect-hero">
           <div class="connect-state">
             <span class="status-dot" data-tone="muted"></span>
             <small class="muted">Not connected</small>
           </div>
           <div id="connect-art" class="device-art"></div>
-          <h1 class="hero-title">No device connected</h1>
-          <p class="muted">Connect to your Reaper device to get started.</p>
+          <h1 id="connect-title" class="hero-title">No device connected</h1>
+          <p id="connect-text" class="muted">Connect to your Reaper device to get started.</p>
           <div class="connect-actions">
             <button id="connect-usb" class="primary" type="button">
               <i data-icon="usb"></i>Connect over USB
@@ -34,6 +36,7 @@
             <button id="connect-ble" type="button">
               <i data-icon="bluetooth"></i>Connect over Bluetooth
             </button>
+            <button id="guide-connect-skip" class="compact" type="button" hidden></button>
           </div>
         </div>
         <div class="card connect-panel">
@@ -76,6 +79,7 @@
               <i data-icon="flask-conical"></i>Use simulated device
             </button>
             <button id="connect-browse" type="button">Open without a device</button>
+            <button id="guide-open" type="button"></button>
           </div>
           <p id="connect-version" class="app-version small faint"></p>
         </div>
@@ -99,6 +103,14 @@
       </nav>
 
       <main class="stage">
+        <!-- The walkthrough's current step, above whichever page is open. Nothing is blocked. -->
+        <aside id="guide-card" class="card guide-card" aria-label="Getting started" hidden>
+          <div class="grow" role="status">
+            <strong id="guide-title"></strong>
+            <p id="guide-text" class="muted small"></p>
+          </div>
+          <div id="guide-actions" class="guide-actions"></div>
+        </aside>
         <section class="comms" aria-label="Comms">
           <aside class="inbox-pane" aria-label="Conversations">
             <header class="inbox-head">
@@ -2048,6 +2060,11 @@
                       others have received. Reconnecting may download messages the device still
                       holds.
                     </small>
+                  </div>
+                  <div class="card field-card">
+                    <h2 id="guide-again-title"></h2>
+                    <small id="guide-again-detail" class="muted"></small>
+                    <button id="guide-again" class="compact" type="button">Show the steps</button>
                   </div>
                   <div class="card field-card">
                     <h2>About</h2>
