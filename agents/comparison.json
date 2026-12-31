@@ -62,11 +62,18 @@
           "note": "Meshtastic has Store and Forward, and MeshCore has room servers. A Reaper Mesh radio keeps only the last 8 messages it received."
         },
         {
-          "feature": "Reactions and replies",
+          "feature": "Reactions",
+          "reaper": true,
+          "meshtastic": true,
+          "meshcore": false,
+          "note": "Reaper Mesh has six, not yet tried between real radios. MeshCore has none of its own. Some apps made by others send one as a short text."
+        },
+        {
+          "feature": "Replies to one message",
           "reaper": false,
           "meshtastic": true,
           "meshcore": false,
-          "note": "Reaper Mesh has neither. MeshCore's docs and app notes do not mention them."
+          "note": "MeshCore's docs and app notes do not mention them. Some apps made by others mention the person instead."
         },
         {
           "feature": "Quick ready-made messages",

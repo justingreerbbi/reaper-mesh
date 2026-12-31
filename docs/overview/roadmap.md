@@ -46,6 +46,8 @@ When Google Play approves the Android app, replace its "Coming soon" button on t
 
 ### Messaging and map portal (Phase 2.3)
 
+- **Quiet reactions:** let a radio tell a reaction from a message, so one doesn't light it up or take a place in its inbox.
+  Needs firmware (D84).
 - Per-channel **auto-add** for shared map items, and an explicit channel choice when sharing
   (D43).
 - One coherent pass over the map tools, which still feel unfinished end to end, including

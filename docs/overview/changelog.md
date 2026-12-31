@@ -22,6 +22,9 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ## Unreleased
 
+- **Added:** reactions (D84). Answer a message with 👍 👎 ❤️ 😂 ‼️ or ❓ in the web, desktop and phone apps. On private
+  channels and in direct messages they are encrypted like the message. They need no new firmware, but everyone needs an
+  updated app: an older one lists a reaction as a message it can't read. Tested on a computer only, not between real radios.
 - **Added:** a [comparison](comparison.md) with Meshtastic and MeshCore, here and at <https://reapermesh.com/compare/>, that
   shows what each one has and doesn't have.
 - **Added:** guides for [private direct messages](../guides/direct-messages.md), [teams](../guides/teams.md),

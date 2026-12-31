@@ -39,7 +39,8 @@ Checked on December 30, 2026, for Reaper Mesh 0.14.0, Meshtastic 2.8.4 and MeshC
 | **Tells you their app opened a private message** | ✅ | ❌ | ❌ | Reaper Mesh shows Delivered only then. It still does not mean they read it. |
 | **Tells you a group message was picked up** | ❌ | ✅ | ✅ | Meshtastic and MeshCore show when another radio repeats it. Reaper Mesh only says that your radio sent it. |
 | **Catch up on group messages you missed** | ❌ | ✅ | ✅ | Meshtastic has Store and Forward, and MeshCore has room servers. A Reaper Mesh radio keeps only the last 8 messages it received. |
-| **Reactions and replies** | ❌ | ✅ | ❌ | Reaper Mesh has neither. MeshCore's docs and app notes do not mention them. |
+| **Reactions** | ✅ | ✅ | ❌ | Reaper Mesh has six, not yet tried between real radios. MeshCore has none of its own. Some apps made by others send one as a short text. |
+| **Replies to one message** | ❌ | ✅ | ❌ | MeshCore's docs and app notes do not mention them. Some apps made by others mention the person instead. |
 | **Quick ready-made messages** | ✅ | ✅ | ✅ | Reaper Mesh has six fixed ones. You can write your own in the other two. |
 | **Voice** | ❌ | ✅ | ❌ | Experimental on Meshtastic, and only on 2.4 GHz radios. |
 

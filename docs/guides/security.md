@@ -34,6 +34,7 @@ receiver:
 | --- | --- | --- | --- |
 | That a radio is sending, when, and how long | Yes | Yes | Yes |
 | **Public** messages, with name and radio ID | No | Yes | Yes |
+| **Reactions** | Like the message | Like the message | Like the message |
 | A position or name your radio announces | No | Yes | Yes |
 | **Private channel:** the words, who writes, which channel | No | No | No |
 | **Direct message:** the words | No | No | No |

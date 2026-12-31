@@ -69,6 +69,9 @@ screen.
   makes a new message.
 - A message with an **unknown** outcome has a **Check** button, and is checked once on each
   connection. Checking never sends it again.
+- **React** to a message with the smiley beside it: 👍 👎 ❤️ 😂 ‼️ or ❓. Select your reaction again to take it back. Rest
+  on one to see who chose it. A reaction is as private as the message it is on, and works like it does in the
+  [phone app](phone-app.md#reactions) (D84).
 - **Brevity phrases** (Need help, Received, Moving, Holding, At rally, All clear) sit above the
   message box. Press once to arm and again to send. An armed phrase disarms after 3 seconds.
 - **Enter** sends; **Shift+Enter** adds a line. The byte counter appears within 200 bytes of the

@@ -49,7 +49,7 @@ radio then listens to Reaper Mesh all the time again.
 
 ## What stays on Reaper Mesh
 
-Private channels, direct messages, shared map items, positions and discovery never go to the other networks.
+Private channels, direct messages, reactions, shared map items, positions and discovery never go to the other networks.
 Public messages you [sign](security.md#sign-what-you-send-on-public) stay on Reaper Mesh too, because the other networks
 can't read them. You can't send a direct message to someone on Meshtastic or MeshCore, and they don't appear in **Nodes**.
 
@@ -87,6 +87,8 @@ See [Security and privacy](security.md) for what protects your other messages.
 - **Passing messages on.** Your board does not relay messages from the other networks, to Reaper Mesh boards or on
   their own networks. Only a board with the switch on hears them.
 - **Joining the two networks.** Messages from Meshtastic are not sent to MeshCore, or the other way round.
+- **Reactions.** You can't react to a message from the other networks. A reaction someone there sends you shows up as an
+  ordinary message.
 - **Delivery receipts.** *Broadcast sent* means your radio sent it. Nobody confirms a Public message.
 - **Other channels, or a changed key.** Only the two default public channels work.
 

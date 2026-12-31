@@ -78,6 +78,21 @@ Each message shows how far it got:
 
 **Send again** makes a new message. More about direct messages is in [Private direct messages](direct-messages.md).
 
+### Reactions
+
+Tap the smiley next to a message, or hold the message, and choose 👍 👎 ❤️ 😂 ‼️ or ❓. Tap your reaction again to take it
+back.
+
+- **As private as the message.** On a private channel or in a direct message, only the people in it can see a reaction. On
+  Public anyone can.
+- **It uses airtime,** nearly as much as a short message. One 👍 from everyone in a big group adds up.
+- **Everyone needs an updated app.** An older one lists a reaction as a message it can't read.
+- **The radio counts it as a message.** Someone's radio may light up for a reaction, and it takes one of the 8 places the
+  radio keeps for messages while their app is away.
+- **Not for Meshtastic or MeshCore.** You can't react to their messages, and they don't see reactions.
+
+Reactions haven't been tried between real radios yet.
+
 ## Notifications
 
 Messages can arrive while you use another app or the screen is off, as long as the phone stays connected to the radio.

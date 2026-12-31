@@ -20,6 +20,7 @@ Version 0.14.0 changed the radio format, and only two boards, the Heltec V4 and 
 | Delivery states | Shows if it was sent, reached their radio, or was opened by their app | ✅ | [Phone app](../guides/phone-app.md#messages) |
 | Never sends twice | After a lost link, the app asks the radio what happened | ✅ | [How it works](how-it-works.md) |
 | Signed messages | Shows who really wrote a channel message | 🧪 | [Security](../guides/security.md#channel-encryption) |
+| Reactions | Six emoji to answer a message with, as private as the message | 🧪 | [Phone app](../guides/phone-app.md#reactions) |
 | Quick phrases | Six ready-made messages, sent with two taps | ✅ | [Phone app](../guides/phone-app.md#messages) |
 | Notifications | Tells you about new messages while the app is in the background | 🧪 | [Phone app](../guides/phone-app.md#notifications) |
 | Meshtastic and MeshCore on Public | Reaches people on both networks. Heltec V4 only | ✅ | [Guide](../guides/meshtastic-and-meshcore.md) |
