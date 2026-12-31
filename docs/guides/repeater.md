@@ -90,7 +90,7 @@ Radio network** and add it to the team as a member, or choose Open mode.
 | --- | --- |
 | The page says to update the radio | Install the newest firmware. See [Flashing firmware](flashing-firmware.md) |
 | Messages don't get through it | Check that every radio has the same **Range** and the same network: Open mode, or the same team |
-| **Check** gets no answer | Move closer. If it stays quiet nearby, check its power and antenna |
+| **Check** gets no answer | Move closer. If it stays quiet nearby, check its power and antenna, and that nobody turned it off as a repeater |
 | **Check** says it isn't set as a repeater | You may have picked another radio, or someone turned it off. Connect to it and turn it on |
 | Its battery is low | Give it a bigger solar panel or battery, or a wall plug |
 | A message to the repeater wasn't delivered | That is normal. Nobody reads messages sent to it |

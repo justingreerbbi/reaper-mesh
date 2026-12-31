@@ -159,7 +159,8 @@ try {
           bench.status(a, toRepeater)?.state ?? '',
         ),
       'message to the repeater',
-      150000,
+      // On Long range a radio keeps trying for up to 180 seconds.
+      200000,
     );
     pass(
       'a message to the repeater is not confirmed',
@@ -174,6 +175,12 @@ try {
       'its settings came back changed',
     );
     pass('turned off, settings back', true, {});
+    // An ordinary radio answers strangers only while it replies to discovery (D77).
+    const ordinary = repeater.connection.sync.config!;
+    await bench.save(repeater, {
+      ...ordinary,
+      discovery: { ...ordinary.discovery!, respond: true },
+    });
     const plain = await check(a, id(repeater));
     pass("Check on a radio that isn't one", plain.state === 'plain', { state: plain.state });
     await bench.refillBudgets();
