@@ -765,7 +765,7 @@ What it costs: in Open mode a stranger nearby can tell for up to 15 minutes that
 are. Not chosen: hiding that too, with a public-key operation in every relay, which is slow on these boards and makes each
 answer longer. Also not chosen: no routes in Open mode, which is where most radios are.
 
-It has only run in simulation, and new radio features were meant to wait for field tests ([D37](#d37-field-qualification-before-new-portal-features)).
+It was adopted on simulation alone, and new radio features were meant to wait for field tests ([D37](#d37-field-qualification-before-new-portal-features)).
 Details: [Learned routes](../reference/radio-protocol.md#learned-routes).
 
 ### D86. Seeing the route
@@ -784,7 +784,7 @@ details are Claude's choices.
 - **Breaking only when used.** With it off, every frame is the same as in `v0.15.0`. A `v0.15.0` radio drops a message that asks.
 
 Not chosen: showing the strength of each hop, which costs more time on air and tells a listener more. Also not chosen: a trace without a
-message, which would let anyone make a network answer. Simulated only, like D85.
+message, which would let anyone make a network answer. Like D85, it has never run through a real relay.
 Details: [Showing the route](../reference/radio-protocol.md#showing-the-route).
 
 ### D74. Encryption assumes a new system

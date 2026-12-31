@@ -45,7 +45,8 @@ The next ones go only through the radios they need. That leaves more room on the
 - A route is learned again after 15 minutes, because people move.
 - Public and private channels always go through every radio.
 
-Every radio needs firmware `v0.15.0` or newer. This has been tested in simulation, not yet between real radios.
+Every radio needs firmware `v0.15.0` or newer. This has been tested in simulation and between two real radios on a desk, not yet
+through a real relay.
 
 ### See the route a message took
 
@@ -64,7 +65,8 @@ You can see the name of each radio that passed on a private message. This is off
 - **Every radio needs firmware `v0.16.0`**, theirs and the ones between you. Older radios drop messages that ask for their route.
 - It tells people nearby a little more. [What that is](security.md#what-strangers-can-see)
 
-This has been tested in simulation, not yet between real radios.
+This has been tested in simulation and between two real radios on a desk, not yet
+through a real relay.
 
 ## Measure it
 

@@ -113,7 +113,7 @@
           "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "All three do this for private messages only. Reaper Mesh has only done it in simulation, not yet between real radios."
+          "note": "All three do this for private messages only. Reaper Mesh has only done it through a relay in simulation, not yet with real radios."
         },
         {
           "feature": "Special mode for fixed repeaters",
@@ -127,7 +127,7 @@
           "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "Reaper Mesh does this for private messages, once you turn it on, and has only done it in simulation. Meshtastic has traceroute, and MeshCore has path tracing. Those can also test a route without a message."
+          "note": "Reaper Mesh does this for private messages, once you turn it on, and has only shown a relay in simulation. Meshtastic has traceroute, and MeshCore has path tracing. Those can also test a route without a message."
         },
         {
           "feature": "Tools to test your range",

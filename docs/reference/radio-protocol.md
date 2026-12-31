@@ -292,7 +292,8 @@ On Long range only 41 of 240 messages followed a route. Its frames are so long t
 in a network this full. In a network like the Fast ones, where every message asked, 83 of 99 that arrived showed their route. Each was
 a way that those radios could have taken.
 
-These are simulations, not radio evidence. No learned route has been used between real radios.
+These are simulations, not radio evidence. Between real radios, only a straight route on a desk has been used, never one through a relay
+([Status](../overview/status.md)).
 
 ### Recorded frames
 

@@ -50,9 +50,9 @@ Checked on December 30, 2026, for Reaper Mesh 0.16.0, Meshtastic 2.8.4 and MeshC
 | --- | :---: | :---: | :---: | --- |
 | **Passes messages on through other radios** | ✅ | ✅ | ✅ | Reaper Mesh has only done this with three radios on a desk. The other two run in large networks. |
 | **More than 7 hops** | ❌ | ❌ | ✅ | Reaper Mesh uses 3, with no setting for it. Meshtastic allows up to 7, and MeshCore up to 64. |
-| **Learns the best route** | ✅ | ✅ | ✅ | All three do this for private messages only. Reaper Mesh has only done it in simulation, not yet between real radios. |
+| **Learns the best route** | ✅ | ✅ | ✅ | All three do this for private messages only. Reaper Mesh has only done it through a relay in simulation, not yet with real radios. |
 | **Special mode for fixed repeaters** | ❌ | ✅ | ✅ | In Reaper Mesh, relaying is one switch and works the same on every radio. |
-| **See the route a message takes** | ✅ | ✅ | ✅ | Reaper Mesh does this for private messages, once you turn it on, and has only done it in simulation. Meshtastic has traceroute, and MeshCore has path tracing. Those can also test a route without a message. |
+| **See the route a message takes** | ✅ | ✅ | ✅ | Reaper Mesh does this for private messages, once you turn it on, and has only shown a relay in simulation. Meshtastic has traceroute, and MeshCore has path tracing. Those can also test a route without a message. |
 | **Tools to test your range** | ✅ | ✅ | ✅ | Reaper Mesh has a field test with a map. Meshtastic has a range test. MeshCore has pings and traces. |
 | **More than two range settings** | ❌ | ✅ | ✅ | Reaper Mesh has Long range and Fast. The others have many presets and custom settings. |
 | **Works outside the US** | ❌ | ✅ | ✅ | Reaper Mesh only supports the US 915 MHz band. |
