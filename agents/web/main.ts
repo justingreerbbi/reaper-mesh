@@ -51,7 +51,9 @@ import { initDevice, renderDevice } from './device-ui.ts';
 import { currentPage, currentView, initNavigation, openPage, setView } from './nav.ts';
 import { PlaceKeeper } from './place.ts';
 import { hydrateIcons, syncSegmented } from './ui.ts';
+import { keepAppOffline } from './offline-app.ts';
 
+keepAppOffline();
 applyTheme();
 hydrateIcons();
 setRenderer(renderApp);
