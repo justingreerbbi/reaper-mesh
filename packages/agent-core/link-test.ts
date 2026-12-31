@@ -35,7 +35,8 @@ export class LinkTests {
   waitMs(now: number) {
     return Math.max(0, this.#readyAt - now);
   }
-  start(context: Context, destination: string, now: number): Request {
+  /** `detail` asks a repeater how it is doing. Only firmware with repeaters answers it (D90). */
+  start(context: Context, destination: string, now: number, detail = false): Request {
     if (this.active) throw new Error('A link test is already running');
     if (this.waitMs(now)) throw new Error('The board needs a pause between link tests');
     if (this.#counter >= 0xffffffff) throw new Error('link test counter exhausted');
@@ -44,7 +45,14 @@ export class LinkTests {
     this.#context = context;
     this.#pollAt = now + POLL_MS;
     this.#until = now + GIVE_UP_MS;
-    return { type: 'linkTest', boot: context.boot, id, action: 1, destination };
+    return {
+      type: 'linkTest',
+      boot: context.boot,
+      id,
+      action: 1,
+      destination,
+      ...(detail ? { detail: 1 } : {}),
+    };
   }
   tick(now: number, context?: Context): Request | undefined {
     const current = this.#context;

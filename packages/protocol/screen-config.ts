@@ -30,6 +30,15 @@ export function readOtherNetworks(value: { otherNetworks?: number }): boolean | 
     throw new Error('invalid other networks setting');
   return value.otherNetworks === 1;
 }
+/** One switch that makes the board a repeater (D90). Omitting the field keeps the device's value. */
+export function repeaterFields(value?: boolean) {
+  return value === undefined ? {} : { repeater: Number(value) };
+}
+export function readRepeater(value: { repeater?: number }): boolean | undefined {
+  if (value.repeater === undefined) return;
+  if (value.repeater !== 0 && value.repeater !== 1) throw new Error('invalid repeater setting');
+  return value.repeater === 1;
+}
 export function readScreen(value: {
   screenTimeout?: number;
   screenWake?: number;

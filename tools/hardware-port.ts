@@ -100,5 +100,5 @@ async function attach(child: ChildProcessWithoutNullStreams, label: string, read
     await adapter.disconnect();
     throw error;
   }
-  return { adapter, connection };
+  return { adapter, connection, now };
 }

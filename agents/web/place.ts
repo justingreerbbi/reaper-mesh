@@ -15,6 +15,7 @@ export const PAGES = [
   'private-key',
   'location',
   'bluetooth',
+  'repeater',
   'field-test',
   'diagnostics',
   'plugins',

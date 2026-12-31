@@ -8,6 +8,7 @@ const hex = (text: string) =>
   Array.from(new TextEncoder().encode(text), byte => byte.toString(16).padStart(2, '0')).join('');
 const fixed = (degrees: number, limit: number) => Math.round((degrees + limit) * 1e7);
 
+const REPEATER_NODE = 'node-00000000bb03c05d';
 export const FIELD_DEVICE_ID = 'node-00000000a1b2c3d4';
 
 /**
@@ -91,6 +92,7 @@ export class FieldDevice {
     screenTimeout: 60,
     screenWake: 1,
     ledEnabled: 0,
+    repeater: 0,
   };
   nodes: Node[] = [
     {
@@ -112,7 +114,7 @@ export class FieldDevice {
       longitude: fixed(-105.0121, 180),
     },
     {
-      node: 'node-00000000bb03c05d',
+      node: REPEATER_NODE,
       peerBoot: 'c3000000000000000000000000000001',
       peerSequence: 2,
       name: 'Relay Ridge',
@@ -127,7 +129,7 @@ export class FieldDevice {
   #tx = 12;
   #rx = 48;
   #discovery: string | undefined;
-  #linkTest: { id: string; state: string } | undefined;
+  #linkTest: { id: string; state: string; health?: Record<string, number> } | undefined;
   #linkTests = 0;
   #pairingOpenedAt = 0;
   network = new SimulatedNetwork();
@@ -291,7 +293,7 @@ export class FieldDevice {
           // Every feature through Bluetooth pairing, or only the read-only minimum.
           features: this.readOnly
             ? 2
-            : 32767 | 65536 | 131072 | 262144 | 524288 | 2097152 | 4194304 | 8388608,
+            : 32767 | 65536 | 131072 | 262144 | 524288 | 2097152 | 4194304 | 8388608 | 16777216,
           maxPayload: 2048,
           receiptCapacity: 32,
           ownerCapacity: 8,
@@ -352,7 +354,10 @@ export class FieldDevice {
           boot,
           request: message.request,
           state: this.config.radioMode === 'off' ? 'off' : 'ready',
-          reason: this.config.radioMode === 'off' ? 'disabled' : (this.network.reason ?? 'ready'),
+          reason:
+            this.config.radioMode === 'off'
+              ? 'disabled'
+              : (this.network.reason ?? (this.config.repeater ? 'repeater' : 'ready')),
           probe: 1,
           transmitted: this.#tx,
           received: this.#rx,
@@ -361,6 +366,9 @@ export class FieldDevice {
           stackFree: 2912,
           lastRssi: 104,
           lastSnr: 150,
+          ...(this.config.repeater
+            ? { uptime: 3900, forwarded: 27, batteryPercent: 91, batteryMv: 4080 }
+            : {}),
         });
         return;
       case 'inboxQuery':
@@ -484,13 +492,20 @@ export class FieldDevice {
     const base = { type: 'linkTestStatus', boot: this.boot, id: message.id, waitMs: 0 };
     if (message.action === 1 && this.#linkTest?.id !== message.id) {
       const reason =
-        this.config.radioMode !== 'mesh'
+        this.config.radioMode !== 'mesh' && !this.config.repeater
           ? 'blocked'
           : this.nodes.some(node => node.node === message.destination)
             ? undefined
             : 'invalid-destination';
       if (reason) return send({ ...base, state: 'rejected', reason });
-      const test = { id: message.id, state: 'queued' };
+      const test = {
+        id: message.id,
+        state: 'queued',
+        // One of the made-up nodes is a repeater, and says how it is when asked.
+        ...(message.detail === 1 && message.destination === REPEATER_NODE
+          ? { health: { uptime: 1036800, forwarded: 4182, batteryPercent: 76, batteryMv: 3940 } }
+          : {}),
+      };
       const lost = ++this.#linkTests % 8 === 0;
       this.#linkTest = test;
       this.#tx++;
@@ -510,6 +525,7 @@ export class FieldDevice {
             heardSnr: 108 + (this.#linkTests % 7),
             replyRssi: 95 - (this.#linkTests % 4),
             replySnr: 112 + (this.#linkTests % 6),
+            ...(this.#linkTest?.health ?? {}),
           }
         : {}),
     });

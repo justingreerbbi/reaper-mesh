@@ -35,9 +35,13 @@ enum class PacketKind : std::uint8_t {
 };
 // A link test is one version byte. Its answer is the version, the test's boot counter and sequence
 // (4 bytes each), the RSSI and SNR it was heard at, and the seconds until the next answer (D66).
-inline constexpr std::size_t kLinkTestBytes = 1, kLinkReplyBytes = 12,
+// Version 2 also asks how a repeater is, and its answer adds the battery's percent (255 if unknown)
+// and voltage (in 20 mV, 0 if unknown), and the seconds and frames passed on since it started (4
+// bytes each) (D90). Other radios answer it with version 1.
+inline constexpr std::size_t kLinkTestBytes = 1, kLinkReplyBytes = 12, kLinkReportBytes = 22,
                              // The longer of the open and hidden forms, for airtime.
-    kLinkTestFrameBytes = 65, kLinkReplyFrameBytes = kMinPacketBytes + kLinkReplyBytes;
+    kLinkTestFrameBytes = 65, kLinkReplyFrameBytes = kMinPacketBytes + kLinkReplyBytes,
+                             kLinkReportFrameBytes = kMinPacketBytes + kLinkReportBytes;
 struct MessageKey {
   std::uint64_t origin = 0;
   std::uint32_t boot = 0;  // Persisted counter; a new value after every reboot.

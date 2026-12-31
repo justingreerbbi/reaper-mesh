@@ -508,6 +508,8 @@ Received Mesh::receive(const std::uint8_t* bytes, std::size_t size, std::uint64_
   }
   if (p.key.origin != node_ && old_message(p))
     return Received::Dropped;
+  if (repeater_)
+    return p.destination == node_ || p.key.origin == node_ ? Received::Dropped : relayed();
   if (p.kind == PacketKind::Data && p.key.origin != node_)
     hear(p, now);
   // Channel membership decides delivery, not relaying: channel content is end-to-end encrypted.
@@ -695,8 +697,11 @@ void Mesh::complete_tx(bool success, std::uint64_t now) {
   const auto index = flight_index_;
   in_flight_ = false;
   flight_index_ = -1;
-  if (index < 0)
+  if (index < 0) {
+    if (success && forwarded_ != 0xffffffff)
+      ++forwarded_;
     return;
+  }
   auto& r = out_[index];
   if (terminal(r))
     return;

@@ -110,6 +110,7 @@ export type GuideCard = Readonly<{
 export type GuideRadio = Readonly<{
   region: string;
   label: string;
+  repeater?: boolean;
   radio?: Readonly<{ mode: string }>;
   discovery?: Readonly<{ respond: boolean }>;
 }>;
@@ -148,7 +149,8 @@ export function guideCard(
   config: GuideRadio | undefined,
   options: { networkUnset: boolean; bluetooth: boolean },
 ): GuideCard | undefined {
-  if (state.stage !== 'active' || !config) return undefined;
+  // A repeater can't send the first message these steps lead to.
+  if (state.stage !== 'active' || !config || config.repeater) return undefined;
   const passed = (part: GuidePart) => !!state.passed?.includes(part);
   const setup = (id: string, text: string, ...actions: [GuideAction, string][]) =>
     card(id, 2, 'Set up', text, ...actions);

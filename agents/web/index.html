@@ -821,6 +821,13 @@
                 ></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
+              <button class="setting-row" data-page-target="repeater" type="button">
+                <span class="setting-icon"><i data-icon="radio-tower"></i></span>
+                <span class="setting-text"
+                  ><span>Use as a repeater</span><small id="row-repeater" class="muted"></small
+                ></span>
+                <i data-icon="chevron-right" class="faint"></i>
+              </button>
               <button class="setting-row" data-page-target="bluetooth" type="button">
                 <span class="setting-icon"><i data-icon="bluetooth"></i></span>
                 <span class="setting-text"
@@ -888,6 +895,7 @@
             <div class="page-body">
               <p id="write-reason" class="notice" data-tone="warn" role="status" hidden></p>
               <p id="capability-note" class="notice" data-tone="warn" hidden></p>
+              <p id="general-repeater" class="notice" data-tone="warn" hidden></p>
               <form id="configuration" class="settings-form">
                 <div
                   id="section-identity"
@@ -1700,6 +1708,92 @@
                   <button id="pairing-browser" type="button">Pair this browser</button>
                 </div>
                 <small id="pairing-browser-status" class="muted" role="status"></small>
+              </div>
+            </div>
+          </section>
+
+          <section class="device-page" data-page="repeater" hidden>
+            <header class="page-head">
+              <button class="round" data-page-back type="button" aria-label="Back">
+                <i data-icon="chevron-left"></i>
+              </button>
+              <h1 class="grow">Repeater</h1>
+            </header>
+            <div class="page-body">
+              <p id="repeater-support" class="notice" data-tone="warn" hidden></p>
+              <p id="repeater-error" class="notice" data-tone="bad" role="alert" hidden></p>
+              <form id="repeater-form" class="settings-form">
+                <div id="repeater-setup" class="card field-card">
+                  <h2>Use this radio as a repeater</h2>
+                  <p id="repeater-intro"></p>
+                  <div class="field">
+                    <label for="repeater-name">Name</label>
+                    <small class="muted"
+                      >Say where it is, so people know it when they see it.</small
+                    >
+                    <input
+                      id="repeater-name"
+                      type="text"
+                      autocomplete="off"
+                      placeholder="Water tower"
+                      disabled
+                    />
+                  </div>
+                  <p id="repeater-name-problem" class="notice" data-tone="warn" hidden></p>
+                  <div id="repeater-for-field" class="field">
+                    <label for="repeater-for">Who it works for</label>
+                    <select id="repeater-for"></select>
+                  </div>
+                  <small id="repeater-for-note" class="muted"></small>
+                  <small id="repeater-range" class="muted"></small>
+                  <button
+                    id="repeater-range-change"
+                    class="compact"
+                    data-section-open="radio"
+                    type="button"
+                    hidden
+                  >
+                    Change range
+                  </button>
+                  <p id="repeater-region" class="notice" data-tone="warn" hidden></p>
+                  <p id="repeater-button" class="notice" data-tone="warn" hidden>
+                    First hold the radio's main button for 5 seconds. That allows this over
+                    Bluetooth for 2 minutes.
+                  </p>
+                  <button id="repeater-start" class="primary" type="submit" disabled>
+                    Use as a repeater
+                  </button>
+                  <small id="repeater-gives-up" class="muted"></small>
+                </div>
+              </form>
+              <div id="repeater-on" class="card field-card" hidden>
+                <div class="inline">
+                  <h2 id="repeater-title" class="grow"></h2>
+                  <span id="repeater-dot" class="status-dot" data-tone="muted"></span>
+                </div>
+                <p id="repeater-state" role="status"></p>
+                <dl id="repeater-facts" class="facts"></dl>
+                <p id="repeater-working" class="muted"></p>
+                <button id="repeater-stop" type="button">Stop using as a repeater</button>
+              </div>
+              <div class="card field-card">
+                <h2>Check a repeater</h2>
+                <p id="repeater-check-help" class="muted"></p>
+                <div id="repeater-check-row" class="field">
+                  <label for="repeater-target">Repeater</label>
+                  <div class="inline">
+                    <select id="repeater-target" class="grow"></select>
+                    <button id="repeater-check" type="button">Check</button>
+                  </div>
+                </div>
+                <p id="repeater-check-problem" class="notice" data-tone="warn" hidden></p>
+                <div id="repeater-result" class="field-stack" hidden>
+                  <div class="inline">
+                    <span id="repeater-result-dot" class="status-dot" data-tone="muted"></span>
+                    <span id="repeater-result-text" class="grow" role="status"></span>
+                  </div>
+                  <dl id="repeater-result-facts" class="facts"></dl>
+                </div>
               </div>
             </div>
           </section>

@@ -1,11 +1,14 @@
 #pragma once
 #include "reaper/configuration.hpp"
+#include "reaper/link_test.hpp"
 namespace reaper::device {
 struct RadioInfo {
   Text<64> state{}, reason{};
   bool probe = false;
   bool tx_boost = false;        // This board's radio has a transmit boost mode.
   bool other_networks = false;  // This board can use Meshtastic and MeshCore for Public (D75).
+  bool repeater = false;        // It is working as a repeater now, and `health` is kept (D90).
+  Health health{};              // The board fills in the battery.
   // The time an agent gave, in seconds since 1970, and when on this board's clock. Zero if none.
   std::uint32_t unix_time = 0;
   std::uint64_t unix_time_at = 0;

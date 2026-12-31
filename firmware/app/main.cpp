@@ -28,6 +28,7 @@
 #include "freertos/task.h"
 #include "esp_timer.h"
 #include "esp_system.h"
+#include "esp_task_wdt.h"
 #include <cstdio>
 #include <cstring>
 #include <new>
@@ -191,8 +192,18 @@ static void run(void*) {
   mesh.begin();
   ble.begin();
   std::int64_t next_display = 0;
+  std::uint64_t next_battery = 0;
+  // If this loop stops for 30 seconds, the board restarts, as the nRF52 boards do. A radio left
+  // somewhere on its own has nobody to press the button.
+  esp_task_wdt_config_t watchdog{};
+  watchdog.timeout_ms = 30000;
+  watchdog.trigger_panic = true;
+  if (esp_task_wdt_reconfigure(&watchdog) != ESP_OK)
+    esp_task_wdt_init(&watchdog);
+  esp_task_wdt_add(nullptr);
   std::array<std::uint8_t, 256> input{};
   for (;;) {
+    esp_task_wdt_reset();
     session.tick(static_cast<std::uint64_t>(esp_timer_get_time() / 1000));
     if (resets.due(static_cast<std::uint64_t>(esp_timer_get_time() / 1000))) {
       if (resets.action == d::ResetRequest::Action::NewId) {
@@ -235,7 +246,16 @@ static void run(void*) {
     d::Snapshot current{};
     const bool storage_ok = authority.snapshot(current);
     const auto mesh_now = static_cast<std::uint64_t>(esp_timer_get_time() / 1000);
+    // A repeater tells those who ask how its battery is, with the screen off too.
+    if (radio_info.repeater && mesh_now >= next_battery) {
+      next_battery = mesh_now + 60000;
+      const auto battery = power.read(mesh_now);
+      radio_info.health.percent = battery.percent;
+      radio_info.health.millivolts = battery.millivolts;
+    }
     mesh.tick(storage_ok ? &current : nullptr, mesh_now, links.attached(mesh_now));
+    if (mesh.restart_due(mesh_now, links.attached(mesh_now)))
+      esp_restart();
     radio_info.heap_free = esp_get_free_heap_size();
     radio_info.stack_free = uxTaskGetStackHighWaterMark(nullptr);  // ESP-IDF reports bytes.
     const auto now = esp_timer_get_time();
@@ -264,7 +284,8 @@ static void run(void*) {
     if (next_page)
       screen.input(reaper::ui::Input::NextPage, now_ms);
     if (storage_ok) {
-      screen.settings(current.settings.screen.timeout * 1000ull, current.settings.screen.wake);
+      screen.settings(current.settings.screen.timeout * 1000ull,
+                      d::effective(current.settings).screen.wake);
       led_enabled = current.settings.led;
     }
     screen.inbox(inbox.latest(), now_ms);
@@ -293,6 +314,8 @@ static void run(void*) {
         status.node = device_string;
         status.version = d::kDisplayVersion;
         status.radio = radio_state(radio_info);
+        status.repeater = radio_info.repeater;
+        status.forwarded = radio_info.health.forwarded;
         const auto battery = power.read(now_ms);
         status.battery = battery.percent;
         status.battery_mv = battery.millivolts;
@@ -324,9 +347,9 @@ static void run(void*) {
                                                              : "USB IDLE";
         status.storage_ok = healthy;
         status.revision = snapshot.revision;
-        status.mode = mode_name(snapshot.settings.radio.mode);
-        status.power_dbm =
-            MeshService::Driver::dbm(snapshot.settings.radio.level, snapshot.settings.radio.boost);
+        const auto working = d::effective(snapshot.settings).radio;
+        status.mode = mode_name(working.mode);
+        status.power_dbm = MeshService::Driver::dbm(working.level, working.boost);
         status.heap = radio_info.heap_free;
         status.stack = radio_info.stack_free;
         status.uptime_s = now_ms / 1000;

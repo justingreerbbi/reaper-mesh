@@ -220,7 +220,7 @@ int main(int argc, char** argv) {
     radio.settings.radio.relay = true;
     radio.settings.radio.channels = text<71>("Public|Camp|Team|||||");
     radio.settings.radio.channel_ids = {0, 1, 2};
-    CHECK(authority.apply(radio).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(radio).outcome == d::Outcome::Committed && store.data[2] == 11);
     CHECK(authority.apply(radio).outcome == d::Outcome::Committed && store.writes == 2);
     d::Configuration restarted(store, text<64>("boot-B"));
     CHECK(restarted.snapshot(snapshot) &&
@@ -246,7 +246,7 @@ int main(int argc, char** argv) {
     std::array<std::uint8_t, d::kMaxRecord> encoded{};
     std::size_t size = 0;
     CHECK(d::encode_record(snapshot, encoded.data(), encoded.size(), size) &&
-          size == d::kMaxRecord && encoded[2] == 10);
+          size == d::kMaxRecord && encoded[2] == 11);
     for (std::size_t n = 0; n < size; ++n) {
       d::Snapshot out{};
       CHECK(!d::decode_record(encoded.data(), n, out));
@@ -268,7 +268,7 @@ int main(int argc, char** argv) {
           sample.settings.radio.level = level;
           sample.settings.radio.boost = boost;
           sample.settings.radio.profile = profile;
-          CHECK(d::encode_record(sample, encoded.data(), encoded.size(), size) && encoded[2] == 10);
+          CHECK(d::encode_record(sample, encoded.data(), encoded.size(), size) && encoded[2] == 11);
           CHECK(d::decode_record(encoded.data(), size, loaded) &&
                 loaded.settings.radio.level == level && loaded.settings.radio.boost == boost &&
                 loaded.settings.radio.profile == profile);
@@ -328,7 +328,7 @@ int main(int argc, char** argv) {
       // Loading writes nothing, so a power cut cannot interrupt the change.
       CHECK(old.writes == 0 && old.data == bytes);
       // A label change keeps it on Long range. Choosing Fast afterwards is remembered.
-      CHECK(upgraded.apply(command(1, 7)).outcome == d::Outcome::Committed && old.data[2] == 10);
+      CHECK(upgraded.apply(command(1, 7)).outcome == d::Outcome::Committed && old.data[2] == 11);
       auto fast = command(2, 8);
       fast.has_radio = true;
       fast.settings.radio = now.radio;
@@ -379,7 +379,7 @@ int main(int argc, char** argv) {
     auto change = command();
     change.has_position = true;
     change.settings.position = {true, 1, 0, 3600000000U};
-    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 11);
     CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.writes == 1);
     auto reuse = change;
     reuse.settings.position.share = false;
@@ -405,7 +405,7 @@ int main(int argc, char** argv) {
     store.definite_failure = false;
     auto disable = command(4, 2);
     disable.has_position = true;
-    CHECK(authority.apply(disable).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(disable).outcome == d::Outcome::Committed && store.data[2] == 11);
     CHECK(authority.snapshot(snapshot) && !snapshot.settings.position.share);
     change = command(5, 3);
     change.has_position = true;
@@ -422,7 +422,7 @@ int main(int argc, char** argv) {
     auto change = command();
     change.has_discovery = true;
     change.settings.discovery = {true, true, 60};
-    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 11);
     d::Configuration reloaded(store, text<64>("boot-A"));
     CHECK(reloaded.snapshot(snapshot) && snapshot.settings.discovery.beacon &&
           snapshot.settings.discovery.respond);
@@ -439,7 +439,7 @@ int main(int argc, char** argv) {
     legacy.has_radio = true;
     legacy.settings.radio.channels = text<71>("Public|Camp||Team||||");
     legacy.settings.radio.channel_ids = {0, 1, 0, 3};
-    CHECK(authority.apply(legacy).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(legacy).outcome == d::Outcome::Committed && store.data[2] == 11);
     d::Configuration upgraded(store, text<64>("boot-B"));
     CHECK(upgraded.snapshot(snapshot) && snapshot.settings.radio.channel_ids[1] == 1 &&
           !snapshot.settings.radio.channel_ids[2] && snapshot.settings.radio.channel_ids[3] == 3);
@@ -448,7 +448,7 @@ int main(int argc, char** argv) {
     joined.has_radio = true;
     joined.settings.radio.channels = text<71>("Public|Camp|Ridge|Team||||");
     joined.settings.radio.channel_ids = {0, 1, 0x9c41e2a7, 3};
-    CHECK(authority.apply(joined).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(joined).outcome == d::Outcome::Committed && store.data[2] == 11);
     d::Configuration rebooted(store, text<64>("boot-C"));
     CHECK(rebooted.snapshot(snapshot) && snapshot.settings.radio.channel_ids[2] == 0x9c41e2a7);
     const auto members = d::channel_set(snapshot.settings.radio);
@@ -513,11 +513,11 @@ int main(int argc, char** argv) {
         "00000000|9C41E2A7|00000000|00000000|00000000|00000000|00000000|00000000");
     CHECK(!d::decode_command(message, parsed));
   } else if (scenario == "screen") {
-    CHECK(authority.apply(command()).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(command()).outcome == d::Outcome::Committed && store.data[2] == 11);
     auto change = command(2, 1);
     change.has_screen = true;
     change.settings.screen = {60, true};
-    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 11);
     d::Configuration rebooted(store, text<64>("boot-B"));
     CHECK(rebooted.snapshot(snapshot) && snapshot.settings.screen.timeout == 60 &&
           snapshot.settings.screen.wake &&
@@ -528,7 +528,7 @@ int main(int argc, char** argv) {
     other.has_position = other.has_discovery = true;
     other.settings.position = {true, 1, 900000000, 1800000000};
     other.settings.discovery = {true, false, 120};
-    CHECK(authority.apply(other).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(other).outcome == d::Outcome::Committed && store.data[2] == 11);
     d::Configuration reloaded(store, text<64>("boot-C"));
     CHECK(reloaded.snapshot(snapshot) && snapshot.settings.screen.timeout == 60 &&
           snapshot.settings.screen.wake && snapshot.settings.position.share &&
@@ -549,12 +549,12 @@ int main(int argc, char** argv) {
     auto reset = command(6, 5);
     reset.has_screen = true;
     reset.settings.screen = {30, false};
-    CHECK(authority.apply(reset).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(reset).outcome == d::Outcome::Committed && store.data[2] == 11);
     // An invalid stored wake flag fails closed.
     change = command(7, 6);
     change.has_screen = true;
     change.settings.screen = {300, true};
-    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(change).outcome == d::Outcome::Committed && store.data[2] == 11);
     auto corrupt = store;
     corrupt.data[corrupt.size - 38] = 2;
     const auto crc = p::crc32(corrupt.data.data(), corrupt.size - 4);
@@ -587,13 +587,13 @@ int main(int argc, char** argv) {
   } else if (scenario == "led") {
     // The LED defaults off.
     CHECK(authority.snapshot(snapshot) && !snapshot.settings.led);
-    CHECK(authority.apply(command()).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(command()).outcome == d::Outcome::Committed && store.data[2] == 11);
     d::Configuration earlier(store, text<64>("boot-E"));
     CHECK(earlier.snapshot(snapshot) && !snapshot.settings.led);
     auto turn_on = command(2, 1);
     turn_on.has_led = true;
     turn_on.settings.led = true;
-    CHECK(authority.apply(turn_on).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(turn_on).outcome == d::Outcome::Committed && store.data[2] == 11);
     d::Configuration rebooted(store, text<64>("boot-B"));
     CHECK(rebooted.snapshot(snapshot) && snapshot.settings.led &&
           snapshot.settings.screen.timeout == 30 &&
@@ -609,7 +609,7 @@ int main(int argc, char** argv) {
     other.settings.radio.level = reaper::mesh::TxLevel::High;
     other.settings.radio.channels = text<71>("Public|Camp||||||");
     other.settings.radio.channel_ids = {0, 0x9c41e2a7, 0, 0, 0, 0, 0, 0};
-    CHECK(authority.apply(other).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(other).outcome == d::Outcome::Committed && store.data[2] == 11);
     d::Configuration reloaded(store, text<64>("boot-C"));
     CHECK(reloaded.snapshot(snapshot) && snapshot.settings.led &&
           snapshot.settings.screen.timeout == 60 && snapshot.settings.screen.wake &&
@@ -618,7 +618,7 @@ int main(int argc, char** argv) {
           snapshot.settings.radio.channel_ids[1] == 0x9c41e2a7);
     // An invalid stored flag fails closed.
     auto corrupt = store;
-    corrupt.data[corrupt.size - 5] = 4;
+    corrupt.data[corrupt.size - 5] = 8;
     const auto crc = p::crc32(corrupt.data.data(), corrupt.size - 4);
     for (unsigned i = 0; i < 4; ++i)
       corrupt.data[corrupt.size - 4 + i] = static_cast<std::uint8_t>(crc >> (8 * i));
@@ -626,7 +626,7 @@ int main(int argc, char** argv) {
     // Turning it back off is stored too.
     auto off = command(4, 3, "off");
     off.has_led = off.has_screen = off.has_position = off.has_discovery = off.has_radio = true;
-    CHECK(authority.apply(off).outcome == d::Outcome::Committed && store.data[2] == 10);
+    CHECK(authority.apply(off).outcome == d::Outcome::Committed && store.data[2] == 11);
     d::Configuration restored(store, text<64>("boot-D"));
     CHECK(restored.snapshot(snapshot) && !snapshot.settings.led);
     // A framed command accepts only 0 or 1, and a repeat must match the original request.
@@ -653,6 +653,51 @@ int main(int argc, char** argv) {
     repeat.has_led = false;
     CHECK(authority.apply(repeat).outcome == d::Outcome::Rejected);
     CHECK(authority.apply(parsed).outcome == d::Outcome::Committed);
+  } else if (scenario == "repeater") {
+    // One switch decides how the radio works, and turning it off brings its own settings back.
+    CHECK(authority.snapshot(snapshot) && !snapshot.settings.repeater);
+    auto own = command();
+    own.has_radio = own.has_discovery = own.has_position = own.has_screen = true;
+    own.has_other_networks = true;
+    own.settings.radio.mode = d::RadioMode::Receive;
+    own.settings.radio.level = reaper::mesh::TxLevel::Low;
+    own.settings.radio.boost = true;
+    own.settings.radio.profile = reaper::mesh::kFastProfile;
+    own.settings.discovery = {true, false, 120};
+    own.settings.position = {true, 1, 900000000, 1800000000};
+    own.settings.screen = {60, true};
+    own.settings.other_networks = true;
+    CHECK(authority.apply(own).outcome == d::Outcome::Committed && authority.snapshot(snapshot));
+    CHECK(d::effective(snapshot.settings).radio.mode == d::RadioMode::Receive);
+    auto turn_on = command(2, 1, "Ridge");
+    turn_on.has_repeater = turn_on.settings.repeater = true;
+    CHECK(authority.apply(turn_on).outcome == d::Outcome::Committed);
+    auto repeat = turn_on;
+    repeat.has_repeater = false;
+    CHECK(authority.apply(repeat).outcome == d::Outcome::Rejected);
+    // It is still one after losing power.
+    d::Configuration rebooted(store, text<64>("boot-B"));
+    CHECK(rebooted.snapshot(snapshot) && snapshot.settings.repeater);
+    CHECK(snapshot.settings.radio.level == reaper::mesh::TxLevel::Low &&
+          snapshot.settings.discovery.beacon && snapshot.settings.position.share);
+    const auto working = d::effective(snapshot.settings);
+    CHECK(working.radio.mode == d::RadioMode::Mesh && working.radio.relay && !working.radio.boost &&
+          working.radio.level == reaper::mesh::TxLevel::High &&
+          working.radio.profile == reaper::mesh::kFastProfile);
+    CHECK(!working.discovery.beacon && working.discovery.respond && !working.position.share &&
+          !working.other_networks && !working.screen.wake && working.screen.timeout == 60);
+    auto off = command(3, 2, "Ridge");
+    off.has_repeater = true;
+    CHECK(authority.apply(off).outcome == d::Outcome::Committed && authority.snapshot(snapshot));
+    CHECK(!snapshot.settings.repeater &&
+          d::effective(snapshot.settings).radio.mode == d::RadioMode::Receive &&
+          d::effective(snapshot.settings).other_networks);
+    // A region the radio can't use turns it off, like the radio itself.
+    auto elsewhere = command(4, 3, "Ridge");
+    elsewhere.has_repeater = elsewhere.settings.repeater = true;
+    elsewhere.settings.region = d::Region::Unset;
+    CHECK(authority.apply(elsewhere).outcome == d::Outcome::Committed &&
+          authority.snapshot(snapshot) && !snapshot.settings.repeater);
   } else if (scenario == "networks") {
     // Other networks are off by default, and only a write that names the switch changes it.
     CHECK(authority.snapshot(snapshot) && !snapshot.settings.other_networks);
@@ -680,7 +725,11 @@ int main(int argc, char** argv) {
       return d::decode_record(copy.data.data(), copy.size, snapshot);
     };
     CHECK(as_version(9, 1) && snapshot.settings.led && !snapshot.settings.other_networks);
-    CHECK(!as_version(9, 2) && as_version(10, 3) && !as_version(10, 4) && !as_version(11, 0));
+    CHECK(!as_version(9, 2) && as_version(10, 3) && !as_version(10, 4));
+    // Record 11 added the repeater switch.
+    CHECK(as_version(10, 3) && !snapshot.settings.repeater);
+    CHECK(as_version(11, 4) && snapshot.settings.repeater && !as_version(11, 8) &&
+          !as_version(12, 0));
     p::Message message{};
     message.type = p::MessageType::Configure;
     const auto set = [](p::FieldValue& field, const std::string& value) {

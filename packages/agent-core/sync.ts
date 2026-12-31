@@ -12,6 +12,7 @@ export type Config = Readonly<{
   screen?: ScreenConfig;
   led?: boolean;
   otherNetworks?: boolean;
+  repeater?: boolean;
 }>;
 export type Event = Readonly<{
   session: number;

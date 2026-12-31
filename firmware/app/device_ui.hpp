@@ -110,6 +110,8 @@ struct Status {
   int battery_mv = 0;        // Voltage-only board: -1 unavailable, positive measured mV.
   unsigned reset_reason = 0;
   const char* radio = "OFF";  // RX, TX, OFF or FAULT
+  bool repeater = false;      // The main page says so, and counts what it passed on.
+  std::uint32_t forwarded = 0;
   std::uint32_t rx = 0, tx = 0, nodes = 0;
   std::uint32_t unread = 0;  // filled in by render() from the Screen
   int battery = -1;          // percent from a hardware measurement; negative when unknown

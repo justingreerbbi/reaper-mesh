@@ -22,17 +22,29 @@ export class Bench {
   readonly failures: string[] = [];
   readonly #radio = new Map<Board, Config>();
 
-  /** Opens END_A, RELAY and END_C, and checks each runs the build its role needs. */
-  async open(python: string, ports: string[]) {
+  /**
+   * Opens END_A, RELAY and END_C, and checks each runs the build its role needs. With `isolated`
+   * false the ends run normal firmware and also hear each other. `ready` runs before the settings
+   * to put back are noted.
+   */
+  async open(
+    python: string,
+    ports: string[],
+    {
+      isolated = true,
+      ready,
+    }: { isolated?: boolean; ready?: (board: Board) => Promise<void> } = {},
+  ) {
     if (ports.length !== 3 || new Set(ports).size !== 3) throw new Error('need three ports');
     for (const port of ports) this.boards.push(await openBoard(python, port));
     const [a, relay, c] = this.boards;
-    assert.match(this.firmware(a), /-relay-test$/, 'end A must run the relay test build');
-    assert.match(this.firmware(c), /-relay-test$/, 'end C must run the relay test build');
+    assert.equal(/-relay-test$/.test(this.firmware(a)), isolated, 'end A runs the wrong build');
+    assert.equal(/-relay-test$/.test(this.firmware(c)), isolated, 'end C runs the wrong build');
     assert.doesNotMatch(this.firmware(relay), /-relay-test$/, 'the relay must run normal firmware');
     assert.equal(new Set(this.boards.map(board => board.connection.device)).size, 3);
     for (const board of this.boards) {
       await this.waitFor(() => !!board.connection.network, 'network status', 10000);
+      await ready?.(board);
       const config = board.connection.sync.config!;
       assert.equal(config.region, 'US');
       assert.ok(config.radio);

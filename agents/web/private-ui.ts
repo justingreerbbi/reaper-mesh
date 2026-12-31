@@ -65,6 +65,7 @@ import {
 } from './private-words.ts';
 import { openReceived } from './outgoing.ts';
 import { readDevices } from './remembered-devices.ts';
+import { knownRepeaters } from './repeater-ui.ts';
 import { ROUTES_HELP, ROUTES_OLD_RADIO, ROUTES_TITLE } from './route-words.ts';
 import { isDirect } from './send-rules.ts';
 import { hmacSha256 } from './team.ts';
@@ -91,7 +92,10 @@ export const personName = (node: string) =>
 export function routeNames(message: Outgoing) {
   const { pathKey, path } = message;
   if (!pathKey) return undefined;
-  const own = mode.value === 'demo' ? [] : readDevices(localStorage);
+  const own = [
+    ...(mode.value === 'demo' ? [] : readDevices(localStorage)),
+    ...knownRepeaters().map(row => ({ id: row.node, label: row.name })),
+  ];
   const ends = [message.device, message.destination].map(canonicalNode);
   const known = [...nodeCache.nodes.map(row => row.node), ...own.map(row => row.id)].filter(
     node => !ends.includes(canonicalNode(node)),

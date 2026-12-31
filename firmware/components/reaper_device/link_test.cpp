@@ -19,7 +19,9 @@ bool same(const Text<75>& a, const Text<75>& b) {
 std::uint32_t LinkTest::answer_timeout() const {
   const auto& radio = mesh::radio_profile(profile_);
   return 2 * mesh::airtime_ms(mesh::kMaxPacketBytes, radio) +
-         mesh::airtime_ms(mesh::kLinkReplyFrameBytes, radio) + 1000;
+         mesh::airtime_ms(detail_ ? mesh::kLinkReportFrameBytes : mesh::kLinkReplyFrameBytes,
+                          radio) +
+         1000;
 }
 std::uint32_t LinkTest::wait(std::uint64_t now) const {
   const std::uint64_t spacing = next_ > now ? next_ - now : 0;
@@ -52,7 +54,7 @@ void LinkTest::policy(bool may_transmit, std::uint8_t profile, const Airtime& ai
     owed_ = false;
 }
 LinkTestResult LinkTest::request(const Text<75>& id, bool start, std::uint64_t destination,
-                                 std::uint64_t now) {
+                                 std::uint64_t now, bool detail) {
   if (state_ != State::None && same(id, id_)) {
     static constexpr const char* kNames[] = {"unknown",  "queued", "sent",
                                              "answered", "lost",   "failed"};
@@ -61,6 +63,8 @@ LinkTestResult LinkTest::request(const Text<75>& id, bool start, std::uint64_t d
       result.round_trip_ms = round_trip_;
       result.heard = heard_;
       result.reply = reply_;
+      result.detailed = detailed_;
+      result.health = theirs_;
     }
     return result;
   }
@@ -79,6 +83,9 @@ LinkTestResult LinkTest::request(const Text<75>& id, bool start, std::uint64_t d
   state_ = State::Queued;
   reason_ = nullptr;
   destination_ = destination;
+  detail_ = detail;
+  detailed_ = false;
+  theirs_ = {};
   ++sequence_;
   deadline_ = now + mesh::radio_timing(profile_).test_interval_ms;
   next_ = deadline_;
@@ -96,6 +103,12 @@ bool LinkTest::receive(const mesh::Packet& packet, const mesh::Signal& signal, s
     round_trip_ = static_cast<std::uint32_t>(now - sent_);
     heard_ = {packet.bytes[9], packet.bytes[10]};
     reply_ = signal;
+    if (packet.bytes[0] == 2) {
+      detailed_ = true;
+      const auto* extra = packet.bytes.data() + mesh::kLinkReplyBytes;
+      theirs_ = {read32(extra + 2), read32(extra + 6), extra[0] > 100 ? -1 : extra[0],
+                 extra[1] * 20};
+    }
     next_ = std::max(next_, now + std::uint64_t(packet.bytes[11]) * 1000);
     return true;
   }
@@ -131,6 +144,15 @@ bool LinkTest::receive(const mesh::Packet& packet, const mesh::Signal& signal, s
   write32(answer_.bytes.data() + 5, packet.key.sequence);
   answer_.bytes[9] = signal.rssi;
   answer_.bytes[10] = signal.snr;
+  if (packet.bytes[0] == 2 && health_) {
+    answer_.bytes[0] = 2;
+    answer_.size = answer_.total = mesh::kLinkReportBytes;
+    auto* extra = answer_.bytes.data() + mesh::kLinkReplyBytes;
+    extra[0] = health_->percent < 0 || health_->percent > 100 ? 255 : health_->percent;
+    extra[1] = health_->millivolts <= 0 ? 0 : std::min(health_->millivolts / 20, 255);
+    write32(extra + 2, health_->uptime_s);
+    write32(extra + 6, health_->forwarded);
+  }
   answer_until_ =
       now + 2 * mesh::airtime_ms(mesh::kMaxPacketBytes, mesh::radio_profile(profile_)) + 500;
   owed_ = true;
@@ -157,10 +179,12 @@ bool LinkTest::next_tx(std::uint64_t now, mesh::Packet& out, const mesh::Address
   out.kind = mesh::PacketKind::LinkTest;
   out.key = {node_, boot_, sequence_};
   out.destination = destination_;
-  out.hidden = hidden_ = known && known->has_peer(destination_);
+  // Asking a repeater goes in the open. After a restart it holds nobody's address key, and it has
+  // no app to give it one.
+  out.hidden = hidden_ = !detail_ && known && known->has_peer(destination_);
   out.count = 1;
   out.size = out.total = 1;
-  out.bytes[0] = 1;
+  out.bytes[0] = detail_ ? 2 : 1;
   flight_ = Flight::Test;
   flight_deadline_ = deadline_;
   return true;

@@ -2,6 +2,8 @@ import { positionFields, readPosition, validPosition } from '../protocol/positio
 import {
   ledFields,
   otherNetworksFields,
+  repeaterFields,
+  readRepeater,
   readOtherNetworks,
   readLed,
   readScreen,
@@ -336,7 +338,7 @@ export class Connection {
     return !!((this.capabilities?.features ?? 0) & 524288);
   }
   /** Sends one test to one node. Results appear in `linkTests.last`. */
-  startLinkTest(destination: string, now: number) {
+  startLinkTest(destination: string, now: number, detail = false) {
     this.#time(now);
     this.sync.mutationContext();
     if (this.#expired(now) || this.writeBlockReason || !this.supportsLinkTests)
@@ -345,9 +347,14 @@ export class Connection {
       { device: this.device!, boot: this.sync.boot!, session: this.sync.session },
       destination,
       now,
+      detail && this.supportsRepeater,
     );
     this.#send({ ...packet, link: this.#link });
     return packet.id;
+  }
+  /** The board can be set as a repeater, and can ask another repeater how it is doing (D90). */
+  get supportsRepeater() {
+    return this.supportsLinkTests && !!(this.capabilities!.features & 16777216);
   }
   get supportsScreen() {
     return this.capabilities?.screenVersion === 1 && !!(this.capabilities.features & 512);
@@ -487,6 +494,13 @@ export class Connection {
       (!this.supportsOtherNetworks || typeof config.otherNetworks !== 'boolean')
     )
       throw new Error('unsupported or invalid other networks setting');
+    if (
+      config.repeater !== undefined &&
+      (!this.supportsRepeater ||
+        typeof config.repeater !== 'boolean' ||
+        (config.repeater && config.region !== 'US'))
+    )
+      throw new Error('unsupported or invalid repeater setting');
     if (config.discovery && (!this.supportsDiscovery || !validDiscovery(config.discovery)))
       throw new Error('unsupported or invalid discovery settings');
     if (config.radio && (this.radioBlockReason || !validRadio(config.radio, config.region)))
@@ -516,6 +530,7 @@ export class Connection {
       ...screenFields(config.screen),
       ...ledFields(config.led),
       ...otherNetworksFields(config.otherNetworks),
+      ...repeaterFields(config.repeater),
     } as Message);
     const command = this.commands.submit(config, now);
     this.#commandDevices.set(command.id, this.device!);
@@ -836,7 +851,7 @@ export class Connection {
       this.#deadline = this.#now + 5000;
     } else if (message.type === 'snapshot' || message.type === 'event') {
       if (message.boot !== this.sync.boot) return;
-      let position, screen, led, otherNetworks;
+      let position, screen, led, otherNetworks, repeater;
       try {
         if (this.supportsPosition) position = readPosition(message);
       } catch {
@@ -861,6 +876,12 @@ export class Connection {
         this.close('invalid-other-networks-setting');
         return;
       }
+      try {
+        if (this.supportsRepeater) repeater = readRepeater(message);
+      } catch {
+        this.close('invalid-repeater-setting');
+        return;
+      }
       const value = {
         ...message,
         session: this.sync.session,
@@ -871,6 +892,7 @@ export class Connection {
           ...(screen ? { screen } : {}),
           ...(led !== undefined ? { led } : {}),
           ...(otherNetworks !== undefined ? { otherNetworks } : {}),
+          ...(repeater !== undefined ? { repeater } : {}),
           ...(message.beacon !== undefined &&
           message.respond !== undefined &&
           message.beaconInterval !== undefined &&
@@ -982,6 +1004,7 @@ export class Connection {
       ...screenFields(command.config.screen),
       ...ledFields(command.config.led),
       ...otherNetworksFields(command.config.otherNetworks),
+      ...repeaterFields(command.config.repeater),
     } as Message);
   }
 

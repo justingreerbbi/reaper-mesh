@@ -98,14 +98,20 @@ class Mesh {
   bool send_proof(std::uint16_t epoch, const crypto::Key& proof, std::uint64_t now);
   bool next_tx(std::uint64_t now, Frame&);
   FrameLink& link() { return link_; }
+  // Frames sent on for others since this radio started.
+  std::uint32_t forwarded() const { return forwarded_; }
   void complete_tx(bool success, std::uint64_t now);
   void tick(std::uint64_t now);
   void quiesce();
-  void policy(bool relay, const ChannelSet& channels, std::uint8_t profile = kFastProfile) {
+  // A repeater only passes messages on. It takes none in and confirms none, because nobody is there
+  // to read them (D90).
+  void policy(bool relay, const ChannelSet& channels, std::uint8_t profile = kFastProfile,
+              bool repeater = false) {
     quiesce();
     profile_ = profile;
     hops_ = hop_limit(profile);
-    relay_ = relay;
+    relay_ = relay || repeater;
+    repeater_ = repeater;
     channels_ = channels;
     trails_ = {};
     carried_ = {};
@@ -162,7 +168,8 @@ class Mesh {
   std::size_t next_trail_ = 0;
   FrameLink link_{};
   std::uint64_t node_;
-  bool relay_;
+  bool relay_, repeater_ = false;
+  std::uint32_t forwarded_ = 0;
   std::uint8_t profile_ = kFastProfile;
   ChannelSet channels_;
   std::uint8_t hops_;

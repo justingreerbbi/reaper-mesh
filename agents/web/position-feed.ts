@@ -162,6 +162,8 @@ export function followUpdate(input: {
   if (
     sync.state !== 'ready' ||
     !sync.config ||
+    // A repeater never announces where it is.
+    sync.config.repeater ||
     !followsBrowser(store, connection.device) ||
     // A position being edited on General is about to replace whatever is written here.
     model.changed.includes('position') ||

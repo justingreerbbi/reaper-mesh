@@ -38,7 +38,9 @@ export function otherMessage(origin: string, text: string) {
 /** Whether this board is using the other networks now, which the switch alone doesn't decide. */
 export function usesOtherNetworks(connection: Connection) {
   const { config } = connection.sync;
-  return !!config?.otherNetworks && !otherNetworksIdle(connection, config.radio);
+  return (
+    !!config?.otherNetworks && !config.repeater && !otherNetworksIdle(connection, config.radio)
+  );
 }
 /** Why the switch does nothing with these radio settings, or undefined when it works. */
 export function otherNetworksIdle(

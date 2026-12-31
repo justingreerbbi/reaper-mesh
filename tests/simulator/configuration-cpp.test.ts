@@ -57,6 +57,7 @@ const scenarios = {
   screen: 'persists screen settings, preserves them for other writes and fails closed',
   led: 'keeps the LED off by default, stores it and preserves it for other writes',
   networks: 'keeps other networks off by default, stores the switch and reads record 9 without it',
+  repeater: 'works by fixed settings as a repeater, and brings the stored ones back after',
   radio: 'migrates radio settings, preserves them for legacy writes and enforces regional disable',
   levels: 'stores every power level and preset, and refuses ones that do not exist',
   upgrade: 'moves boards from every earlier record to Long range and keeps their other settings',

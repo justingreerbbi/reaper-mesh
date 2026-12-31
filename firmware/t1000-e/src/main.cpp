@@ -164,6 +164,8 @@ int main() {
     const bool storage_ok = authority.snapshot(current);
     const auto mesh_now = now_ms();
     mesh.tick(storage_ok ? &current : nullptr, mesh_now, links.attached(mesh_now));
+    if (mesh.restart_due(mesh_now, links.attached(mesh_now)))
+      sys_reboot(SYS_REBOOT_COLD);
     // Free bytes in the libc heap (used by PSA Crypto and Bluetooth), and this thread's unused
     // stack.
     sys_memory_stats heap{};
@@ -186,7 +188,10 @@ int main() {
     led_input.latest = inbox.latest();
     led_input.seen = press != reaper::ui::Press::None || links.attached(at);
     status_led.set(indicator.update(led_input, at));
-    (void)power.read(at);
+    // A repeater tells those who ask how its battery is.
+    const auto battery = power.read(at);
+    radio_info.health.percent = battery.percent;
+    radio_info.health.millivolts = battery.millivolts;
     heartbeat = heartbeat + 1;
     k_msleep(2);  // The radio is polled; this keeps the loop responsive without spinning.
   }

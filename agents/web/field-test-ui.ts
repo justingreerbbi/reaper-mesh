@@ -7,6 +7,7 @@ import {
   type FieldPosition,
   type FieldTestPoint,
 } from '../../packages/agent-core/field-test.ts';
+import { workingRadio } from '../../packages/agent-core/repeater.ts';
 import type { Signal } from '../../packages/protocol/link-test.ts';
 import { current, nodeCache, placeStorage, preferences, recovery, render } from './app-state.ts';
 import { onLocalAppStop } from './access-ui.ts';
@@ -20,6 +21,7 @@ import { currentPlace, locationProblem, wantLocation } from './location.ts';
 import { fieldMap } from './map-ui.ts';
 import { lastDeviceId } from './messages-ui.ts';
 import { isShowing, setView } from './nav.ts';
+import { isRepeater } from './repeater-ui.ts';
 import { confirmSheet, downloadBlob, setNotice } from './ui.ts';
 
 const test = new FieldTest();
@@ -117,7 +119,7 @@ function problem(targets: number) {
   if (connection.sync.state !== 'ready') return 'Connect a board to run a field test.';
   if (!connection.supportsLinkTests) return WAITING.firmware;
   if (connection.writeBlockReason) return connection.writeBlockReason;
-  if (connection.sync.config?.radio?.mode !== 'mesh') return WAITING['mesh-mode'];
+  if (workingRadio(connection.sync.config)?.mode !== 'mesh') return WAITING['mesh-mode'];
   return targets
     ? undefined
     : 'No other board heard yet. Press Discover on the Nodes tab with both boards near each other.';
@@ -265,7 +267,7 @@ async function start() {
   if (stopped || test.running) return;
   const row = nodeCache.nodes.find(item => item.node === node);
   device = connection.device;
-  test.start(node, nodeLabel(row?.name ?? '', node), Date.now(), placeOf(node));
+  test.start(node, nodeLabel(row?.name ?? '', node), Date.now(), placeOf(node), isRepeater(node));
   wantLocation('field-test', true);
   keepAwake('field-test', true);
   render();

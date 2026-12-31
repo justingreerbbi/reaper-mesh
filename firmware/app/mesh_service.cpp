@@ -14,7 +14,8 @@ bool changed(const d::Settings& a, const d::Settings& b) {
   return a.region != b.region || a.radio.mode != b.radio.mode || a.radio.level != b.radio.level ||
          a.radio.boost != b.radio.boost || a.radio.profile != b.radio.profile ||
          a.radio.relay != b.radio.relay || a.radio.channels.bytes != b.radio.channels.bytes ||
-         a.radio.channel_ids != b.radio.channel_ids || a.other_networks != b.other_networks;
+         a.radio.channel_ids != b.radio.channel_ids || a.other_networks != b.other_networks ||
+         a.repeater != b.repeater;
 }
 std::uint64_t destination(const d::Text<64>& text) {
   if (text.length == 9 && !std::memcmp(text.bytes.data(), "broadcast", 9))
@@ -209,7 +210,19 @@ void MeshService::sent(bool success, std::uint64_t now) {
   else
     mesh_.complete_tx(success, now);
 }
-void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool attached) {
+void MeshService::tick(const d::Snapshot* stored, std::uint64_t now, bool attached) {
+  // Everything below works by the effective settings. The stored ones are only for the agent.
+  d::Snapshot working{};
+  if (stored)
+    working = {d::effective(stored->settings), stored->revision};
+  const auto* snapshot = stored ? &working : nullptr;
+  info_.repeater =
+      snapshot && snapshot->settings.repeater && snapshot->settings.region == d::Region::Us;
+  info_.health.uptime_s = static_cast<std::uint32_t>(now / 1000);
+  info_.health.forwarded = mesh_.forwarded();
+  link_test_.health(info_.repeater ? &info_.health : nullptr);
+  // A repeater says it is there when asked, with no agent attached (D90).
+  const bool present = attached || info_.repeater;
   // New keys cancel everything queued under the old ones, then the radio restarts below.
   if (applied_network_ != network_.revision()) {
     applied_network_ = network_.revision();
@@ -226,7 +239,7 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
   const auto may_transmit = [this] { return boot_ && radio_.healthy() && antenna_verified_; };
   const auto may_originate = [&] { return may_transmit() && mesh_.link().can_originate(); };
   discovery_.policy(snapshot ? &snapshot->settings : nullptr,
-                    snapshot && attached && may_originate(), now);
+                    snapshot && present && may_originate(), now);
   if (!snapshot) {
     radio_.stop();
     mesh_.quiesce();
@@ -252,6 +265,19 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
     pending_ = tx_ = false;
     configured_ = false;
   }
+  // A radio chip that stopped answering is set up again from nothing. Until now it stayed silent
+  // until someone changed a setting or restarted the board.
+  const bool wanted = snapshot->settings.region == d::Region::Us &&
+                      snapshot->settings.radio.mode != d::RadioMode::Off;
+  if (!wanted || (info_.probe && radio_.healthy())) {
+    working_at_ = now;
+    retry_at_ = now + kRetryMs;
+  } else if (configured_ && info_.probe && now >= retry_at_) {
+    retry_at_ = now + kRetryMs;
+    messages_.quiesce();
+    link_test_.quiesce();
+    configured_ = false;
+  }
   const bool policy_changed = configured_ && changed(settings_, snapshot->settings);
   if (!configured_ || policy_changed) {
     if (policy_changed) {
@@ -268,7 +294,7 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
     configured_ = true;
     mesh_.policy(
         settings_.radio.relay && settings_.radio.mode == d::RadioMode::Mesh && antenna_verified_,
-        d::channel_set(settings_.radio), settings_.radio.profile);
+        d::channel_set(settings_.radio), settings_.radio.profile, info_.repeater);
     messages_.deadline(m::radio_timing(settings_.radio.profile).deadline_ms);
     const bool receive =
         settings_.region == d::Region::Us && settings_.radio.mode != d::RadioMode::Off;
@@ -303,10 +329,11 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
                           : !antenna_verified_                          ? "antenna-unconfirmed"
                           : !boot_                                      ? "frame-keys-unavailable"
                           : network_.mode() == d::NetworkMode::Unset    ? "network-not-chosen"
+                          : info_.repeater                              ? "repeater"
                           : !mesh_.link().can_originate()               ? "team-key-needed"
                                                                         : "ready");
   }
-  discovery_.policy(&snapshot->settings, attached && may_originate(), now);
+  discovery_.policy(&snapshot->settings, present && may_originate(), now);
   // Boards answer link tests with no agent attached. An answer leaves room for a full message
   // frame, except under Boost's limit, which has no room for both.
   const std::uint32_t spare =
@@ -423,7 +450,7 @@ void MeshService::tick(const d::Snapshot* snapshot, std::uint64_t now, bool atta
       messages_.fail(message.message_id, "invalid-destination");
       continue;
     }
-    if (!may_originate() || settings_.radio.mode != d::RadioMode::Mesh) {
+    if (info_.repeater || !may_originate() || settings_.radio.mode != d::RadioMode::Mesh) {
       char reason[65]{};
       std::memcpy(reason, info_.reason.bytes.data(), info_.reason.length);
       messages_.fail(message.message_id, reason);

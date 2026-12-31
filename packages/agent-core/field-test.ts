@@ -1,6 +1,7 @@
 import type { Signal } from '../protocol/link-test.ts';
 import type { RadioPreset, TxLevel } from '../protocol/radio-config.ts';
 import type { Connection } from './connection.ts';
+import { workingRadio } from './repeater.ts';
 
 export type FieldPosition = Readonly<{
   latitude: number;
@@ -136,8 +137,10 @@ export class FieldTest {
       })
     | undefined;
   #retryAt = 0;
+  #detail = false;
 
-  start(node: string, name: string, wallTime: number, target?: FieldPosition) {
+  /** `repeater` asks the way only a repeater answers, which works even after it restarted. */
+  start(node: string, name: string, wallTime: number, target?: FieldPosition, repeater = false) {
     if (this.running) throw new Error('A field test is already running');
     this.run = Object.freeze({
       node,
@@ -147,6 +150,7 @@ export class FieldTest {
       ...(target ? { target } : {}),
     });
     this.running = true;
+    this.#detail = repeater;
     this.waitingFor = undefined;
     this.slowMs = undefined;
     this.#sent = undefined;
@@ -204,12 +208,12 @@ export class FieldTest {
       return added;
     }
     if (now < this.#retryAt || tests.active || tests.waitMs(now)) return added;
-    const radio = connection.sync.config?.radio;
+    const radio = workingRadio(connection.sync.config);
     if (radio && radio.mode !== 'mesh') {
       this.waitingFor = 'mesh-mode';
       return added;
     }
-    const id = connection.startLinkTest(this.run.node, now);
+    const id = connection.startLinkTest(this.run.node, now, this.#detail);
     this.waitingFor = undefined;
     this.#sent = {
       id,

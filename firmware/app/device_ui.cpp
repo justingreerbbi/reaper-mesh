@@ -240,6 +240,15 @@ void main_page(Frame& f, const Status& s) {
   else
     text(f, 0, 4, name, 1, (room - 1) / kCell);
   line(f, 18);
+  if (s.repeater) {
+    centered(f, 24, "REPEATER", 2);
+    char passed[24];
+    std::snprintf(passed, sizeof(passed), "PASSED ON %lu", static_cast<unsigned long>(s.forwarded));
+    text(f, 0, 44, passed);
+    text(f, 0, 56, s.radio);
+    right(f, kWidth - 1, 56, s.version);
+    return;
+  }
   text(f, 0, 27, "RADIO");
   text(f, 40, 23, s.radio, 2);
   char counts[24];
@@ -397,6 +406,12 @@ void compact_main(Frame& f, const Status& s) {
   else
     buffer[0] = 0;
   row_right(f, 1, buffer);
+  if (s.repeater) {
+    row(f, 2, "REPEATER");
+    std::snprintf(buffer, sizeof(buffer), "SENT %lu", static_cast<unsigned long>(s.forwarded));
+    row(f, 3, buffer);
+    return;
+  }
   std::snprintf(buffer, sizeof(buffer), "NEW %lu", static_cast<unsigned long>(s.unread));
   row(f, 2, buffer);
   std::snprintf(buffer, sizeof(buffer), "NODES %lu", static_cast<unsigned long>(s.nodes));

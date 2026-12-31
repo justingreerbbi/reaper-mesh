@@ -57,7 +57,7 @@ export type SettingsDraft = Readonly<{
 
 /** What can be written back. Sections the firmware can't accept are left out, which keeps them. */
 export function writableConfig(connection: Connection): Config {
-  const { region, label, radio, position, discovery, screen } = connection.sync.config!;
+  const { region, label, radio, position, discovery, screen, repeater } = connection.sync.config!;
   return {
     region,
     label,
@@ -65,6 +65,7 @@ export function writableConfig(connection: Connection): Config {
     ...(position && connection.supportsPosition ? { position } : {}),
     ...(discovery && connection.supportsDiscovery ? { discovery } : {}),
     ...(screen && connection.supportsScreen ? { screen } : {}),
+    ...(repeater !== undefined && connection.supportsRepeater ? { repeater } : {}),
   };
 }
 
@@ -278,6 +279,8 @@ export function configFrom(
     ...(supports.otherNetworks && draft.otherNetworks !== undefined
       ? { otherNetworks: draft.otherNetworks }
       : {}),
+    // Its own page changes it. A repeater only works in the US region, and the device clears it too.
+    ...(writable.repeater === undefined ? {} : { repeater: writable.repeater && region === 'US' }),
   };
 }
 
@@ -302,7 +305,9 @@ const MODES = { off: 'Off', receive: 'Listen', mesh: 'Mesh' };
 export function needsSetup(config: Config | undefined, network?: NetworkChoice) {
   return (
     !!config?.radio &&
-    (config.region === 'UNSET' || config.radio.mode !== 'mesh' || network?.chosen === false)
+    (config.region === 'UNSET' ||
+      (config.radio.mode !== 'mesh' && !config.repeater) ||
+      network?.chosen === false)
   );
 }
 
@@ -321,7 +326,7 @@ export function nextSetupStep(
       id: 'network',
       next: 'Choose who can hear your radio: a private team, or everyone. It sends nothing until you do.',
     };
-  if (config.radio?.mode === 'off')
+  if (config.radio?.mode === 'off' && !config.repeater)
     return { id: 'mode', next: 'Turn the radio on by setting its mode to Mesh.' };
   return undefined;
 }
@@ -344,9 +349,10 @@ export function setupSteps(config: Config, network: NetworkChoice | undefined): 
     steps.push({
       id: 'mode',
       title: 'Radio mode',
-      done: radio.mode === 'mesh',
-      detail:
-        radio.mode === 'mesh'
+      done: radio.mode === 'mesh' || !!config.repeater,
+      detail: config.repeater
+        ? 'Repeater'
+        : radio.mode === 'mesh'
           ? radio.relay
             ? 'Mesh, relaying for others'
             : 'Mesh'
@@ -395,7 +401,8 @@ export function rangeWarnings(draft: SettingsDraft, saved: SettingsDraft): strin
 /** A one-line summary of the board's settings, for the Device list. */
 export function settingsSummary(config: Config) {
   const parts = [config.region === 'UNSET' ? 'No region' : config.region];
-  if (config.radio) {
+  if (config.radio && config.repeater) parts.push('Repeater', PRESET_LABELS[config.radio.preset]);
+  else if (config.radio) {
     parts.push(MODES[config.radio.mode]);
     if (config.radio.mode !== 'off') parts.push(PRESET_LABELS[config.radio.preset]);
     if (config.radio.mode === 'mesh' && config.radio.relay) parts.push('Relay');

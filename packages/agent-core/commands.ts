@@ -16,6 +16,7 @@ import {
 import {
   ledFields,
   otherNetworksFields,
+  repeaterFields,
   screenFields,
   validScreen,
   type ScreenConfig,
@@ -152,6 +153,9 @@ export class Commands {
       const otherNetworks = config.otherNetworks;
       if (otherNetworks !== undefined && typeof otherNetworks !== 'boolean')
         throw new Error('invalid other networks recovery setting');
+      const repeater = config.repeater;
+      if (repeater !== undefined && typeof repeater !== 'boolean')
+        throw new Error('invalid repeater recovery setting');
       const command: ConfigCommand = Object.freeze({
         id: identity.id,
         boot,
@@ -165,6 +169,7 @@ export class Commands {
           ...(screen ? { screen } : {}),
           ...(led !== undefined ? { led } : {}),
           ...(otherNetworks !== undefined ? { otherNetworks } : {}),
+          ...(repeater !== undefined ? { repeater } : {}),
         }),
       });
       encodeMessage({
@@ -181,6 +186,7 @@ export class Commands {
         ...screenFields(screen),
         ...ledFields(led),
         ...otherNetworksFields(otherNetworks),
+        ...repeaterFields(repeater),
       } as import('../protocol/messages.ts').Message);
       const outcome = recovery.string(item.outcome);
       if (!['pending', 'unknown', 'committed', 'conflict', 'rejected'].includes(outcome))

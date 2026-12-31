@@ -4,11 +4,20 @@
 #include "reaper/radio_packet.hpp"
 #include "reaper/regional.hpp"
 namespace reaper::device {
+// How a repeater is doing (D90): what its owner would otherwise have to climb up to find out.
+struct Health {
+  std::uint32_t uptime_s = 0, forwarded = 0;  // Since it last started. Frames, not messages.
+  int percent = -1;                           // Negative when the board can't measure it.
+  int millivolts = 0;                         // Zero or less when unknown.
+};
 struct LinkTestResult {
   const char* state = "unknown";
   const char* reason = nullptr;
   std::uint32_t wait_ms = 0, round_trip_ms = 0;
   mesh::Signal heard{}, reply{};  // Set only when answered.
+  // Set when the test asked how the other board is and it is a repeater.
+  bool detailed = false;
+  Health health{};
 };
 // One test frame to one node, answered with how well it was heard (D66): the base of the field
 // test. Tests and answers never enter the message queue or an inbox, and are never relayed or
@@ -25,10 +34,12 @@ class LinkTest {
   // Call every tick.
   void policy(bool may_transmit, std::uint8_t profile, const Airtime&, std::uint64_t now,
               bool strangers = true);
+  // What a repeater tells those who ask. Null on any other radio, which answers without it.
+  void health(const Health* value) { health_ = value; }
   // Cancels everything: the radio is being set up again.
   void quiesce();
   LinkTestResult request(const Text<75>& id, bool start, std::uint64_t destination,
-                         std::uint64_t now);
+                         std::uint64_t now, bool detail = false);
   bool receive(const mesh::Packet&, const mesh::Signal&, std::uint64_t now);
   // A test for someone in the address book is hidden, and so is the answer to one.
   bool next_tx(std::uint64_t now, mesh::Packet&, const mesh::AddressBook* = nullptr);
@@ -53,6 +64,9 @@ class LinkTest {
   std::uint64_t destination_ = 0, deadline_ = 0, sent_ = 0, next_ = 0;
   std::uint32_t round_trip_ = 0;
   mesh::Signal heard_{}, reply_{};
+  bool detail_ = false, detailed_ = false;
+  Health theirs_{};
+  const Health* health_ = nullptr;
   // The answer this board owes, and who has tested it lately.
   bool owed_ = false;
   mesh::Packet answer_{};

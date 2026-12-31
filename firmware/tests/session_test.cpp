@@ -393,6 +393,34 @@ int main(int argc, char** argv) {
           is(reply.fields[p::kResultOutcome], "committed"));
     CHECK(able.handle(sync(), reply) && reply.fields[p::kSnapshotOtherNetworks].number == 1 &&
           info.unix_time == 1798650000);
+  } else if (scenario == "repeater") {
+    // A board with a radio offers the switch, and reports how it is doing only while it is one.
+    CHECK(!(reply.fields[p::kWelcomeFeatures].number & 16777216));
+    Store radio_store;
+    d::Configuration radio_authority(radio_store, text<64>("boot-A"));
+    d::RadioInfo info{};
+    info.state = info.reason = text<64>("off");
+    info.health = {60, 7, -1, 3980};
+    d::LinkTest link_test(1, 1);
+    d::Session able(radio_authority, text<64>("device-A"), text<64>("boot-A"), nullptr, &info,
+                    nullptr, nullptr, nullptr, nullptr, &link_test);
+    CHECK(able.handle(hello(), reply) && (reply.fields[p::kWelcomeFeatures].number & 16777216));
+    CHECK(able.handle(sync(), reply) && reply.fields[p::kSnapshotRepeater].number == 0);
+    auto change = configure("link-A", "agent-A:1");
+    num(change.fields[p::kConfigureRepeater], 1);
+    CHECK(able.handle(change, reply) && is(reply.fields[p::kResultOutcome], "committed"));
+    CHECK(able.handle(sync(), reply) && reply.fields[p::kSnapshotRepeater].number == 1);
+    p::Message query{};
+    query.type = p::MessageType::RadioQuery;
+    set(query.fields[p::kRadioQueryLink], "link-A");
+    set(query.fields[p::kRadioQueryBoot], "boot-A");
+    num(query.fields[p::kRadioQueryRequest], 1);
+    CHECK(able.handle(query, reply) && !reply.fields[p::kRadioStatusUptime].present);
+    info.repeater = true;
+    CHECK(able.handle(query, reply) && reply.fields[p::kRadioStatusUptime].number == 60 &&
+          reply.fields[p::kRadioStatusForwarded].number == 7 &&
+          !reply.fields[p::kRadioStatusBatteryPercent].present &&
+          reply.fields[p::kRadioStatusBatteryMv].number == 3980);
   } else if (scenario == "boost") {
     // Features report levels always, and boost only for a board that has it.
     CHECK(reply.fields[p::kWelcomeFeatures].number & 2048);

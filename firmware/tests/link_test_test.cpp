@@ -59,6 +59,49 @@ int main(int argc, char** argv) {
     CHECK(is(walker.request(id(2), true, kBase, 6700).state, "queued"));
     // Only the latest is kept.
     CHECK(is(walker.request(id(1), false, 0, 6701).state, "unknown"));
+  } else if (scenario == "report") {
+    // A repeater also says how it is, and only to those who ask.
+    const d::Health health{86400, 1234, 87, 4120};
+    base.health(&health);
+    CHECK(is(walker.request(id(1), true, kBase, 0, true).state, "queued"));
+    CHECK(walker.next_tx(0, test) && m::valid_packet(test) && test.bytes[0] == 2 && !test.hidden);
+    walker.complete_tx(true, 310);
+    CHECK(base.receive(test, at_base, 310) && base.next_tx(320, answer));
+    CHECK(m::valid_packet(answer) && answer.size == m::kLinkReportBytes);
+    base.complete_tx(true, 700);
+    CHECK(walker.receive(answer, at_walker, 700));
+    auto result = walker.request(id(1), false, 0, 701);
+    CHECK(is(result.state, "answered") && result.detailed && result.health.uptime_s == 86400 &&
+          result.health.forwarded == 1234 && result.health.percent == 87 &&
+          result.health.millivolts == 4120);
+    // A plain test gets a plain answer, and nothing is left over from the one before.
+    CHECK(is(walker.request(id(2), true, kBase, 10000).state, "queued"));
+    CHECK(walker.next_tx(10000, test) && test.bytes[0] == 1);
+    walker.complete_tx(true, 10310);
+    CHECK(base.receive(test, at_base, 10310) && base.next_tx(10320, answer) &&
+          answer.size == m::kLinkReplyBytes);
+    base.complete_tx(true, 10700);
+    CHECK(walker.receive(answer, at_walker, 10700));
+    CHECK(!walker.request(id(2), false, 0, 10701).detailed);
+    // Any other radio answers without it, and a battery nobody can measure is unknown.
+    base.health(nullptr);
+    CHECK(is(walker.request(id(3), true, kBase, 20000, true).state, "queued"));
+    CHECK(walker.next_tx(20000, test));
+    walker.complete_tx(true, 20310);
+    CHECK(base.receive(test, at_base, 20310) && base.next_tx(20320, answer) &&
+          answer.size == m::kLinkReplyBytes && m::valid_packet(answer));
+    base.complete_tx(true, 20700);
+    CHECK(walker.receive(answer, at_walker, 20700) &&
+          !walker.request(id(3), false, 0, 20701).detailed);
+    const d::Health unknown{5, 0, -1, -1};
+    base.health(&unknown);
+    CHECK(is(walker.request(id(4), true, kBase, 30000, true).state, "queued"));
+    CHECK(walker.next_tx(30000, test));
+    walker.complete_tx(true, 30310);
+    CHECK(base.receive(test, at_base, 30310) && base.next_tx(30320, answer));
+    CHECK(walker.receive(answer, at_walker, 30700));
+    result = walker.request(id(4), false, 0, 30701);
+    CHECK(result.detailed && result.health.percent < 0 && !result.health.millivolts);
   } else if (scenario == "lost") {
     CHECK(is(walker.request(id(1), true, kBase, 0).state, "queued"));
     CHECK(is(walker.request(id(2), true, kBase, 1).reason, "busy"));
@@ -145,7 +188,7 @@ int main(int argc, char** argv) {
     from.destination = m::kBroadcast;
     CHECK(!m::valid_packet(from));
     from.destination = kBase;
-    from.bytes[0] = 2;
+    from.bytes[0] = 3;
     CHECK(!m::valid_packet(from));
     answer.size = answer.total = 11;
     CHECK(!m::valid_packet(answer));

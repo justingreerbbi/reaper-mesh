@@ -77,7 +77,8 @@
       "channelIds": "channelIds?",
       "txBoost": "u32?",
       "ledEnabled": "u32?",
-      "otherNetworks": "u32?"
+      "otherNetworks": "u32?",
+      "repeater": "u32?"
     }
   },
   "event": {
@@ -106,7 +107,8 @@
       "channelIds": "channelIds?",
       "txBoost": "u32?",
       "ledEnabled": "u32?",
-      "otherNetworks": "u32?"
+      "otherNetworks": "u32?",
+      "repeater": "u32?"
     }
   },
   "ping": {
@@ -150,7 +152,8 @@
       "channelIds": "channelIds?",
       "txBoost": "u32?",
       "ledEnabled": "u32?",
-      "otherNetworks": "u32?"
+      "otherNetworks": "u32?",
+      "repeater": "u32?"
     }
   },
   "result": {
@@ -240,7 +243,11 @@
       "heapFree": "u32",
       "stackFree": "u32",
       "lastRssi": "u32?",
-      "lastSnr": "u32?"
+      "lastSnr": "u32?",
+      "uptime": "u32?",
+      "forwarded": "u32?",
+      "batteryPercent": "u32?",
+      "batteryMv": "u32?"
     }
   },
   "inboxQuery": {
@@ -453,7 +460,8 @@
       "boot": "id",
       "id": "commandId",
       "action": "u32",
-      "destination": "id?"
+      "destination": "id?",
+      "detail": "u32?"
     }
   },
   "linkTestStatus": {
@@ -469,7 +477,11 @@
       "heardRssi": "u32?",
       "heardSnr": "u32?",
       "replyRssi": "u32?",
-      "replySnr": "u32?"
+      "replySnr": "u32?",
+      "uptime": "u32?",
+      "forwarded": "u32?",
+      "batteryPercent": "u32?",
+      "batteryMv": "u32?"
     }
   },
   "addressLoad": {

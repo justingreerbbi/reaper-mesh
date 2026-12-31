@@ -41,6 +41,12 @@ class MeshService {
   // `attached` means an agent is connected. Without one, the radio relays and sends nothing of its
   // own (D50).
   void tick(const reaper::device::Snapshot*, std::uint64_t now, bool attached = true);
+  // A repeater whose radio chip has not come back for this long asks the board to restart. Nobody
+  // is there to do it.
+  static constexpr std::uint64_t kRetryMs = 30000, kRestartMs = 600000;
+  bool restart_due(std::uint64_t now, bool attached) const {
+    return info_.repeater && !attached && now >= working_at_ + kRestartMs;
+  }
 
  private:
   reaper::device::MessageQueue& messages_;
@@ -72,4 +78,5 @@ class MeshService {
   bool configured_ = false, pending_ = false, tx_ = false;
   reaper::mesh::Frame frame_{};
   std::uint64_t pending_at_ = 0;
+  std::uint64_t retry_at_ = 0, working_at_ = 0;
 };

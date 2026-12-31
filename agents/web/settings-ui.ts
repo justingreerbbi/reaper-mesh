@@ -42,6 +42,7 @@ import {
   type Fix,
 } from './position-feed.ts';
 import { onLocalAppStop } from './access-ui.ts';
+import { REPEATER_GENERAL } from './repeater.ts';
 import { OTHER_NETWORKS_WARNING, otherNetworksIdle } from './other-networks.ts';
 import {
   SECTION_LABELS,
@@ -260,6 +261,10 @@ export function renderGeneral() {
   element('region-warning').hidden =
     !ready || !draft.radio || draft.region === 'US' || draft.region === 'UNSET';
 
+  // A repeater sets these itself, and keeps the stored ones for when it stops being one.
+  const repeater = ready && !!sync.config?.repeater;
+  setNotice('general-repeater', repeater ? REPEATER_GENERAL : undefined, 'warn');
+
   // Radio. The mode needs the US region, and both are in this draft, so one save can set both.
   const radioBlock = connection.radioBlockReason;
   const radioEditable = editable && !radioBlock && !!draft.radio;
@@ -302,14 +307,14 @@ export function renderGeneral() {
           : undefined,
     'warn',
   );
-  enable(['radio-power', 'radio-boost', 'radio-relay'], radioEditable);
-  enable(['radio-other-networks'], radioEditable && connection.supportsOtherNetworks);
+  enable(['radio-power', 'radio-boost', 'radio-relay'], radioEditable && !repeater);
+  enable(['radio-other-networks'], radioEditable && !repeater && connection.supportsOtherNetworks);
   enable(['radio-preset'], radioEditable && connection.supportsPresets);
-  enable(['radio-mode'], radioEditable && draft.region === 'US');
+  enable(['radio-mode'], radioEditable && !repeater && draft.region === 'US');
 
   // Position.
   const position = draft.position;
-  const positionEditable = editable && connection.supportsPosition && !!position;
+  const positionEditable = editable && !repeater && connection.supportsPosition && !!position;
   if (position) {
     select('position-mode').value = position.choice;
     input('position-share').checked = position.share;
@@ -392,7 +397,7 @@ export function renderGeneral() {
   );
   enable(
     ['beacon-enabled', 'respond-enabled', 'beacon-interval'],
-    editable && connection.supportsDiscovery && !!discovery,
+    editable && !repeater && connection.supportsDiscovery && !!discovery,
   );
 
   // Screen and light.
@@ -411,7 +416,8 @@ export function renderGeneral() {
     'warn',
   );
   const screenEditable = editable && connection.supportsScreen && !!screen;
-  enable(['screen-timeout', 'screen-wake'], screenEditable);
+  enable(['screen-timeout'], screenEditable);
+  enable(['screen-wake'], screenEditable && !repeater);
   enable(['screen-led'], editable && connection.supportsLed);
 
   // What is pending, and what the last save did.

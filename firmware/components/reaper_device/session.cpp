@@ -34,7 +34,8 @@ bool radio_changed(const Settings& a, const Settings& b) {
          a.radio.boost != b.radio.boost || a.radio.relay != b.radio.relay ||
          a.radio.profile != b.radio.profile || a.radio.channels.length != b.radio.channels.length ||
          a.radio.channels.bytes != b.radio.channels.bytes ||
-         a.radio.channel_ids != b.radio.channel_ids || a.other_networks != b.other_networks;
+         a.radio.channel_ids != b.radio.channel_ids || a.other_networks != b.other_networks ||
+         a.repeater != b.repeater;
 }
 const char* outcome(Outcome value) {
   switch (value) {
@@ -170,7 +171,7 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
                (network_ ? 16384 + 65536 : 0) | (inbox_ ? 32768 : 0) | 131072 | 262144 |
                (link_test_ ? 524288 : 0) | (radio_ && radio_->other_networks ? 1048576 : 0) |
                (addresses_ ? 2097152 : 0) | (resets_ ? 4194304 : 0) |
-               (messages_ && radio_ ? 8388608 : 0));
+               (messages_ && radio_ ? 8388608 : 0) | (radio_ && link_test_ ? 16777216 : 0));
     number(reply.fields[p::kWelcomeMaxPayload], p::kMaxPayload);
     number(reply.fields[p::kWelcomeReceiptCapacity], Configuration::kReceiptCapacity);
     number(reply.fields[p::kWelcomeOwnerCapacity], Configuration::kOwnerCapacity);
@@ -293,7 +294,8 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
         action > 1 || !owns || (action && !admitted_)
             ? LinkTestResult{"rejected", "blocked"}
             : link_test_->request(id, action == 1,
-                                  node_number(request.fields[p::kLinkTestDestination]), now_);
+                                  node_number(request.fields[p::kLinkTestDestination]), now_,
+                                  request.fields[p::kLinkTestDetail].number == 1);
     reply.type = p::MessageType::LinkTestStatus;
     set(reply.fields[p::kLinkTestStatusLink], link_);
     set(reply.fields[p::kLinkTestStatusBoot], boot_);
@@ -308,6 +310,14 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
       number(reply.fields[p::kLinkTestStatusHeardSnr], result.heard.snr);
       number(reply.fields[p::kLinkTestStatusReplyRssi], result.reply.rssi);
       number(reply.fields[p::kLinkTestStatusReplySnr], result.reply.snr);
+      if (result.detailed) {
+        number(reply.fields[p::kLinkTestStatusUptime], result.health.uptime_s);
+        number(reply.fields[p::kLinkTestStatusForwarded], result.health.forwarded);
+        if (result.health.percent >= 0)
+          number(reply.fields[p::kLinkTestStatusBatteryPercent], result.health.percent);
+        if (result.health.millivolts > 0)
+          number(reply.fields[p::kLinkTestStatusBatteryMv], result.health.millivolts);
+      }
     }
     return true;
   }
@@ -489,6 +499,14 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
         number(reply.fields[p::kRadioStatusLastRssi], radio_->signal.rssi);
         number(reply.fields[p::kRadioStatusLastSnr], radio_->signal.snr);
       }
+      if (radio_->repeater) {
+        number(reply.fields[p::kRadioStatusUptime], radio_->health.uptime_s);
+        number(reply.fields[p::kRadioStatusForwarded], radio_->health.forwarded);
+        if (radio_->health.percent >= 0)
+          number(reply.fields[p::kRadioStatusBatteryPercent], radio_->health.percent);
+        if (radio_->health.millivolts > 0)
+          number(reply.fields[p::kRadioStatusBatteryMv], radio_->health.millivolts);
+      }
       return true;
     }
     if (!inbox_)
@@ -653,6 +671,7 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
     number(reply.fields[p::kSnapshotLedEnabled], snapshot.settings.led);
     if (radio_ && radio_->other_networks)
       number(reply.fields[p::kSnapshotOtherNetworks], snapshot.settings.other_networks);
+    number(reply.fields[p::kSnapshotRepeater], snapshot.settings.repeater);
     synchronized_ = true;
     return true;
   }

@@ -41,6 +41,7 @@ execFileSync(
 );
 for (const [scenario, description] of Object.entries({
   answered: 'measures both directions, and paces itself by both boards',
+  report: 'brings back how a repeater is doing, and only when asked',
   lost: 'reports a test with no answer as lost, and one never sent as failed',
   limits: 'refuses what it cannot send, and answers each tester at a limited rate',
 }))

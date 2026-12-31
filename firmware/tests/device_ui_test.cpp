@@ -306,6 +306,13 @@ int main(int argc, char** argv) {
     odd.name = "";
     render(s, odd, a);
     CHECK(count(a) > 300);  // falls back to the node ID
+    // A repeater says so in place of new messages, and counts what it passed on.
+    auto repeater = status;
+    repeater.repeater = true;
+    render(s, repeater, a);
+    repeater.forwarded = 4294967295u;
+    render(s, repeater, b);
+    CHECK(a != main && a != b && count(a) > 300);
   } else if (scenario == "compact") {
     // The 64 x 32 layout (Wireless Stick V3) draws every page inside its corner of the frame.
     const auto inside = [](const Frame& f) {
@@ -334,6 +341,12 @@ int main(int argc, char** argv) {
     CHECK(inside(main) && inside(nodes) && inside(debug));
     CHECK(count(main) > 80 && count(nodes) > 50 && count(debug) > 80);
     CHECK(main != nodes && nodes != debug && main != debug);
+    auto repeater = status;
+    repeater.repeater = true;
+    repeater.forwarded = 4294967295u;
+    s.input(Input::Home, 3250);
+    render_compact(s, repeater, f);
+    CHECK(inside(f) && f != main);
     // Extreme counters, long or empty names and every battery form stay inside and are stable.
     Status odd = status;
     odd.name = "a-very-long-device-name-that-will-not-fit";

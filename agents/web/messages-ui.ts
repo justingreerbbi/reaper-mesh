@@ -1,4 +1,6 @@
 // Conversations, the message thread, drafts, local deletion and unread state.
+import { REPEATER_BLOCK, REPEATER_RECIPIENT } from './repeater.ts';
+import { isRepeater } from './repeater-ui.ts';
 import { MAP_PREFIX } from '../../packages/protocol/map-item.ts';
 import {
   DEFAULT_CHANNEL_IDS,
@@ -827,8 +829,12 @@ export function renderMessages() {
               : remoteBlocked
                 ? offNetwork
                   ? 'This radio is not on a network, so it sends nothing yet.'
-                  : 'Radio unavailable. Check Device, Radio.'
-                : ''))),
+                  : connection.radioInfo?.reason === 'repeater'
+                    ? REPEATER_BLOCK
+                    : 'Radio unavailable. Check Device, Radio.'
+                : direct && isRepeater(destination.value)
+                  ? REPEATER_RECIPIENT
+                  : ''))),
   );
   element('message-scan').hidden = !needsKey(destination.value, selectedChannel);
   element('message-network').hidden = !!channelBlock || !ready || !offNetwork;

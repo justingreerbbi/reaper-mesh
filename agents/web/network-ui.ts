@@ -22,6 +22,7 @@ import {
   type TeamKeys,
 } from './team.ts';
 import { confirmSheet, setNotice } from './ui.ts';
+import type { RepeaterNetwork } from './repeater.ts';
 import type { NetworkChoice } from './settings-draft.ts';
 import {
   EPOCH_LOOK_AHEAD,
@@ -139,35 +140,61 @@ async function run(action: () => Promise<void>) {
 }
 
 /** Adds the connected radio to this browser's team. */
-function addRadio(role: 'member' | 'relay') {
-  return run(async () => {
-    const keys = team();
-    const device = connection().device;
-    if (!keys || !device) throw new Error('Connect a radio first.');
-    loadTarget = '';
-    await addRadioToTeam(vault(), device, role, {
-      onTeam: () => onThisTeam(keys),
-      teamLoaded: () => !!connection().network?.teamLoaded,
-      erase: () =>
-        command(
-          () => adapter().eraseNetwork(),
-          () => connection().network?.networkMode === 0,
-        ),
-      fill: deviceKey =>
-        command(
-          () =>
-            adapter().fillTeam({
-              generation: keys.generation,
-              epoch: keys.epoch,
-              relayChain: keys.relayChain,
-              deviceKey,
-              proof: teamProof(keys, keys.epoch),
-              cover: teamCover(keys),
-            }),
-          () => onThisTeam(keys),
-        ),
-    });
+const addRadio = (role: 'member' | 'relay') => run(() => putOnTeam(role));
+async function putOnTeam(role: 'member' | 'relay') {
+  const keys = team();
+  const device = connection().device;
+  if (!keys || !device) throw new Error('Connect a radio first.');
+  loadTarget = '';
+  await addRadioToTeam(vault(), device, role, {
+    onTeam: () => onThisTeam(keys),
+    teamLoaded: () => !!connection().network?.teamLoaded,
+    erase: () =>
+      command(
+        () => adapter().eraseNetwork(),
+        () => connection().network?.networkMode === 0,
+      ),
+    fill: deviceKey =>
+      command(
+        () =>
+          adapter().fillTeam({
+            generation: keys.generation,
+            epoch: keys.epoch,
+            relayChain: keys.relayChain,
+            deviceKey,
+            proof: teamProof(keys, keys.epoch),
+            cover: teamCover(keys),
+          }),
+        () => onThisTeam(keys),
+      ),
   });
+}
+const useOpenMode = () =>
+  command(
+    () => adapter().chooseOpenMode(),
+    () => connection().network?.networkMode === 1,
+  );
+
+/** What a repeater's network depends on, for its page. */
+export function repeaterNetwork() {
+  const keys = team();
+  const status = connection().supportsNetwork ? connection().network : undefined;
+  return {
+    networkMode: status?.networkMode,
+    teamName: connection().supportsRotation ? keys?.name : undefined,
+    onTeam: onThisTeam(keys),
+  };
+}
+/** Puts the connected radio on the network a repeater is for. Throws if it refuses. */
+export async function useRepeaterNetwork(choice: RepeaterNetwork) {
+  if (working) throw new Error('The radio network is changing. Try again in a moment.');
+  working = true;
+  try {
+    if (choice === 'team') await putOnTeam('relay');
+    if (choice === 'everyone' && connection().network?.networkMode !== 1) await useOpenMode();
+  } finally {
+    working = false;
+  }
 }
 
 function chooseOpen() {
@@ -182,10 +209,7 @@ function chooseOpen() {
       danger: leaving,
     });
     if (!yes) return;
-    await command(
-      () => adapter().chooseOpenMode(),
-      () => connection().network?.networkMode === 1,
-    );
+    await useOpenMode();
   });
 }
 

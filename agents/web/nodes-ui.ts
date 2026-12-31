@@ -15,6 +15,8 @@ import { STALE_NODE_MS } from './node-cache.ts';
 import { bearingDegrees, distanceMeters, formatAgo, formatBearing, formatDistance } from './geo.ts';
 import { selectNode, selectedNodeId, setSelectedNode, distanceOrigin } from './map-ui.ts';
 import { icon } from './ui.ts';
+import { REPEATER_BLOCK } from './repeater.ts';
+import { isRepeater } from './repeater-ui.ts';
 import { nodeLabel } from './conversations.ts';
 import { lastDeviceId, shortNode } from './messages-ui.ts';
 
@@ -32,7 +34,7 @@ const DISCOVERY_TEXT: Record<string, string> = {
 
 let signature = '';
 
-function nodeCard(node: PlacedNode, range: string | undefined, now: number) {
+function nodeCard(node: PlacedNode, range: string | undefined, now: number, repeater: boolean) {
   const row = document.createElement('li');
   row.className = 'card node-card';
   const stale = now - node.heardAt > STALE_NODE_MS;
@@ -51,7 +53,7 @@ function nodeCard(node: PlacedNode, range: string | undefined, now: number) {
 
   const heard = document.createElement('small');
   heard.className = 'muted';
-  heard.textContent = `Heard ${formatAgo(node.heardAt, now)}${stale ? ', may have moved' : ''}`;
+  heard.textContent = `${repeater ? 'Repeater · ' : ''}Heard ${formatAgo(node.heardAt, now)}${stale ? ', may have moved' : ''}`;
   const where = document.createElement('small');
   where.className = 'muted';
   const { shared } = node;
@@ -96,7 +98,9 @@ function nodeCard(node: PlacedNode, range: string | undefined, now: number) {
     if (selectedNodeId() === node.node) setSelectedNode('');
     render();
   });
-  actions.append(message, locate, forget);
+  // Nobody reads what is sent to a repeater.
+  if (!repeater) actions.append(message);
+  actions.append(locate, forget);
 
   row.append(head, heard, where, actions);
   return row;
@@ -133,7 +137,9 @@ export function renderNodes() {
           }`
         : nodes.length
           ? ''
-          : 'A node stays silent unless it is set to reply, so an empty list does not mean nobody is there.'),
+          : connection.radioInfo?.reason === 'repeater'
+            ? REPEATER_BLOCK
+            : 'A node stays silent unless it is set to reply, so an empty list does not mean nobody is there.'),
   );
   const support = element('discovery-support');
   support.hidden = !(ready && connection.writeBlockReason);
@@ -160,10 +166,13 @@ export function renderNodes() {
       : undefined,
   );
   // Ages only need redrawing every few seconds, which also keeps a press from landing on a redraw.
-  const next = JSON.stringify([nodes, ranges, Math.floor(now / 5000)]);
+  const repeaters = nodes.map(node => isRepeater(node.node));
+  const next = JSON.stringify([nodes, ranges, repeaters, Math.floor(now / 5000)]);
   if (next === signature) return;
   signature = next;
-  element('nodes').replaceChildren(...nodes.map((node, i) => nodeCard(node, ranges[i], now)));
+  element('nodes').replaceChildren(
+    ...nodes.map((node, i) => nodeCard(node, ranges[i], now, repeaters[i])),
+  );
 }
 
 export function initNodes() {

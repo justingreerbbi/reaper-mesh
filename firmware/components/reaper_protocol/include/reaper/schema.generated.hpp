@@ -47,7 +47,7 @@ inline constexpr std::size_t kSyncLink = 0;
 inline constexpr std::size_t kSyncBoot = 1;
 inline constexpr std::size_t kSyncRequest = 2;
 inline constexpr std::size_t kSyncTime = 3;
-inline constexpr FieldDescriptor kSnapshotFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::Region, false}, {Kind::Label, false}, {Kind::RadioMode, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::Channels, true}, {Kind::Id, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::ChannelIds, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true} };
+inline constexpr FieldDescriptor kSnapshotFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::Region, false}, {Kind::Label, false}, {Kind::RadioMode, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::Channels, true}, {Kind::Id, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::ChannelIds, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true} };
 inline constexpr std::size_t kSnapshotLink = 0;
 inline constexpr std::size_t kSnapshotBoot = 1;
 inline constexpr std::size_t kSnapshotRequest = 2;
@@ -73,7 +73,8 @@ inline constexpr std::size_t kSnapshotChannelIds = 21;
 inline constexpr std::size_t kSnapshotTxBoost = 22;
 inline constexpr std::size_t kSnapshotLedEnabled = 23;
 inline constexpr std::size_t kSnapshotOtherNetworks = 24;
-inline constexpr FieldDescriptor kEventFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::Region, false}, {Kind::Label, false}, {Kind::RadioMode, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::Channels, true}, {Kind::Id, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::ChannelIds, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true} };
+inline constexpr std::size_t kSnapshotRepeater = 25;
+inline constexpr FieldDescriptor kEventFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::Region, false}, {Kind::Label, false}, {Kind::RadioMode, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::Channels, true}, {Kind::Id, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::ChannelIds, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true} };
 inline constexpr std::size_t kEventLink = 0;
 inline constexpr std::size_t kEventBoot = 1;
 inline constexpr std::size_t kEventSequence = 2;
@@ -98,6 +99,7 @@ inline constexpr std::size_t kEventChannelIds = 20;
 inline constexpr std::size_t kEventTxBoost = 21;
 inline constexpr std::size_t kEventLedEnabled = 22;
 inline constexpr std::size_t kEventOtherNetworks = 23;
+inline constexpr std::size_t kEventRepeater = 24;
 inline constexpr FieldDescriptor kPingFields[] = { {Kind::Id, false}, {Kind::U32, false} };
 inline constexpr std::size_t kPingLink = 0;
 inline constexpr std::size_t kPingRequest = 1;
@@ -105,7 +107,7 @@ inline constexpr FieldDescriptor kPongFields[] = { {Kind::Id, false}, {Kind::Id,
 inline constexpr std::size_t kPongLink = 0;
 inline constexpr std::size_t kPongBoot = 1;
 inline constexpr std::size_t kPongRequest = 2;
-inline constexpr FieldDescriptor kConfigureFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::CommandId, false}, {Kind::U32, false}, {Kind::Region, false}, {Kind::Label, false}, {Kind::RadioMode, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::Channels, true}, {Kind::Id, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::ChannelIds, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true} };
+inline constexpr FieldDescriptor kConfigureFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::CommandId, false}, {Kind::U32, false}, {Kind::Region, false}, {Kind::Label, false}, {Kind::RadioMode, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::Channels, true}, {Kind::Id, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::ChannelIds, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true} };
 inline constexpr std::size_t kConfigureLink = 0;
 inline constexpr std::size_t kConfigureBoot = 1;
 inline constexpr std::size_t kConfigureId = 2;
@@ -130,6 +132,7 @@ inline constexpr std::size_t kConfigureChannelIds = 20;
 inline constexpr std::size_t kConfigureTxBoost = 21;
 inline constexpr std::size_t kConfigureLedEnabled = 22;
 inline constexpr std::size_t kConfigureOtherNetworks = 23;
+inline constexpr std::size_t kConfigureRepeater = 24;
 inline constexpr FieldDescriptor kResultFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::CommandId, false}, {Kind::Outcome, false}, {Kind::U32, false} };
 inline constexpr std::size_t kResultLink = 0;
 inline constexpr std::size_t kResultBoot = 1;
@@ -174,7 +177,7 @@ inline constexpr FieldDescriptor kRadioQueryFields[] = { {Kind::Id, false}, {Kin
 inline constexpr std::size_t kRadioQueryLink = 0;
 inline constexpr std::size_t kRadioQueryBoot = 1;
 inline constexpr std::size_t kRadioQueryRequest = 2;
-inline constexpr FieldDescriptor kRadioStatusFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, true}, {Kind::U32, true} };
+inline constexpr FieldDescriptor kRadioStatusFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true} };
 inline constexpr std::size_t kRadioStatusLink = 0;
 inline constexpr std::size_t kRadioStatusBoot = 1;
 inline constexpr std::size_t kRadioStatusRequest = 2;
@@ -188,6 +191,10 @@ inline constexpr std::size_t kRadioStatusHeapFree = 9;
 inline constexpr std::size_t kRadioStatusStackFree = 10;
 inline constexpr std::size_t kRadioStatusLastRssi = 11;
 inline constexpr std::size_t kRadioStatusLastSnr = 12;
+inline constexpr std::size_t kRadioStatusUptime = 13;
+inline constexpr std::size_t kRadioStatusForwarded = 14;
+inline constexpr std::size_t kRadioStatusBatteryPercent = 15;
+inline constexpr std::size_t kRadioStatusBatteryMv = 16;
 inline constexpr FieldDescriptor kInboxQueryFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false} };
 inline constexpr std::size_t kInboxQueryLink = 0;
 inline constexpr std::size_t kInboxQueryBoot = 1;
@@ -319,13 +326,14 @@ inline constexpr std::size_t kNetworkAdvanceBoot = 1;
 inline constexpr std::size_t kNetworkAdvanceRequest = 2;
 inline constexpr std::size_t kNetworkAdvanceEpoch = 3;
 inline constexpr std::size_t kNetworkAdvanceProof = 4;
-inline constexpr FieldDescriptor kLinkTestFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::CommandId, false}, {Kind::U32, false}, {Kind::Id, true} };
+inline constexpr FieldDescriptor kLinkTestFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::CommandId, false}, {Kind::U32, false}, {Kind::Id, true}, {Kind::U32, true} };
 inline constexpr std::size_t kLinkTestLink = 0;
 inline constexpr std::size_t kLinkTestBoot = 1;
 inline constexpr std::size_t kLinkTestId = 2;
 inline constexpr std::size_t kLinkTestAction = 3;
 inline constexpr std::size_t kLinkTestDestination = 4;
-inline constexpr FieldDescriptor kLinkTestStatusFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::CommandId, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::Id, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true} };
+inline constexpr std::size_t kLinkTestDetail = 5;
+inline constexpr FieldDescriptor kLinkTestStatusFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::CommandId, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::Id, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true} };
 inline constexpr std::size_t kLinkTestStatusLink = 0;
 inline constexpr std::size_t kLinkTestStatusBoot = 1;
 inline constexpr std::size_t kLinkTestStatusId = 2;
@@ -337,6 +345,10 @@ inline constexpr std::size_t kLinkTestStatusHeardRssi = 7;
 inline constexpr std::size_t kLinkTestStatusHeardSnr = 8;
 inline constexpr std::size_t kLinkTestStatusReplyRssi = 9;
 inline constexpr std::size_t kLinkTestStatusReplySnr = 10;
+inline constexpr std::size_t kLinkTestStatusUptime = 11;
+inline constexpr std::size_t kLinkTestStatusForwarded = 12;
+inline constexpr std::size_t kLinkTestStatusBatteryPercent = 13;
+inline constexpr std::size_t kLinkTestStatusBatteryMv = 14;
 inline constexpr FieldDescriptor kAddressLoadFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, true}, {Kind::Id, true}, {Kind::Hex, true} };
 inline constexpr std::size_t kAddressLoadLink = 0;
 inline constexpr std::size_t kAddressLoadBoot = 1;
@@ -366,11 +378,11 @@ inline constexpr MessageDescriptor kMessages[] = {
   {MessageType::Hello, kHelloFields, 5},
   {MessageType::Welcome, kWelcomeFields, 27},
   {MessageType::Sync, kSyncFields, 4},
-  {MessageType::Snapshot, kSnapshotFields, 25},
-  {MessageType::Event, kEventFields, 24},
+  {MessageType::Snapshot, kSnapshotFields, 26},
+  {MessageType::Event, kEventFields, 25},
   {MessageType::Ping, kPingFields, 2},
   {MessageType::Pong, kPongFields, 3},
-  {MessageType::Configure, kConfigureFields, 24},
+  {MessageType::Configure, kConfigureFields, 25},
   {MessageType::Result, kResultFields, 5},
   {MessageType::Query, kQueryFields, 3},
   {MessageType::Error, kErrorFields, 3},
@@ -378,7 +390,7 @@ inline constexpr MessageDescriptor kMessages[] = {
   {MessageType::MessageStatus, kMessageStatusFields, 10},
   {MessageType::MessageQuery, kMessageQueryFields, 3},
   {MessageType::RadioQuery, kRadioQueryFields, 3},
-  {MessageType::RadioStatus, kRadioStatusFields, 13},
+  {MessageType::RadioStatus, kRadioStatusFields, 17},
   {MessageType::InboxQuery, kInboxQueryFields, 3},
   {MessageType::InboxHead, kInboxHeadFields, 5},
   {MessageType::InboxRead, kInboxReadFields, 5},
@@ -397,8 +409,8 @@ inline constexpr MessageDescriptor kMessages[] = {
   {MessageType::NetworkErase, kNetworkEraseFields, 3},
   {MessageType::InboxChanged, kInboxChangedFields, 3},
   {MessageType::NetworkAdvance, kNetworkAdvanceFields, 5},
-  {MessageType::LinkTest, kLinkTestFields, 5},
-  {MessageType::LinkTestStatus, kLinkTestStatusFields, 11},
+  {MessageType::LinkTest, kLinkTestFields, 6},
+  {MessageType::LinkTestStatus, kLinkTestStatusFields, 15},
   {MessageType::AddressLoad, kAddressLoadFields, 7},
   {MessageType::AddressStatus, kAddressStatusFields, 6},
   {MessageType::DeviceReset, kDeviceResetFields, 4},

@@ -82,12 +82,18 @@ struct Settings {
   // Also use Meshtastic's and MeshCore's default public channels for Public (D75). Off by default,
   // because a radio that takes turns between networks misses messages.
   bool other_networks = false;
+  // A radio that stays in one place and passes messages on (D90). While it is on, effective()
+  // decides how the radio works, and the settings here are kept for when it is turned off.
+  bool repeater = false;
   PositionSettings position{};
   DiscoverySettings discovery{};
   RadioSettings radio{};
   Region region = Region::Unset;
   Text<64> label{};
 };
+// The settings the radio works by. A repeater's are fixed, so there is nothing to get wrong: only
+// its name, region, range and channels are its owner's.
+Settings effective(const Settings&);
 struct Snapshot {
   Settings settings{};
   std::uint32_t revision = 0;
@@ -98,7 +104,7 @@ struct Command {
   std::uint32_t expected_revision = 0;
   Settings settings{};
   bool has_radio = false, has_discovery = false, has_position = false, has_screen = false,
-       has_led = false, has_other_networks = false;
+       has_led = false, has_other_networks = false, has_repeater = false;
 };
 enum class Outcome { Committed, Conflict, Rejected, Unknown };
 struct Result {

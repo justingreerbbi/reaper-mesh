@@ -1654,6 +1654,9 @@ a.setting-row {
   width: 40px;
   height: 40px;
 }
+.page-body > .notice {
+  flex-shrink: 0;
+}
 .field-test-actions {
   display: flex;
   flex-wrap: wrap;

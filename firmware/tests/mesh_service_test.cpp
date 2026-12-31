@@ -151,7 +151,7 @@ int main(int argc, char** argv) {
                           scenario == "unset" || scenario == "teamrelay" ||
                           scenario == "detached" || scenario == "rotation" ||
                           scenario == "linktest" || scenario == "longrange" ||
-                          scenario == "networks" || scenario == "route");
+                          scenario == "networks" || scenario == "route" || scenario == "repeater");
   service.begin();
   CHECK(info.probe);
   d::Snapshot config{};
@@ -380,6 +380,107 @@ int main(int argc, char** argv) {
       }
     }
     std::cout << "ok burst\n";
+    return 0;
+  }
+  if (scenario == "repeater") {
+    // Whatever the settings say, and with no agent attached.
+    config.settings.radio.mode = d::RadioMode::Off;
+    config.settings.discovery.beacon = true;
+    config.settings.repeater = true;
+    config.settings.label = text<64>("Ridge");
+    ++config.revision;
+    const auto reason = [&](const char* value) {
+      return info.reason.length == std::strlen(value) &&
+             !std::memcmp(info.reason.bytes.data(), value, info.reason.length);
+    };
+    // Runs with nobody attached until something is sent, and lets that finish.
+    std::uint64_t now = 0;
+    const auto sends = [&](std::uint64_t from, std::uint64_t until) {
+      transmitted = false;
+      for (now = from; now < until && !transmitted; now += 10)
+        service.tick(&config, now, false);
+      if (!transmitted)
+        return false;
+      irq = 1;
+      service.tick(&config, now, false);
+      service.tick(&config, now + 1, false);
+      return true;
+    };
+    service.tick(&config, 1, false);
+    service.tick(&config, 400000, false);
+    CHECK(info.repeater && reason("repeater") && !transmitted);  // It never announces itself.
+    // It passes on a message for everyone, and keeps none of it.
+    m::Packet message{};
+    message.kind = m::PacketKind::Data;
+    message.key = {2, 7, 1};
+    message.destination = m::kBroadcast;
+    message.hops = 3;
+    message.count = 1;
+    message.size = message.total = 2;
+    message.bytes[0] = 'h';
+    message.bytes[1] = 'i';
+    inject(message);
+    m::Packet heard{};
+    CHECK(sends(400001, 404000) && opened(heard) && heard.key == message.key && heard.hops == 2);
+    CHECK(info.health.forwarded == 1 && !inbox.latest());
+    // One for the repeater itself is not confirmed, because nobody will read it.
+    message.destination = 1;
+    ++message.key.sequence;
+    inject(message);
+    CHECK(!sends(404010, 408000) && !inbox.latest());
+    // It gives its name to someone who asks who is near.
+    m::Packet request{};
+    request.kind = m::PacketKind::Discover;
+    request.key = {2, 7, 3};
+    request.destination = m::kBroadcast;
+    request.count = 1;
+    request.size = request.total = 2;
+    request.bytes[0] = 1;
+    inject(request);
+    CHECK(sends(408010, 416000) && opened(heard) && heard.kind == m::PacketKind::Presence &&
+          heard.bytes[0] == 1 && heard.bytes[1] == 5);
+    // It answers a check with how it is.
+    info.health.percent = 90;
+    m::Packet check{};
+    check.kind = m::PacketKind::LinkTest;
+    check.key = {2, 7, 4};
+    check.destination = 1;
+    check.count = 1;
+    check.size = check.total = 1;
+    check.bytes[0] = 2;
+    inject(check);
+    CHECK(sends(420000, 421000) && opened(heard) && heard.size == m::kLinkReportBytes &&
+          heard.bytes[12] == 90 && heard.bytes[18] == 1);
+    transmitted = false;
+    // Its agent can't write from it, and is told why.
+    const std::uint8_t body = 'x';
+    messages.submit(text<64>("agent"), text<75>("agent:1"), 0, text<64>("broadcast"), 0, 1, &body,
+                    1, 421002, true);
+    service.tick(&config, 421002, true);
+    CHECK(messages.query(text<75>("agent:1")).state == d::MessageState::Failed && !transmitted);
+    // A radio chip that stops answering is set up again, with nobody there.
+    failure = true;
+    service.tick(&config, 421100, false);
+    service.tick(&config, 421200, false);
+    CHECK(!service.radio().healthy() && !service.restart_due(900000, false));
+    failure = false;
+    service.tick(&config, 440000, false);
+    CHECK(!service.radio().healthy());
+    service.tick(&config, 451300, false);
+    service.tick(&config, 451400, false);
+    CHECK(service.radio().healthy() && reason("repeater"));
+    // If it never comes back, the board restarts, but not while someone is connected to it.
+    failure = true;
+    for (now = 452000; now < 1060000; now += 5000)
+      service.tick(&config, now, false);
+    CHECK(service.restart_due(1060000, false) && !service.restart_due(1060000, true));
+    failure = false;
+    // Off, it is an ordinary radio again, with the settings it had.
+    config.settings.repeater = false;
+    ++config.revision;
+    service.tick(&config, 1100000, false);
+    CHECK(!info.repeater && reason("radio-off") && !service.restart_due(9000000, false));
+    std::cout << "ok repeater\n";
     return 0;
   }
   if (scenario == "linktest") {

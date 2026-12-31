@@ -1,5 +1,6 @@
 // The Device tab's home page, Diagnostics, and This app.
 import { guideRuns } from './guide.ts';
+import { workingRadio } from '../../packages/agent-core/repeater.ts';
 import { readSignal } from '../../packages/protocol/link-test.ts';
 import {
   access,
@@ -107,7 +108,7 @@ export function renderDevice() {
   const state = linkState();
   const ready = state === 'ready';
   const config = knownConfig();
-  const radio = config?.radio;
+  const radio = workingRadio(config);
   const device = lastDeviceId();
   const connected = hasDevice();
   const name = config?.label || (device ? `Node ${shortNode(device)}` : 'No device connected');
@@ -124,14 +125,16 @@ export function renderDevice() {
   drawDeviceArt(
     element('device-art'),
     connected ? name.toUpperCase() : 'REAPER',
-    connected && radio && config ? `${MODE_LABELS[radio.mode]} · ${config.region}` : '',
+    connected && radio && config
+      ? `${config.repeater ? 'Repeater' : MODE_LABELS[radio.mode]} · ${config.region}`
+      : '',
     ready,
   );
   text('device-disconnect', connected ? 'Disconnect' : 'Connect a device');
   element('lock-app').hidden = !active || !access?.protected;
   setNotice('device-block', ready ? (connection.writeBlockReason ?? undefined) : undefined, 'warn');
 
-  text('stat-radio', radio ? MODE_LABELS[radio.mode] : '—');
+  text('stat-radio', config?.repeater ? 'Repeater' : radio ? MODE_LABELS[radio.mode] : '—');
   text('stat-radio-detail', r ? r.state : (connection.radioError ?? ''));
   text('stat-power', radio ? LEVEL_LABELS[radio.level] : '—');
   text(
