@@ -272,11 +272,19 @@ void MeshService::tick(const d::Snapshot* stored, std::uint64_t now, bool attach
   if (!wanted || (info_.probe && radio_.healthy())) {
     working_at_ = now;
     retry_at_ = now + kRetryMs;
-  } else if (configured_ && info_.probe && now >= retry_at_) {
-    retry_at_ = now + kRetryMs;
-    messages_.quiesce();
-    link_test_.quiesce();
-    configured_ = false;
+    silent_ = false;
+  } else if (configured_ && info_.probe) {
+    if (!silent_) {
+      silent_ = true;
+      increment(stopped_);
+      stopped_at_ = bus_.last_command();
+    }
+    if (now >= retry_at_) {
+      retry_at_ = now + kRetryMs;
+      messages_.quiesce();
+      link_test_.quiesce();
+      configured_ = false;
+    }
   }
   const bool policy_changed = configured_ && changed(settings_, snapshot->settings);
   if (!configured_ || policy_changed) {

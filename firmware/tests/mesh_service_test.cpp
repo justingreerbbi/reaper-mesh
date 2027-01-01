@@ -30,7 +30,7 @@ bool RadioBus::begin() {
   return device_ && !failed_;
 }
 bool RadioBus::ready(std::uint32_t) {
-  return !failure;
+  return true;
 }
 bool RadioBus::reset() {
   return !failure;
@@ -42,6 +42,7 @@ void RadioBus::wait(std::uint32_t) {}
 void RadioBus::wake() {}
 #endif
 bool RadioBus::transfer(const std::uint8_t* tx, std::uint8_t* rx, std::size_t size) {
+  last_command_ = tx[0];
   if (failure)
     return false;
   std::memset(rx, 0, size);
@@ -463,17 +464,20 @@ int main(int argc, char** argv) {
     service.tick(&config, 421100, false);
     service.tick(&config, 421200, false);
     CHECK(!service.radio().healthy() && !service.restart_due(900000, false));
+    CHECK(service.radio_faults().stopped == 1 && service.radio_faults().command == 0x12);
     failure = false;
     service.tick(&config, 440000, false);
     CHECK(!service.radio().healthy());
     service.tick(&config, 451300, false);
     service.tick(&config, 451400, false);
     CHECK(service.radio().healthy() && reason("repeater"));
+    CHECK(service.radio_faults().stopped == 1);  // Each time counts once, however long it lasts.
     // If it never comes back, the board restarts, but not while someone is connected to it.
     failure = true;
     for (now = 452000; now < 1060000; now += 5000)
       service.tick(&config, now, false);
     CHECK(service.restart_due(1060000, false) && !service.restart_due(1060000, true));
+    CHECK(service.radio_faults().stopped == 2);
     failure = false;
     // Off, it is an ordinary radio again, with the settings it had.
     config.settings.repeater = false;

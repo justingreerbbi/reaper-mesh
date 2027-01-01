@@ -23,6 +23,9 @@ class RadioBus : public reaper::radio::Bus {
  private:
   spi_device_handle_t device_ = nullptr;
   bool failed_ = false;
+  // The SPI driver still holds transaction_, tx_ and rx_.
+  bool pending_ = false;
+  bool finish();
   std::uint8_t last_command_ = 0;
   // Keep queued transaction storage alive even if native completion times out.
   spi_transaction_t transaction_{};
