@@ -39,6 +39,7 @@ class Lr1110 {
   std::uint8_t chip_mode() const { return chip_type_; }
   std::uint8_t command_status() const { return command_status_; }
   std::uint16_t device_errors() const { return errors_; }
+  static constexpr std::uint32_t lost() { return 0; }
   std::uint16_t firmware() const { return firmware_; }
 
  private:

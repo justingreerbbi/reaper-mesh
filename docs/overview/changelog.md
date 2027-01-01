@@ -20,6 +20,18 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ---
 
+## Unreleased
+
+- **Fixed:** a T-Beam, Heltec V3, Heltec V4 or Wireless Stick V3 whose radio chip answered late once could not set it up
+  again, so it stayed silent until it was restarted. The repair every 30 seconds now works there too.
+- **Fixed:** a T-Beam whose radio chip lost its settings went deaf and still said it was receiving. It now checks every
+  second and repairs itself, and resets the chip after a minute without hearing anything, as the other boards do.
+- **Added:** the screen's Debug page counts radio chip failures, so the next one leaves a trace.
+- **Verified** on a computer only, with the boards' own code against a simulated chip. Nothing has been installed on a
+  radio. Whether either gap caused the silent T-Beam the owner reported is not known.
+
+---
+
 ## v0.19.0 — January 1, 2027
 
 - **Added:** updating a radio without a cable, in the web, desktop and phone apps (D91). Open **Device → Update without a

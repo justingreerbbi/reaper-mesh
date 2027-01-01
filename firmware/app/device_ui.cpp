@@ -277,6 +277,9 @@ void nodes_page(Frame& f, const Status& s) {
     right(f, kWidth - 1, y, when);
   }
 }
+unsigned long few(std::uint32_t n) {
+  return n < 999 ? n : 999;
+}
 void debug_page(Frame& f, const Status& s) {
   header(f, "DEBUG", Page::Debug);
   char buffer[32];
@@ -297,9 +300,14 @@ void debug_page(Frame& f, const Status& s) {
   std::snprintf(buffer, sizeof(buffer), "RX %lu TX %lu", static_cast<unsigned long>(s.rx),
                 static_cast<unsigned long>(s.tx));
   text(f, 0, 38, buffer);
-  std::snprintf(buffer, sizeof(buffer), "HEAP %luK STACK %luK",
-                static_cast<unsigned long>(s.heap / 1024),
-                static_cast<unsigned long>(s.stack / 1024));
+  // Radio failures take the place of the memory figures, which an agent can still read.
+  if (s.radio_stopped || s.radio_lost)
+    std::snprintf(buffer, sizeof(buffer), "RADIO S%lu/%02X L%lu", few(s.radio_stopped),
+                  s.radio_command, few(s.radio_lost));
+  else
+    std::snprintf(buffer, sizeof(buffer), "HEAP %luK STACK %luK",
+                  static_cast<unsigned long>(s.heap / 1024),
+                  static_cast<unsigned long>(s.stack / 1024));
   text(f, 0, 47, buffer);
   const auto up = s.uptime_s;
   std::snprintf(buffer, sizeof(buffer), "UP %luh %02lum %02lus R%u",
@@ -428,7 +436,10 @@ void compact_nodes(Frame& f, const Status& s) {
 }
 void compact_debug(Frame& f, const Status& s) {
   char buffer[32];
-  std::snprintf(buffer, sizeof(buffer), "REV %lu", static_cast<unsigned long>(s.revision));
+  if (s.radio_stopped || s.radio_lost)
+    std::snprintf(buffer, sizeof(buffer), "S%lu L%lu", few(s.radio_stopped), few(s.radio_lost));
+  else
+    std::snprintf(buffer, sizeof(buffer), "REV %lu", static_cast<unsigned long>(s.revision));
   row(f, 0, buffer);
   std::snprintf(buffer, sizeof(buffer), "RX %lu", static_cast<unsigned long>(s.rx));
   row(f, 1, buffer);

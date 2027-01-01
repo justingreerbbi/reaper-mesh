@@ -292,6 +292,15 @@ int main(int argc, char** argv) {
     render(s, status, debug);
     CHECK(count(main) > 300 && count(nodes) > 200 && count(debug) > 300);
     CHECK(main != nodes && nodes != debug && main != debug);
+    // Radio failures show on the Debug page, each kind by itself.
+    Status faulty = status;
+    Frame stopped{}, lost{};
+    faulty.radio_stopped = 1;
+    render(s, faulty, stopped);
+    faulty.radio_stopped = 0;
+    faulty.radio_lost = 4294967295u;
+    render(s, faulty, lost);
+    CHECK(stopped != debug && lost != debug && stopped != lost);
     // Long, non-ASCII and empty strings stay within the frame and render deterministically.
     Status odd = status;
     odd.name = "\xc3\xa9t\xc3\xa9 \xe2\x9c\x93 a-very-long-device-name-that-will-not-fit";
@@ -341,6 +350,10 @@ int main(int argc, char** argv) {
     CHECK(inside(main) && inside(nodes) && inside(debug));
     CHECK(count(main) > 80 && count(nodes) > 50 && count(debug) > 80);
     CHECK(main != nodes && nodes != debug && main != debug);
+    auto faulty = status;
+    faulty.radio_stopped = faulty.radio_lost = 4294967295u;
+    render_compact(s, faulty, f);
+    CHECK(inside(f) && f != debug);
     auto repeater = status;
     repeater.repeater = true;
     repeater.forwarded = 4294967295u;

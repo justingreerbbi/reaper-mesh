@@ -47,6 +47,13 @@ class MeshService {
   bool restart_due(std::uint64_t now, bool attached) const {
     return info_.repeater && !attached && now >= working_at_ + kRestartMs;
   }
+  // Since the board started: how often the radio chip stopped answering, the command it stopped at
+  // the last time, and how often it was found without its settings. For the Debug page.
+  struct RadioFaults {
+    std::uint32_t stopped = 0, lost = 0;
+    std::uint8_t command = 0;
+  };
+  RadioFaults radio_faults() const { return {stopped_, radio_.lost(), stopped_at_}; }
 
  private:
   reaper::device::MessageQueue& messages_;
@@ -79,4 +86,7 @@ class MeshService {
   reaper::mesh::Frame frame_{};
   std::uint64_t pending_at_ = 0;
   std::uint64_t retry_at_ = 0, working_at_ = 0;
+  bool silent_ = false;
+  std::uint32_t stopped_ = 0;
+  std::uint8_t stopped_at_ = 0;
 };

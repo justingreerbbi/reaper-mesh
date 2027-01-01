@@ -58,9 +58,8 @@ bool RadioBus::transfer(const std::uint8_t* tx, std::uint8_t* rx, std::size_t si
     off();
     return false;
   }
-  spi_transaction_t* completed = nullptr;
-  if (spi_device_get_trans_result(device_, &completed, pdMS_TO_TICKS(20)) != ESP_OK ||
-      completed != &transaction_) {
+  pending_ = true;
+  if (!finish()) {
     failed_ = true;
     off();
     return false;
@@ -68,8 +67,22 @@ bool RadioBus::transfer(const std::uint8_t* tx, std::uint8_t* rx, std::size_t si
   std::memcpy(rx, rx_.data(), size);
   return true;
 }
+// Collects the queued transaction. After a timeout the SPI driver still owns its memory.
+bool RadioBus::finish() {
+  spi_transaction_t* completed = nullptr;
+  const auto result = spi_device_get_trans_result(device_, &completed, pdMS_TO_TICKS(20));
+  if (result != ESP_ERR_TIMEOUT)
+    pending_ = false;
+  return result == ESP_OK && completed == &transaction_;
+}
+// Starts again after a failure, once a transaction that came back late has been collected.
 bool RadioBus::reset() {
-  if (!device_ || failed_)
+  if (!device_)
+    return false;
+  if (pending_)
+    finish();
+  failed_ = pending_;
+  if (failed_)
     return false;
   gpio_set_level(GPIO_NUM_12, 0);
   vTaskDelay(pdMS_TO_TICKS(10));

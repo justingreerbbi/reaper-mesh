@@ -124,6 +124,9 @@ struct Status {
   const char* mode = "";
   int power_dbm = 0;
   std::uint32_t heap = 0, stack = 0;
+  // Radio chip failures since the board started (MeshService::RadioFaults).
+  std::uint32_t radio_stopped = 0, radio_lost = 0;
+  std::uint8_t radio_command = 0;
   std::uint64_t uptime_s = 0;
 };
 void render(const Screen&, const Status&, Frame&);

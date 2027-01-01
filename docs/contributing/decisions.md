@@ -883,6 +883,8 @@ one was only noticed when nothing got through.
 - **It takes no messages.** Nobody is there to read them, and a delivery tick would be false.
 - **A team's repeater is a relay only (D50),** so a stolen one gives no messages away.
 - **It repairs itself.** A radio chip that stopped used to stay silent until someone came. That repair is on every radio.
+  Until January 1, 2027 it could not work on the ESP32 boards after a late SPI transfer, because their bus code refused
+  every later reset. The T-Beam's driver also gained the checks that find a chip which answers but hears nothing.
 - **Check** asks for battery, running time and packets passed on. It reuses the link test (D66), so it reaches one hop
   and costs one short frame each way. It goes in the open, because a repeater that restarted has nobody's key.
 - **It replies to discovery with no app attached,** in Open mode. Without that, its owner couldn't find it.
