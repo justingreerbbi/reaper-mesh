@@ -434,6 +434,11 @@ export class FieldDevice {
           this.#discovery = 'collecting';
           this.#later(() => {
             this.#discovery = 'complete';
+            // Each answer is a new report, as from a real radio.
+            for (const row of this.nodes) {
+              row.peerSequence++;
+              row.ageMs = 0;
+            }
           }, 3000);
         }
         send({
