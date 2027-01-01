@@ -243,7 +243,7 @@ Still to design and qualify before a public release:
   and verifies boot identity, version and configuration migration afterward. Keep the documented
   CLI recovery route.
 - The rest of the tests for [updates without a cable](../guides/flashing-firmware.md#update-without-a-cable) (D91): over
-  Bluetooth on each board, power loss at every step, and older apps with newer firmware. Whole-flash ROM writes do not
+  Bluetooth on each board but the V4, power loss at every step, and older apps with newer firmware. Whole-flash ROM writes do not
   get rollback guarantees.
 - Authenticated release manifests and images, and trust-key distribution. Checksums alone do not
   authenticate firmware. Do not burn secure-boot or anti-rollback eFuses during development.

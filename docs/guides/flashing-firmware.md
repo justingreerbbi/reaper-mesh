@@ -80,8 +80,8 @@ once to turn this on.
 `build/heltec-v4/reaper_mesh_usb.bin`.
 
 > [!NOTE]
-> So far this has run on one real radio, a Heltec V4, and over its USB connection. Bluetooth and the other boards have only
-> been tested on a computer. Keep a cable at hand the first time, above all for the T1000-E and the RAK4631. What was
+> So far this has run on one real radio, a Heltec V4, over USB and over Bluetooth from the iPhone app. The other boards have
+> only been tested on a computer. Keep a cable at hand the first time, above all for the T1000-E and the RAK4631. What was
 > tested is in [Status](../overview/status.md#what-works).
 
 ## Build and install from source

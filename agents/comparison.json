@@ -357,7 +357,7 @@
           "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "Each Reaper Mesh radio needs a cable once to get 0.19.0. Updating over Bluetooth is new and has not run on a real radio yet."
+          "note": "Each Reaper Mesh radio needs a cable once to get 0.19.0. Updating over Bluetooth is new and has run on one real radio, a Heltec V4."
         },
         {
           "feature": "Change a distant radio over the air",

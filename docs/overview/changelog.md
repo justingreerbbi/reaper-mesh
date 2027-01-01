@@ -33,9 +33,10 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 - Works with `v0.18.0` on the air, and the saved settings are the same.
 - **Tested on a Heltec V4,** with this project's own sending code over USB: a whole update, one cut off at 40% that
   carried on, firmware for another board, and firmware made to crash, after which the radio went back by itself. Its
-  settings were the same afterwards. The apps were tested with a simulated radio.
-- **Not tested:** sending an update over Bluetooth to a real radio, so how long it takes is an estimate; the button and the
-  switch over Bluetooth; the other five boards. The T1000-E and the RAK4631 replace their firmware in a different way,
+  settings were the same afterwards.
+- **Updated over Bluetooth:** the same Heltec V4, from the iPhone app with the firmware on the website. The radio kept the
+  new copy. How long it took was not measured, so the time in the guide is an estimate.
+- **Not tested:** a dropped Bluetooth connection on a real radio, the web app over Bluetooth, and the other five boards. The T1000-E and the RAK4631 replace their firmware in a different way,
   which has only run in tests on a computer.
 
 ## v0.18.0 — December 31, 2026

@@ -26,7 +26,7 @@ controls (D52) and the field test (D66).
    reached 1,521 m from a truck, with the T-Beam 25 feet up in a tree. Next is finding out why the V4 hears more noise in
    the truck than on foot.
 3. **Power-loss, interrupted-flash and 24-hour soak tests,** with an [update without a cable](../guides/flashing-firmware.md#update-without-a-cable)
-   over Bluetooth on each board (D91). Try the T1000-E and the RAK4631 with a cable at hand.
+   over Bluetooth on each board (D91). The V4 has had one that wasn't interrupted. Try the T1000-E and the RAK4631 with a cable at hand.
 4. **Rekey and relay status** (security step 2b), with portal controls. The protocol freeze
    depends on it. See the [rotation and rekey design](../contributing/rotation-design.md).
 5. **Core v1 protocol review.** Use the test results to decide what to freeze: the content
