@@ -117,6 +117,8 @@ class Radio {
   std::uint8_t chip_mode() const { return chip_mode_; }
   std::uint8_t command_status() const { return command_status_; }
   std::uint16_t device_errors() const { return errors_; }
+  // Only the SX1276 driver looks for lost settings between its quiet minutes.
+  static constexpr std::uint32_t lost() { return 0; }
   bool receiving() const { return receive_; }
 
  private:

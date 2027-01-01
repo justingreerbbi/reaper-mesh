@@ -76,6 +76,7 @@ class SharedRadio {
   std::uint8_t chip_mode() const { return radio_.chip_mode(); }
   std::uint8_t command_status() const { return radio_.command_status(); }
   std::uint16_t device_errors() const { return radio_.device_errors(); }
+  static constexpr std::uint32_t lost() { return Radio::lost(); }
 
  private:
   RadioBus& bus_;

@@ -365,6 +365,10 @@ static void run(void*) {
         status.power_dbm = MeshService::Driver::dbm(working.level, working.boost);
         status.heap = radio_info.heap_free;
         status.stack = radio_info.stack_free;
+        const auto faults = mesh.radio_faults();
+        status.radio_stopped = faults.stopped;
+        status.radio_lost = faults.lost;
+        status.radio_command = faults.command;
         status.uptime_s = now_ms / 1000;
 #ifdef REAPER_DISPLAY_64X32
         reaper::ui::render_compact(screen, status, frame);
