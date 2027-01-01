@@ -26,6 +26,8 @@ class Sx1276 {
   std::uint8_t chip_mode() const { return version_; }
   std::uint8_t command_status() const { return 0; }
   std::uint16_t device_errors() const { return 0; }
+  // Times the chip was found without its settings while it should have been receiving.
+  std::uint32_t lost() const { return lost_; }
 
  private:
   Bus& bus_;
@@ -35,6 +37,17 @@ class Sx1276 {
   bool healthy_ = false, receive_ = false, allow_tx_ = false, transmitting_ = false;
   std::uint8_t version_ = 0;
   std::uint64_t deadline_ = 0;
+  mesh::TxLevel level_ = mesh::TxLevel::Low;
+  bool boost_ = false;
+  // When a frame was last heard and sent, and when the chip is next checked. Timing starts with the
+  // first poll after configure.
+  bool timed_ = false;
+  std::uint64_t heard_ = 0, sent_ = 0, check_at_ = 0;
+  std::uint32_t lost_ = 0;
+  bool start();
+  bool setup();
+  bool settled(std::uint8_t mode);
+  void refresh(std::uint64_t now);
   bool read(std::uint8_t reg, std::uint8_t& value);
   bool write(std::uint8_t reg, std::uint8_t value);
   bool transfer(std::uint8_t reg, const std::uint8_t*, std::uint8_t*, std::size_t);
