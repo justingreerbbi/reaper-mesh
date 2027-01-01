@@ -64,6 +64,11 @@ Yes, if you download the area first. Open **Map layers** and choose **Download t
 
 Yes. Update them together. Newer firmware can send private messages that older firmware can't read.
 
+## Can I update a radio without a cable?
+
+Yes, once it has version 0.19.0, which needs the cable one last time. After that the web app in Chrome or Edge and the phone
+app can do it over Bluetooth. See [Update without a cable](../guides/flashing-firmware.md#update-without-a-cable).
+
 ## Do my messages wait if my phone is off?
 
 The radio keeps the latest 8. When your app connects again, it collects them.

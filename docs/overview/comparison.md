@@ -25,7 +25,7 @@ something is wrong or out of date, please [tell us](https://github.com/justingre
 
 <!-- comparison:start, written by tools/comparison.ts from agents/comparison.json -->
 
-Checked on December 31, 2026, for Reaper Mesh 0.18.0, Meshtastic 2.8.4 and MeshCore 1.19.0.
+Checked on December 31, 2026, for Reaper Mesh 0.19.0, Meshtastic 2.8.4 and MeshCore 1.19.0.
 
 ### Messages
 
@@ -102,7 +102,7 @@ Checked on December 31, 2026, for Reaper Mesh 0.18.0, Meshtastic 2.8.4 and MeshC
 | --- | :---: | :---: | :---: | --- |
 | **Install from a web page** | ✅ | ✅ | ✅ | Plug in the radio and pick it in the browser. |
 | **Runs on dozens of boards** | ❌ | ✅ | ✅ | Reaper Mesh runs on six. Only two of them, the Heltec V4 and the T-Beam, have run 0.16.0 on real hardware. |
-| **Update the radio without a cable** | ❌ | ✅ | ✅ | Reaper Mesh needs USB for every update. |
+| **Update the radio without a cable** | ✅ | ✅ | ✅ | Each Reaper Mesh radio needs a cable once to get 0.19.0. Updating over Bluetooth is new and has not run on a real radio yet. |
 | **Change a distant radio over the air** | ❌ | ✅ | ✅ | Reaper Mesh needs USB or Bluetooth next to the radio. |
 | **Saves battery by sleeping** | ❌ | ✅ | ✅ | Reaper Mesh radios stay awake, so batteries run down faster. MeshCore documents this for repeaters. |
 | **Weather and other sensors** | ❌ | ✅ | ✅ | MeshCore sensor nodes need some programming. |

@@ -79,6 +79,9 @@ The session is single-owner. The newest hello on either link takes over, and the
 Opening the USB port resets these boards, which also ends the Bluetooth connection. Never replay a send after a lost
 connection; recover by query, as over USB.
 
+[Firmware updates](protocol.md#firmware-updates-d91) use these same two characteristics. There is no separate update
+service.
+
 ## Flow control
 
 Since `v0.6.1`, a full receive buffer rejects the entire current ATT write with an

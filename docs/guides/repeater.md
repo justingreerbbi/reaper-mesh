@@ -76,6 +76,13 @@ Radio network** and add it to the team as a member, or choose Open mode.
 - **More repeaters aren't always better.** Each one sends every message again, on air that everyone shares. Start with
   one good spot.
 
+## Updating it
+
+If it runs `v0.19.0` or newer, you can update it over Bluetooth from the ground, without taking it down. Before you put it
+up, open **Device → Update without a cable** and turn on **Allow without the button**, because nobody can hold its button
+up there. Any phone paired with it can then update it. See
+[Update without a cable](flashing-firmware.md#update-without-a-cable).
+
 ## Privacy
 
 - A repeater can't read private messages, and it keeps no messages.

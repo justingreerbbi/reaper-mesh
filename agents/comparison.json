@@ -1,6 +1,6 @@
 {
   "checked": "December 31, 2026",
-  "versions": "Reaper Mesh 0.18.0, Meshtastic 2.8.4 and MeshCore 1.19.0",
+  "versions": "Reaper Mesh 0.19.0, Meshtastic 2.8.4 and MeshCore 1.19.0",
   "groups": [
     {
       "name": "Messages",
@@ -354,10 +354,10 @@
         },
         {
           "feature": "Update the radio without a cable",
-          "reaper": false,
+          "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "Reaper Mesh needs USB for every update."
+          "note": "Each Reaper Mesh radio needs a cable once to get 0.19.0. Updating over Bluetooth is new and has not run on a real radio yet."
         },
         {
           "feature": "Change a distant radio over the air",

@@ -159,6 +159,12 @@ at its maximum, returns zero, and the radio then transmits nothing. The counter 
 or snapshots. A board with no saved counter starts from a random value, so erasing the partition does not repeat old
 message IDs. See [radio protocol](radio-protocol.md#identity-and-boot-counter).
 
+## Updates without the button
+
+One byte under the key `wireless` in `reaper_nvs` (ID 4 in Zephyr NVS) is 1 while updates are allowed without the button
+([D91](protocol.md#firmware-updates-d91)). It is not part of the configuration record. A missing or unreadable value
+means no.
+
 ## Node ID
 
 The [node ID](radio-protocol.md#node-id) is 8 bytes under the key `node` in `reaper_nvs` (ID 3 in Zephyr NVS), and is

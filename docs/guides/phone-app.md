@@ -146,6 +146,12 @@ erase the radio or what other people have received.
 starts your conversations over. **Erase this radio** empties it. Hold the main button for 5 seconds first. See
 [Security and privacy](security.md#new-id-or-erase-a-radio).
 
+## Updating the radio
+
+**Device → Update without a cable** puts new firmware on your radio over Bluetooth, if it has `v0.19.0` or newer. Hold
+the radio's main button for 5 seconds, then keep the app open until it is done. See
+[Update without a cable](flashing-firmware.md#update-without-a-cable).
+
 ## If something looks wrong
 
 | Problem | Try this |
@@ -160,7 +166,8 @@ More fixes are in [Troubleshooting](troubleshooting.md).
 
 ## Not in the phone app yet
 
-- Installing firmware. Use the [installer](https://reapermesh.com/flash/) on a computer.
+- Installing firmware for the first time, or on a radio older than `v0.19.0`. Use the
+  [installer](https://reapermesh.com/flash/) on a computer.
 - Plugins. They work in the [web app](plugins.md).
 
 More help is on the [support page](https://reapermesh.com/support/). To build your own app, see

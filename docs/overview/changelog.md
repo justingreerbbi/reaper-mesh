@@ -20,6 +20,24 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ---
 
+## v0.19.0 — January 1, 2027
+
+- **Added:** updating a radio without a cable, in the web, desktop and phone apps (D91). Open **Device → Update without a
+  cable**, hold the radio's button, and the app sends the new firmware over the connection it already has. Settings,
+  keys and messages stay. [Update without a cable](../guides/flashing-firmware.md#update-without-a-cable)
+- **Each radio needs the cable once more,** to get this version. After that it doesn't.
+- An update that is cut off carries on where it was. The radio refuses firmware for another board, older firmware and
+  damaged files.
+- On the Heltec boards and the T-Beam, new firmware that doesn't start is dropped, and the radio goes back to what it had.
+- **Allow without the button** is for a radio you can't reach, such as a repeater on a roof. It is off until you turn it on.
+- Works with `v0.18.0` on the air, and the saved settings are the same.
+- **Tested on a Heltec V4,** with this project's own sending code over USB: a whole update, one cut off at 40% that
+  carried on, firmware for another board, and firmware made to crash, after which the radio went back by itself. Its
+  settings were the same afterwards. The apps were tested with a simulated radio.
+- **Not tested:** sending an update over Bluetooth to a real radio, so how long it takes is an estimate; the button and the
+  switch over Bluetooth; the other five boards. The T1000-E and the RAK4631 replace their firmware in a different way,
+  which has only run in tests on a computer.
+
 ## v0.18.0 — December 31, 2026
 
 - **Added:** repeater mode, in the web, desktop and phone apps (D90). **Device → Use as a repeater** turns a radio into one

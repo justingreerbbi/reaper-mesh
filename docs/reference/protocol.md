@@ -556,6 +556,47 @@ arrive shortly after the acknowledgment, so an agent asks again a few times.
   window opened with the button is open, like `networkErase`.
 - Agents never repeat either by themselves.
 
+## Firmware updates (D91)
+
+Welcome feature bit 25 (33554432) means the device can take new firmware over this session. It works the same over USB
+and Bluetooth.
+
+- `updateRequest` (tag 41) carries `link`, `boot`, `request` and `action`. Action 0 asks for the state, 1 begins, 2
+  finishes, 3 cancels, and 4 and 5 turn updates without the button on and off. Action 1 adds `size` and `sha256` (32
+  bytes as hex) of the image, which is the application image alone.
+- `updateStatus` (tag 42) answers each request, and each block with `request` 0. It carries `state` (`idle`,
+  `receiving`, `restarting`, `refused` or `failed`), `received` and `size` in bytes, `blockBytes`, `board`, `allowed`
+  (0 or 1), `approved` (seconds left after the button), and `sha256` and `reason` when there are any.
+
+**Blocks** are not typed messages. Their payload starts with byte `02` where a message has `01`, in the same frame with
+the same CRC:
+
+| Offset | Size | Field |
+| ---: | ---: | --- |
+| 0 | 1 | `02`, raw bytes |
+| 1 | 1 | `01`, firmware |
+| 2 | 4 | Offset in the image, little endian |
+| 6 | 4 | First 4 bytes of the image's SHA-256 |
+| 10 | 1–1,024 | Image bytes |
+
+**Sequence.** An agent begins, sends blocks in order from `received`, at most three ahead of the last answer, and then
+finishes. The device writes only the block that starts at `received` and answers every block with where it is, so a
+lost or repeated one does no harm. After 4 seconds without progress the agent goes back to `received`. On a new link it
+begins again with the same `size` and `sha256`, and a device that still has the transfer answers with how far it got.
+A restart or 10 quiet minutes ends the transfer.
+
+**Permission.** To begin, or to turn action 4 on, the request has to come over USB or within 2 minutes of someone
+holding the main button for 5 seconds. Beginning is also allowed while `allowed` is 1. Carrying on with the same
+transfer needs nothing more. Blocks count only from the link that owns the session.
+
+**Finishing.** The device reads the image back from flash, compares its SHA-256, and looks for the one marker every image
+carries: `01`, `reaper-fw:<board>:<firmware name>`, `02`. The board has to be its own, and the version not older than
+what runs. It then answers `restarting` and restarts. An agent connects again and compares `firmware` in
+`capabilities`, because only that shows which firmware runs.
+
+Reasons: `needs-button`, `too-large`, `wrong-board`, `older-firmware`, `damaged`, `not-firmware`, `storage`, `busy` (the
+last update is still proving itself), `low-battery`, `not-started`, `incomplete`, `blocked` and `unsupported`.
+
 ## Agent features, payloads and inbox alert (D50)
 
 `hello` appends optional `agentFeatures`. Bit 0 asks for inbox alerts, and bit 1 says this agent handles message

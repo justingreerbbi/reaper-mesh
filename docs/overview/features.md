@@ -92,12 +92,13 @@ Android isn't out yet.
 | --- | --- | :---: | --- |
 | Six boards | From a pocket tracker to a powerful Heltec V4 | 4 fully, 2 experimental | [Boards](../boards/README.md) |
 | Install from the browser | Puts the firmware on over USB in about a minute | ✅ on some boards | [Flashing firmware](../guides/flashing-firmware.md) |
+| Update without a cable | New firmware over Bluetooth from the web or phone app, once a radio has `v0.19.0` | On one board, over USB so far | [Flashing firmware](../guides/flashing-firmware.md#update-without-a-cable) |
 | Bluetooth pairing | Six-digit passkey, up to four phones or computers | ✅ | [Bluetooth](../reference/bluetooth.md) |
 | Screen and buttons | Status, battery and how many new messages there are, on boards that have a screen | ✅ | [Device screen](../reference/device-display.md) |
 | Status light | Off unless you turn it on | ✅ | [Device screen](../reference/device-display.md) |
 
 ## Not there yet
 
-The radio's own GPS, sleep modes, Android, regions outside the US, wireless updates, sensors, and storing messages for
+The radio's own GPS, sleep modes, Android, regions outside the US, sensors, and storing messages for
 people who are away. The [comparison](comparison.md) shows more of what is missing, and the [roadmap](roadmap.md) says
 what comes next.
