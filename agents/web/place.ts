@@ -16,6 +16,7 @@ export const PAGES = [
   'location',
   'bluetooth',
   'repeater',
+  'update',
   'field-test',
   'diagnostics',
   'plugins',

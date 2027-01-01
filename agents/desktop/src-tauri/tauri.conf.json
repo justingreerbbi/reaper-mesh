@@ -15,7 +15,7 @@
         "script-src": "'self' 'wasm-unsafe-eval'",
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' data: blob: https://*.arcgisonline.com https://services.arcgisonline.com https://server.arcgisonline.com",
-        "connect-src": "'self' ipc: http://ipc.localhost https://tiles.openfreemap.org https://basemap.nationalmap.gov",
+        "connect-src": "'self' ipc: http://ipc.localhost https://reapermesh.com https://tiles.openfreemap.org https://basemap.nationalmap.gov",
         "worker-src": "'self' blob:",
         "font-src": "'self' data:",
         "object-src": "'none'",
