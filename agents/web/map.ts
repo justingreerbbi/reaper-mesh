@@ -63,7 +63,7 @@ const nodeIcon = (point: MapPoint) =>
   tag(
     `node-marker node-marker--${point.kind}${point.stale ? ' node-marker--stale' : ''}`,
     '<div class="node-dot"></div>',
-    point.kind === 'self' ? 'This device' : point.name,
+    point.kind === 'self' ? 'This radio' : point.name,
     22,
   );
 

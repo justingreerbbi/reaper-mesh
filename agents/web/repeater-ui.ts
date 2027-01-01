@@ -1,6 +1,5 @@
-// The Repeater page: turning the connected radio into a repeater, how it is doing, and asking one
-// from a distance (D90).
-import { RepeaterCheck, workingRadio } from '../../packages/agent-core/repeater.ts';
+// The Repeater page: turning the connected radio into a repeater, and how it is doing (D90). Also
+// which repeaters this app knows. Testing one is in test-once-ui.ts.
 import { readHealth } from '../../packages/protocol/link-test.ts';
 import { current, mode, nodeCache, openLink, recovery, render } from './app-state.ts';
 import { saveConfig, settledMessage } from './config-save.ts';
@@ -12,13 +11,11 @@ import { isShowing, onPageChange } from './nav.ts';
 import { networkChoice, repeaterNetwork, useRepeaterNetwork } from './network-ui.ts';
 import {
   NETWORK_NOTES,
-  REPEATER_CHECK_HELP,
   REPEATER_FIRMWARE,
   REPEATER_GIVES_UP,
   REPEATER_INTRO,
   REPEATER_REGION,
   REPEATER_WORKING,
-  checkResult,
   forgetRepeater,
   healthFacts,
   readRepeaters,
@@ -30,7 +27,6 @@ import {
 import { PRESET_LABELS, writableConfig } from './settings-draft.ts';
 import { confirmSheet, setNotice } from './ui.ts';
 
-const check = new RepeaterCheck();
 let working = false;
 /** The name as typed, until it is saved. Undefined shows the radio's own. */
 let typed: string | undefined;
@@ -44,7 +40,7 @@ const store = () => (mode.value === 'demo' ? demoStore : localStorage);
 export const knownRepeaters = () => readRepeaters(store());
 export const isRepeater = (node: string) =>
   knownRepeaters().some(row => canonicalNode(row.node) === canonicalNode(node));
-function remember(repeater: KnownRepeater) {
+export function remember(repeater: KnownRepeater) {
   if (mode.value !== 'demo' && !recovery.writable) return;
   try {
     rememberRepeater(store(), repeater);
@@ -52,6 +48,12 @@ function remember(repeater: KnownRepeater) {
     // Only a convenience: it can be checked again.
   }
 }
+
+/** Until it is found again, or turns out to be a repeater after all. */
+export const forgetKnown = (node: string) => {
+  for (const row of knownRepeaters())
+    if (canonicalNode(row.node) === canonicalNode(node)) forgetRepeater(store(), row.node);
+};
 
 /** The connected radio, when it is a repeater. */
 const own = () => {
@@ -75,27 +77,13 @@ export function tickRepeater() {
     } else if (isRepeater(device) && (mode.value === 'demo' || recovery.writable))
       forgetRepeater(store(), device);
   }
-  if (!check.asking) return;
-  try {
-    if (check.tick(connection, Math.floor(performance.now()))) {
-      const { node, state, health } = check.last!;
-      if (state === 'answered')
-        remember({ node, name: nameOf(node), team: false, at: Date.now(), health: health! });
-      // It was turned back into an ordinary radio somewhere else.
-      if (state === 'plain' && isRepeater(node)) forgetRepeater(store(), node);
-    }
-  } catch {
-    // The link went between the checks and the send. The next pass sees it.
-  }
+  // What it said about itself when it was found (D92). A radio that says nothing may have older firmware.
+  for (const row of nodeCache.nodes)
+    if (row.repeater && !isRepeater(row.node)) remember({ node: row.node, name: row.name });
 }
 
-const nameOf = (node: string) =>
-  nodeCache.nodes.find(row => canonicalNode(row.node) === canonicalNode(node))?.name ??
-  knownRepeaters().find(row => row.node === node)?.name ??
-  '';
-
 const signatures = new Map<string, string>();
-function facts(id: string, rows: [string, string][]) {
+export function facts(id: string, rows: [string, string][]) {
   const signature = JSON.stringify(rows);
   if (signatures.get(id) === signature) return;
   signatures.set(id, signature);
@@ -218,73 +206,18 @@ function renderOwn() {
   stop.disabled = working || model.pending || !!connection.writeBlockReason;
 }
 
-function renderCheck() {
-  const { connection } = current().adapter;
-  const self = canonicalNode(lastDeviceId() ?? '');
-  const known = knownRepeaters().filter(row => canonicalNode(row.node) !== self);
-  const others = nodeCache.nodes.filter(
-    row =>
-      canonicalNode(row.node) !== self &&
-      !known.some(item => canonicalNode(item.node) === canonicalNode(row.node)),
-  );
-  const rows = [
-    ...known.map(row => ({ value: row.node, label: distinctLabel(row.name, row.node, known) })),
-    ...others.map(row => ({
-      value: row.node,
-      label: nodeLabel(row.name, row.node),
-    })),
-  ];
-  options('repeater-target', rows);
-  const select = element<HTMLSelectElement>('repeater-target');
-  if (check.asking) select.value = check.last!.node;
-  select.disabled = check.asking || !rows.length;
-  element('repeater-check-row').hidden = !rows.length;
-  const row = known.find(item => item.node === select.value);
-  const team = !!row?.team;
-  setNotice(
-    'repeater-check-problem',
-    !rows.length
-      ? 'No repeater yet. Set one up here, or press Discover on the Nodes tab near one.'
-      : team
-        ? "This one works for a team. It holds no key to answer with, so its screen is the place to see how it's doing."
-        : connection.sync.state !== 'ready'
-          ? 'Connect a radio to check a repeater.'
-          : !connection.supportsRepeater
-            ? "Update this radio's firmware to check a repeater."
-            : (connection.writeBlockReason ??
-              (workingRadio(connection.sync.config)?.mode === 'mesh'
-                ? undefined
-                : 'The radio is not in Mesh mode, so it cannot ask.')),
-    'warn',
-  );
-  element<HTMLButtonElement>('repeater-check').disabled =
-    check.asking || !element('repeater-check-problem').hidden;
-  const answer = check.last?.node === select.value ? check.last : undefined;
-  const result = answer && checkResult(answer);
-  element('repeater-result').hidden = !result && !row?.health;
-  element('repeater-result-dot').dataset.tone = result?.tone ?? 'muted';
-  text(
-    'repeater-result-text',
-    result?.text ?? (row?.at ? `Last checked ${formatAgo(row.at)}.` : ''),
-  );
-  facts('repeater-result-facts', result?.facts ?? (row?.health ? healthFacts(row.health) : []));
-}
-
 export function renderRepeater() {
   const { connection } = current().adapter;
   text(
     'row-repeater',
     own()
       ? 'On. This radio passes messages on'
-      : knownRepeaters().length
-        ? 'Set one up, or check on one'
-        : connection.sync.state === 'ready' && !connection.supportsRepeater
-          ? 'Needs newer firmware'
-          : 'Leave this radio somewhere to pass messages on',
+      : connection.sync.state === 'ready' && !connection.supportsRepeater
+        ? 'Needs newer firmware'
+        : 'Leave this radio somewhere to pass messages on',
   );
   if (!isShowing('repeater')) return;
   renderOwn();
-  renderCheck();
 }
 
 async function act(action: () => Promise<void>) {
@@ -340,7 +273,6 @@ export function initRepeater() {
   text('repeater-intro', REPEATER_INTRO);
   text('repeater-gives-up', REPEATER_GIVES_UP);
   text('repeater-working', REPEATER_WORKING);
-  text('repeater-check-help', REPEATER_CHECK_HELP);
   onPageChange(left => {
     if (left === 'repeater' && !working) typed = undefined;
   });
@@ -352,12 +284,6 @@ export function initRepeater() {
     event.preventDefault();
     void start();
   });
-  for (const id of ['repeater-for', 'repeater-target'])
-    element(id).addEventListener('change', render);
+  element('repeater-for').addEventListener('change', render);
   element('repeater-stop').addEventListener('click', () => void stop());
-  element('repeater-check').addEventListener('click', () => {
-    const node = element<HTMLSelectElement>('repeater-target').value;
-    if (node && !check.asking) check.start(node, Math.floor(performance.now()));
-    render();
-  });
 }

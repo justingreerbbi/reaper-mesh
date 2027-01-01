@@ -222,7 +222,7 @@ export class InboxReader {
     if (this.#pending) {
       if (now < this.#pending.deadline) return;
       if (this.#pending.attempts >= 3) {
-        this.error = 'The device is not answering, so new messages may be missing. Trying again.';
+        this.error = 'The radio is not answering, so new messages may be missing. Trying again.';
         this.#stalled = true;
         this.#pending = undefined;
         this.#next = now + INBOX_RETRY_MS;

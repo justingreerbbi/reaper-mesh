@@ -17,9 +17,9 @@ export const TIME_CHOICES: readonly Readonly<{ value: number; label: string }>[]
 export const LOCATION_INTRO =
   'Only the people and private channels you choose can read it. It goes out encrypted, as a message of its own to each one.';
 export const LOCATION_OPEN_WARNING =
-  'Your radio is also set to announce its position to other nodes, without this protection. Starting turns that off.';
+  'Your radio is also set to announce its position to other radios, without this protection. Starting turns that off.';
 export const LOCATION_STILL_OPEN =
-  'Your radio is still announcing its position to other nodes, without this protection. Turn that off to share only with the people you chose.';
+  'Your radio is still announcing its position to other radios, without this protection. Turn that off to share only with the people you chose.';
 export const LOCATION_LIMITS =
   'Others can still see that a radio is sending, but not what, whose it is or who it is for. Anyone you share with can keep what they receive after you stop, and everyone with a channel’s key can read what is shared there.';
 /** Shown where places are kept, while no app PIN is set. */

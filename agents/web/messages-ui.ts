@@ -542,7 +542,7 @@ function askDelete(row: Conversation) {
       : '';
     void confirmSheet({
       title: `Delete ${row.name}?`,
-      body: `Removes this channel from your device, which stops any of its messages waiting to send, and deletes its messages from this browser. Other people keep their copies.${key}`,
+      body: `Removes this channel from your radio, which stops any of its messages waiting to send, and deletes its messages from this browser. Other people keep their copies.${key}`,
       confirm: 'Delete',
       cancel: 'Keep',
       danger: true,
@@ -820,7 +820,7 @@ export function renderMessages() {
     // The notice above the box says it for a direct message, with what to do about it.
     (element('thread-private').hidden ? channelBlock : undefined) ??
       (!ready
-        ? 'Connect a device to send'
+        ? 'Connect a radio to send'
         : (connection.messageBlockReason ??
           (uploading
             ? 'Uploading message…'
@@ -831,7 +831,7 @@ export function renderMessages() {
                   ? 'This radio is not on a network, so it sends nothing yet.'
                   : connection.radioInfo?.reason === 'repeater'
                     ? REPEATER_BLOCK
-                    : 'Radio unavailable. Check Device, Radio.'
+                    : 'Radio unavailable. Check Device, Range and power.'
                 : direct && isRepeater(destination.value)
                   ? REPEATER_RECIPIENT
                   : ''))),
@@ -848,12 +848,13 @@ export function renderMessages() {
     uploading ||
     !destination.value.trim() ||
     !!sendBlockReason ||
-    remoteBlocked;
+    remoteBlocked ||
+    (direct && isRepeater(destination.value));
   element<HTMLButtonElement>('message-send').disabled = sendBlocked || !bytes || bytes > maxBytes;
   renderQuickPhrases(sendBlocked);
   const self = canonicalNode(destination.value) === canonicalNode(lastDevice ?? '');
   body.placeholder = self
-    ? 'Note to this device'
+    ? 'Note to this radio'
     : `${direct ? 'Private message to' : encryptedRequired ? 'Encrypted message to' : 'Message'} ${
         conversationRows.find(row => row.key === key)?.name ?? 'this conversation'
       }`;
@@ -873,7 +874,15 @@ export function renderMessages() {
     return true;
   };
   nodeCache.use(lastDevice);
-  const rows = conversations(lastDevice, names, nodeCache.nodes, history, incoming, seenOrder)
+  const rows = conversations(
+    lastDevice,
+    names,
+    nodeCache.nodes,
+    history,
+    incoming,
+    seenOrder,
+    isRepeater,
+  )
     .filter(visibleThread)
     .filter(row => onDevice(row.channel))
     .map(row =>
@@ -990,9 +999,9 @@ export function renderMessages() {
     text(
       'conversation-search-empty',
       filter
-        ? 'No matching conversations. Try another name, channel or node ID.'
+        ? 'No matching conversations. Try another name, channel or radio ID.'
         : conversationFilter === 'direct'
-          ? 'No direct conversations yet. Find a device in Map to start one.'
+          ? 'No direct conversations yet. Press Message on someone in Nodes to start one.'
           : 'No conversations to show.',
     );
     element('conversation-search-empty').hidden = visible.length !== 0;
@@ -1238,8 +1247,8 @@ export function renderMessages() {
             checkResults.set(
               entry.id,
               current().adapter.recoverMessage(entry.id)
-                ? 'Asked the device. This changes if it still knows the message.'
-                : "The device restarted since this was sent, so it can't say what happened to it.",
+                ? 'Asked the radio. This changes if it still knows the message.'
+                : "The radio restarted since this was sent, so it can't say what happened to it.",
             );
             renderMessages();
           } catch (e) {
@@ -1606,7 +1615,7 @@ export function renderInbox() {
   element('inbox-gap').hidden = !inbox.gap;
   text(
     'inbox-gap-text',
-    `Some messages were missed while disconnected. Your device only keeps the latest ${capabilities?.inboxCapacity ?? 'few'}.`,
+    `Some messages were missed while disconnected. Your radio only keeps the latest ${capabilities?.inboxCapacity ?? 'few'}.`,
   );
 }
 
@@ -1627,7 +1636,7 @@ export function initMessages() {
         lastDevice !== plan.device ||
         current().adapter.connection !== plan.connection
       )
-        throw Error('The device changed. Select the conversation again before deleting.');
+        throw Error('The radio changed. Select the conversation again before deleting.');
       if (
         plan.outgoing.some(
           id => plan.connection.messaging.history.find(m => m.id === id)?.state === 'receiving',

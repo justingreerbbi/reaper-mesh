@@ -775,7 +775,7 @@ export class PrivateMessages {
     const { state } = this.contact(device, node);
     if (state === 'locked') return 'Unlock the app to send private messages.';
     if (state === 'unsettled') return 'Set up private messages for this radio first.';
-    if (!privateNode(node)) return "This node's ID can't be used for private messages.";
+    if (!privateNode(node)) return "This radio's ID can't be used for private messages.";
     return undefined;
   }
   /** Takes a message to send, now if their key is known, otherwise once it arrives. */

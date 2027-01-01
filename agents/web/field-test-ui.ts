@@ -21,7 +21,8 @@ import { currentPlace, locationProblem, wantLocation } from './location.ts';
 import { fieldMap } from './map-ui.ts';
 import { lastDeviceId } from './messages-ui.ts';
 import { isShowing, setView } from './nav.ts';
-import { isRepeater } from './repeater-ui.ts';
+import { isRepeater, knownRepeaters } from './repeater-ui.ts';
+import { renderTestOnce, testingOnce } from './test-once-ui.ts';
 import { confirmSheet, downloadBlob, setNotice } from './ui.ts';
 
 const test = new FieldTest();
@@ -32,13 +33,13 @@ let device: string | undefined;
 
 const RECENT = 12;
 const WAITING: Record<string, string> = {
-  link: 'Waiting for the connection to your board. The test carries on when it is back.',
-  firmware: 'This board needs firmware 0.13.0 or later to run a field test.',
+  link: 'Waiting for the connection to your radio. The test carries on when it is back.',
+  firmware: 'This radio needs firmware 0.13.0 or later to run a field test.',
   'mesh-mode': 'The radio is not in Mesh mode, so it cannot send tests.',
   blocked: 'The radio cannot send right now. Check its region, mode and radio network.',
-  busy: 'The board is busy with another test.',
-  'too-soon': 'Waiting for the board to allow another test.',
-  'invalid-destination': 'The board cannot test this node.',
+  busy: 'The radio is busy with another test.',
+  'too-soon': 'Waiting for the radio to allow another test.',
+  'invalid-destination': 'Your radio cannot test this one.',
 };
 const RESULTS: Record<FieldTestPoint['result'], string> = {
   answered: 'Answered',
@@ -97,32 +98,53 @@ let targetSignature = '';
 function renderTargets() {
   const select = element<HTMLSelectElement>('field-test-target');
   const self = canonicalNode(lastDeviceId() ?? '');
-  const nodes = nodeCache.nodes.filter(node => canonicalNode(node.node) !== self);
+  const heard = nodeCache.nodes.filter(node => canonicalNode(node.node) !== self);
+  const unheard = knownRepeaters().filter(row =>
+    [self, ...heard.map(node => canonicalNode(node.node))].every(
+      id => id !== canonicalNode(row.node),
+    ),
+  );
+  const nodes = [...heard, ...unheard];
   const rows = nodes.map(node => [node.node, distinctLabel(node.name, node.node, nodes)]);
   const run = test.run;
   if (test.running && run && !rows.some(([id]) => id === run.node)) rows.push([run.node, run.name]);
-  const signature = JSON.stringify(rows);
+  const repeaters = rows.filter(([id]) => isRepeater(id)),
+    people = rows.filter(row => !repeaters.includes(row));
+  const signature = JSON.stringify([people, repeaters]);
   if (signature !== targetSignature) {
     targetSignature = signature;
     const chosen = select.value || run?.node || '';
-    select.replaceChildren(...rows.map(([id, name]) => new Option(name, id)));
+    select.replaceChildren(
+      ...(
+        [
+          ['People', people],
+          ['Repeaters', repeaters],
+        ] as const
+      ).flatMap(([label, group]) => {
+        if (!group.length) return [];
+        const list = document.createElement('optgroup');
+        list.label = label;
+        list.append(...group.map(([id, name]) => new Option(name, id)));
+        return [list];
+      }),
+    );
     if (rows.some(([id]) => id === chosen)) select.value = chosen;
   }
   if (test.running && run) select.value = run.node;
-  select.disabled = test.running || !rows.length;
+  select.disabled = test.running || testingOnce() || !rows.length;
   return rows.length;
 }
 
 /** Why a test cannot start now, in words, or undefined. */
 function problem(targets: number) {
   const { connection } = current().adapter;
-  if (connection.sync.state !== 'ready') return 'Connect a board to run a field test.';
+  if (connection.sync.state !== 'ready') return 'Connect a radio to run a field test.';
   if (!connection.supportsLinkTests) return WAITING.firmware;
   if (connection.writeBlockReason) return connection.writeBlockReason;
   if (workingRadio(connection.sync.config)?.mode !== 'mesh') return WAITING['mesh-mode'];
   return targets
     ? undefined
-    : 'No other board heard yet. Press Discover on the Nodes tab with both boards near each other.';
+    : 'No other radio heard yet. Press Discover on the Nodes tab with both radios near each other.';
 }
 
 let listSignature: unknown;
@@ -177,14 +199,15 @@ export function renderFieldTest() {
     'row-field-test',
     test.running
       ? `Running · ${percent(summary.rate)} answered`
-      : 'Find how far this board reaches another',
+      : 'Check a repeater, or see how far you reach',
   );
   if (!isShowing('field-test')) return;
 
   const blocked = problem(renderTargets());
+  renderTestOnce(test.running);
   const start = element<HTMLButtonElement>('field-test-start');
   start.hidden = test.running;
-  start.disabled = !!blocked;
+  start.disabled = !!blocked || testingOnce();
   element('field-test-stop').hidden = !test.running;
   setNotice('field-test-problem', test.running ? undefined : blocked, 'warn');
 
@@ -213,7 +236,7 @@ export function renderFieldTest() {
   setNotice(
     'field-test-slow',
     test.running && test.slowMs
-      ? `Tests are about ${Math.round(test.slowMs / 1000)} seconds apart, because a board has used up its airtime. If Boost is on for either board, turn it off.`
+      ? `Tests are about ${Math.round(test.slowMs / 1000)} seconds apart, because a radio has used up its airtime. If Boost is on for either radio, turn it off.`
       : undefined,
     'warn',
   );
@@ -265,7 +288,7 @@ async function start() {
   )
     return;
   if (stopped || test.running) return;
-  const row = nodeCache.nodes.find(item => item.node === node);
+  const row = [...nodeCache.nodes, ...knownRepeaters()].find(item => item.node === node);
   device = connection.device;
   test.start(node, nodeLabel(row?.name ?? '', node), Date.now(), placeOf(node), isRepeater(node));
   wantLocation('field-test', true);

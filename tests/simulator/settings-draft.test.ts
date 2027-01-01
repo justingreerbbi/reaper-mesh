@@ -349,7 +349,7 @@ test('the range setting is one choice in the radio section, with its effect said
     'US915_LAB1',
   );
   assert.deepEqual(rangeWarnings(saved, saved), []);
-  assert.match(rangeWarnings(draft, saved).join(), /Boards on Fast will not hear this one/);
+  assert.match(rangeWarnings(draft, saved).join(), /Radios on Fast will not hear this one/);
   const boosted = { ...draft, radio: { ...draft.radio!, boost: true } };
   assert.equal(rangeWarnings(boosted, saved).length, 2);
   assert.match(rangeWarnings(boosted, boosted).join(), /^Boost limits/);

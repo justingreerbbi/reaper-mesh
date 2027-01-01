@@ -120,7 +120,7 @@ test('undiscovered senders are named by short ID, never by the legacy heltec- pr
   // Older firmware reported any 48-bit node as heltec-…, whatever the board.
   assert.equal(shortNode('heltec-16de9ef217e2'), '17E2');
   assert.equal(shortNode('node-000016de9ef217e2'), '17E2');
-  assert.equal(nodeLabel(undefined, 'heltec-16de9ef217e2'), 'Node 17E2');
+  assert.equal(nodeLabel(undefined, 'heltec-16de9ef217e2'), 'Radio 17E2');
   assert.equal(nodeLabel('SENSECAP', 'heltec-16de9ef217e2'), 'SENSECAP');
   assert.equal(shortNode('broadcast'), 'broadcast');
 });
@@ -161,14 +161,14 @@ test('nodes that show the same name also show their IDs, whatever the name hides
   );
   assert.ok(distinctLabel('Alpha 1', peers[0].node, peers).includes(shortNode(peers[0].node)));
   assert.equal(distinctLabel('Bravo', peers[2].node, peers), 'Bravo');
-  assert.equal(nodeLabel('\u202e\u200b', peers[2].node), `Node ${shortNode(peers[2].node)}`);
+  assert.equal(nodeLabel('\u202e\u200b', peers[2].node), `Radio ${shortNode(peers[2].node)}`);
 });
 
 test('a conversation says who can read it', () => {
   const open = { self: false, hasKey: false };
   assert.equal(privacyText({ ...open, hasKey: true, team: 'Ridge' }), 'Encrypted');
   assert.match(privacyText({ ...open, team: 'Ridge' }), /[Nn]o key in this browser/);
-  assert.equal(privacyText({ ...open, self: true }), 'This device');
+  assert.equal(privacyText({ ...open, self: true }), 'This radio');
 });
 test('someone using a different key is named until their messages open again', () => {
   const from = (origin: string, encryptionState?: string, channel = 0) => ({
@@ -191,4 +191,25 @@ test('an unconfirmed direct message looks different from a sent broadcast, and c
   assert.equal(direct.again, true);
   assert.equal(broadcast.again, undefined);
   assert.equal(deliveryOf({ ...out, state: 'acknowledged' }).again, undefined);
+});
+
+test('a repeater is never offered as a conversation, and an old one with it stays readable', () => {
+  const ridge = 'node-0000000000000009';
+  const silent = (node: string) => node === ridge;
+  const heard = [
+    { node: out.destination, name: 'Field unit' },
+    { node: ridge, name: 'Ridge' },
+  ];
+  const list = (history: (typeof out)[]) =>
+    conversations(
+      'device-A',
+      [{ id: 0, name: 'Public' }],
+      heard,
+      history,
+      [],
+      undefined,
+      silent,
+    ).map(row => row.name);
+  assert.deepEqual(list([]), ['Public', 'Field unit']);
+  assert.ok(list([{ ...out, destination: ridge }]).includes('Ridge'));
 });

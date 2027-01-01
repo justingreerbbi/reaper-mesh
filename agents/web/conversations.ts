@@ -86,7 +86,7 @@ export function plainName(name: string | undefined) {
 }
 /** A node's saved name, or `Node` and its short ID before it has been discovered. */
 export const nodeLabel = (name: string | undefined, node: string) =>
-  plainName(name) || `Node ${shortNode(node)}`;
+  plainName(name) || `Radio ${shortNode(node)}`;
 /** `nodeLabel`, with the short ID added when another known node shows the same name. */
 export function distinctLabel(
   name: string | undefined,
@@ -97,7 +97,7 @@ export function distinctLabel(
   const same = (other: string) =>
     other.normalize('NFKC').toLowerCase() === label.normalize('NFKC').toLowerCase();
   const shared =
-    same('This device') ||
+    same('This radio') ||
     peers.some(
       peer =>
         canonicalNode(peer.node) !== canonicalNode(node) && same(nodeLabel(peer.name, peer.node)),
@@ -150,7 +150,7 @@ export function threadMessages(
       origin: m.origin,
       status:
         m.encryptionState === 'decrypted'
-          ? 'Encrypted · received by device'
+          ? 'Encrypted · received by radio'
           : (m.encryptionState ?? 'Received on this channel'),
       entry: undefined,
       received: m,
@@ -183,7 +183,7 @@ export function deliveryLabel(m: Outgoing) {
     (
       {
         receiving: 'Uploading',
-        queued: 'Queued on device',
+        queued: 'Queued on radio',
         transmitted: 'Transmitted · delivery unconfirmed',
         acknowledged: RESULT_TEXT.radio,
         waiting: 'Waiting in this app',
@@ -246,9 +246,9 @@ export function deliveryOf(
     };
   switch (m.state) {
     case 'receiving':
-      return { icon: 'pending', tone: 'muted', label: 'Sending to device' };
+      return { icon: 'pending', tone: 'muted', label: 'Sending to radio' };
     case 'queued':
-      return { icon: 'pending', tone: 'muted', label: 'Queued on device' };
+      return { icon: 'pending', tone: 'muted', label: 'Queued on radio' };
     case 'transmitted':
       return {
         icon: 'unconfirmed',
@@ -295,7 +295,7 @@ export function privacyText(input: {
   team?: string;
 }) {
   const { self, hasKey, open, team } = input;
-  if (self) return 'This device';
+  if (self) return 'This radio';
   if (open) return `Open: ${team ? `everyone on ${team}` : 'anyone nearby'} can read this`;
   return hasKey ? 'Encrypted' : 'No key in this browser';
 }
@@ -328,6 +328,8 @@ export function conversations(
   outgoing: readonly Outgoing[],
   incoming: readonly Incoming[],
   order?: Order,
+  /** Radios nobody reads messages on. One is listed only for messages it already has. */
+  silent: (node: string) => boolean = () => false,
 ): Conversation[] {
   const rows = new Map<string, Conversation>();
   const add = (destination: string, channel: number) => {
@@ -338,7 +340,7 @@ export function conversations(
       kind === 'channel'
         ? channelLabel(channels, channel)
         : canonicalNode(destination) === canonicalNode(device ?? '')
-          ? 'This device'
+          ? 'This radio'
           : distinctLabel(
               peers.find(p => canonicalNode(p.node) === canonicalNode(destination))?.name,
               destination,
@@ -359,7 +361,7 @@ export function conversations(
   for (const m of incoming)
     if (m.device === device && m.destination && m.destination !== 'broadcast')
       add(m.origin, m.channel);
-  for (const p of peers) add(p.node, 0);
+  for (const p of peers) if (!silent(p.node)) add(p.node, 0);
   return [...rows.values()];
 }
 /** Volatile drafts are isolated by transport/device/conversation and bounded. */

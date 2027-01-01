@@ -69,12 +69,12 @@ export const welcomeText = (here: string) => ({
 export const RADIO_QUESTION = {
   title: 'Do you have a radio?',
   ready: 'Yes, with Reaper Mesh on it',
-  board: 'Yes, a new board',
+  board: 'Yes, a new radio',
   none: 'Not yet, show me the demo',
 };
 export const INSTALL_TEXT = {
-  title: 'Put Reaper Mesh on your board',
-  body: 'Screw on its antenna first. Then plug the board into a computer with a USB data cable and open the installer in Chrome, Edge or Brave. It takes about a minute.',
+  title: 'Put Reaper Mesh on your radio',
+  body: 'Screw on its antenna first. Then plug the radio into a computer with a USB data cable and open the installer in Chrome, Edge or Brave. It takes about a minute.',
   address: 'reapermesh.com/flash',
   done: "It's installed",
 };

@@ -228,7 +228,9 @@ export class PrivateVault implements PrivateStore {
   #assert() {
     if (!this.#key) throw new Error('Unlock the app to use private messages.');
     if (!this.#writable())
-      throw new Error('This tab is read-only; open the device-owning tab to use private messages.');
+      throw new Error(
+        'This tab is read-only; open the tab that is connected to your radio to use private messages.',
+      );
   }
   /** Seals text that belongs behind the PIN too, bound to its own storage key. */
   sealText(name: string, text: string) {

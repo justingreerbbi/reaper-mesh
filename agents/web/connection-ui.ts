@@ -87,7 +87,7 @@ const portDevices = new WeakMap<UsbPort, string>();
 /** While reconnecting, the only board found was a different one. */
 let otherBoard = false;
 const NO_ANSWER =
-  "The board didn't answer. It may not have Reaper Mesh firmware yet, or it may need unplugging and plugging back in.";
+  "The radio didn't answer. It may not have Reaper Mesh firmware yet, or it may need unplugging and plugging back in.";
 /** The browser's Bluetooth chooser is open, which is when the pairing steps are needed. */
 let choosing = false;
 
@@ -151,7 +151,7 @@ async function attemptConnect(target: Target, quiet: boolean) {
           target.kind === 'ble'
             ? bluetoothProblem(error)
             : /already open|Failed to open|InvalidState/i.test(String(error))
-              ? "Couldn't open the USB port. Close the installer or any other app using the board, then try again."
+              ? "Couldn't open the USB port. Close the installer or any other app using the radio, then try again."
               : error instanceof Error
                 ? error.message
                 : error,
@@ -224,7 +224,7 @@ async function leaveWrongBoard(target: Target & { kind: 'usb' }) {
   if (!everReady) {
     wanted = undefined;
     if (!target.quiet)
-      connectProblem = `${target.label ?? 'That device'} isn't plugged in, but another board like it is. Plug it in, or choose Connect over USB to use the other board.`;
+      connectProblem = `${target.label ?? 'That radio'} isn't plugged in, but another radio like it is. Plug it in, or choose Connect over USB to use the other radio.`;
   }
   render();
 }
@@ -366,7 +366,7 @@ function rememberCurrent() {
 }
 
 function deviceTitle(row: RememberedDevice) {
-  return row.label || (row.kind === 'simulated' ? 'Simulated device' : 'Reaper device');
+  return row.label || (row.kind === 'simulated' ? 'Simulated radio' : 'Reaper radio');
 }
 const KIND_LABELS = { usb: 'USB', bluetooth: 'Bluetooth', simulated: 'Simulated' };
 
@@ -454,7 +454,7 @@ function renderConnectScreen() {
     'connect-support',
     !recovery.writable
       ? recovery.damaged
-        ? "This browser's saved device history can't be read, so connecting is off. Choose Open without a device, then Device, Storage, to export a copy and reset it."
+        ? "This browser's saved radio history can't be read, so connecting is off. Choose Open without a radio, then Device, App settings, to export a copy and reset it."
         : recovery.unlockable
           ? "This browser can't protect its saved history, so connecting is off. Use Chrome or Edge on a desktop."
           : 'Reaper Mesh is open in another tab. Close that tab and reload to connect here.'
@@ -493,10 +493,10 @@ function renderConnectingSheet(state: LinkState) {
   text(
     'connecting-text',
     state === 'negotiating'
-      ? 'Stay close to your device.'
+      ? 'Stay close to your radio.'
       : ble
-        ? 'If your browser asks for a passkey, type the 6 digits shown on the device screen. A paired device skips this.'
-        : 'Opening the port. This can restart the board.',
+        ? 'If your browser asks for a passkey, type the 6 digits shown on the radio screen. A paired radio skips this.'
+        : 'Opening the port. This can restart the radio.',
   );
 }
 
@@ -539,7 +539,7 @@ export function renderConnection(model: ConfigModel, active: boolean, cleanupErr
     state !== 'lost'
       ? 'Reconnecting'
       : otherBoard
-        ? 'Link lost. Another board is plugged in. Disconnect to use it'
+        ? 'Link lost. Another radio is plugged in. Disconnect to use it'
         : 'Link lost. Reconnecting',
   );
   renderConnectingSheet(state);
@@ -553,7 +553,7 @@ export function renderConnection(model: ConfigModel, active: boolean, cleanupErr
   text(
     'recovery-status',
     recovery.connection.recoveryError ??
-      'Device history is saved in this browser before commands are sent.',
+      'History is saved in this browser before anything is sent.',
   );
   element<HTMLButtonElement>('recovery-reset').disabled = busy || models.usb.adapter.active;
   element('simulation').hidden = mode.value !== 'demo';

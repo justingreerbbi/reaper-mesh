@@ -16,6 +16,8 @@ const PARENT: Partial<Record<Page, Page>> = {
 let page: Page = 'home';
 /** The page was opened from Comms, so Back returns there, not up through the Device tab. */
 let fromComms = false;
+/** Back returns to the card whose Test or Check button opened the page. */
+let fromNodes = false;
 /** The page a link inside another page was followed from, so Back returns there. */
 const cameFrom = new Map<Page, Page>();
 /** Where Back goes from a page opened as a step of another, such as the scanner. */
@@ -46,8 +48,9 @@ export function setView(view: View) {
   if (previous === 'device' && view !== 'device') {
     // A page opened from Comms was part of what was being done there, so it isn't left on Device.
     const left = page;
-    if (fromComms) showPage('home');
+    if (fromComms || fromNodes) showPage('home');
     fromComms = false;
+    fromNodes = false;
     for (const hook of pageHooks) hook(left, page);
   }
   for (const hook of viewHooks) hook();
@@ -64,6 +67,11 @@ export function openPageFromComms(target: Page) {
   openPage(target);
   fromComms = true;
 }
+/** Opens a Device page for one card in Nodes. */
+export function openPageFromNodes(target: Page) {
+  openPage(target);
+  fromNodes = true;
+}
 export const openedFromComms = () => fromComms;
 /** Opens a page as a step of the one showing, so Back returns there. */
 export function openPageOver(target: Page) {
@@ -75,6 +83,7 @@ export function openPageOver(target: Page) {
 export function openPage(target: Page) {
   const left = page;
   fromComms = false;
+  fromNodes = false;
   returnTo = undefined;
   if (left === 'home') cameFrom.delete(target);
   showPage(target);
@@ -92,6 +101,10 @@ export function openPage(target: Page) {
 }
 
 export function backPage() {
+  if (fromNodes) {
+    setView('nodes');
+    return;
+  }
   if (fromComms) {
     setView('comms');
     // Hidden behind an open conversation on a narrow screen, where this does nothing.

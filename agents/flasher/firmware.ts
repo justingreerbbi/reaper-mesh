@@ -65,11 +65,11 @@ export function parseIndex(value: unknown): FirmwareIndex {
     notices?: unknown;
   };
   if (!index || index.format !== 1 || typeof index.built !== 'string') fail('unsupported format');
-  if (!Array.isArray(index.boards)) fail('missing boards');
+  if (!Array.isArray(index.boards)) fail('missing radios');
   const boards = index.boards.map((raw: unknown): BoardBuild => {
     const board = raw as BoardBuild;
     const rules = SUPPORTED[board?.id];
-    if (!rules) fail(`unknown board ${String(board?.id)}`);
+    if (!rules) fail(`unknown radio ${String(board?.id)}`);
     if (board.chip !== rules.chip || board.flashSize !== rules.flashSize) {
       fail(`${board.id} has the wrong chip or flash size`);
     }
@@ -139,19 +139,19 @@ export function checkChip(
   flashSize: string | undefined,
 ): string | null {
   if (chip !== board.chip) {
-    return `This board has an ${chip} processor, but the ${board.name} uses an ${board.chip}. Choose the board you actually have.`;
+    return `This radio has an ${chip} processor, but the ${board.name} uses an ${board.chip}. Choose the radio you actually have.`;
   }
   if (board.chip === 'ESP32' && !description.startsWith('ESP32-D0WD')) {
     return `Unexpected ESP32 variant (${description}). Only the T-Beam V1.2's ESP32-D0WD is supported.`;
   }
   if (flashSize !== board.flashSize) {
-    return `This board has ${flashSize ?? 'an unknown amount of'} flash, but the ${board.name} has ${board.flashSize}.`;
+    return `This radio has ${flashSize ?? 'an unknown amount of'} flash, but the ${board.name} has ${board.flashSize}.`;
   }
   return null;
 }
 
 const SECURED =
-  'This board has secure boot or flash encryption turned on. The installer never writes to secured boards.';
+  'This radio has secure boot or flash encryption turned on. The installer never writes to secured radios.';
 
 /** ESP32-S3: the ROM's security report must show no flags and flash encryption off. */
 export function checkSecurityInfo(info: { flags: number; flashCryptCnt: number }): string | null {
@@ -269,13 +269,13 @@ export function downloadReadme(board: BoardBuild, installerUrl: string, repo: st
     'The easiest way to install it is the browser installer:',
     installerUrl,
     '',
-    'To write these files yourself, put the board in its bootloader (hold BOOT/PRG, tap RESET,',
+    'To write these files yourself, put the radio in its bootloader (hold BOOT/PRG, tap RESET,',
     'release BOOT) and run esptool 4.x from this folder:',
     '',
     `esptool.py --chip ${esptoolChip(board.chip)} --baud 460800 write_flash --flash_mode keep --flash_freq keep --flash_size keep ${offsets}`,
     '',
     'Write only these four images, at these offsets. Never erase the whole chip: the space between',
-    "them holds the board's settings, Bluetooth pairings and team keys.",
+    "them holds the radio's settings, Bluetooth pairings and team keys.",
     '',
     "SHA256SUMS lists every file's SHA-256 hash. It detects corruption, not a malicious publisher:",
     'releases are not signed yet. This is prototype firmware, not an RF certification.',
@@ -297,7 +297,7 @@ function nrfReadme(board: BoardBuild, installerUrl: string, repo: string): strin
     installerUrl,
     '',
     `${imageName(image)} is the application, written at 0x${image.offset.toString(16)} by the`,
-    "board's Adafruit nRF52 bootloader. To install it yourself, build UF2 files from the source",
+    "radio's Adafruit nRF52 bootloader. To install it yourself, build UF2 files from the source",
     `with tools/build-zephyr.sh ${board.id} and copy one onto the bootloader drive (see the`,
     'flashing guide in the repository). Never overwrite the bootloader or the SoftDevice.',
     '',

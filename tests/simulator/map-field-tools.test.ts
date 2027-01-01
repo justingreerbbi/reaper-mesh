@@ -404,7 +404,7 @@ test('a message notification says only what the setting allows', () => {
   // A sender not yet discovered goes by its short ID.
   assert.equal(
     alertFor({ ...direct, origin: 'node-00000000cafe0001' }, context, 'sender')?.title,
-    'Node 0001',
+    'Radio 0001',
   );
 });
 

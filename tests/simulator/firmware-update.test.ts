@@ -158,7 +158,7 @@ test('the radio refuses firmware for another board, and the app says so first', 
   assert.equal(imageProblem(image(), 'heltec-v3', 'heltec-reaper-mesh-v9.1.0'), undefined);
   adapter.startUpdate(wrong);
   await until(() => phase() === 'failed');
-  assert.match(updateView(connection.firmwareUpdate.job)!.text, /another board/);
+  assert.match(updateView(connection.firmwareUpdate.job)!.text, /another kind of radio/);
   await adapter.disconnect();
 });
 

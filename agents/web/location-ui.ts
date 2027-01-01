@@ -38,6 +38,7 @@ import {
 import { lastDeviceId, messageTime } from './messages-ui.ts';
 import { isShowing, onPageChange, openPage } from './nav.ts';
 import { personName } from './private-ui.ts';
+import { isRepeater } from './repeater-ui.ts';
 import { setNotice } from './ui.ts';
 
 const chosen = new Map<string, LocationTarget>();
@@ -65,6 +66,7 @@ function choices(): LocationTarget[] {
       .map(row => ({ kind: 'channel' as const, channel: row.id })),
     ...currentPrivate()
       .people(lastDeviceId())
+      .filter(node => !isRepeater(node))
       .map(node => ({ kind: 'person' as const, node })),
   ];
 }

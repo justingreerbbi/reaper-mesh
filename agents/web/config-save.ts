@@ -62,13 +62,13 @@ export function saveDraft(model: ConfigModel, store: Pick<Storage, 'getItem' | '
 }
 
 export const settledMessage = {
-  conflict: 'The device settings changed before your save arrived. The latest settings are shown.',
-  rejected: 'The device rejected the settings change. Nothing was changed.',
+  conflict: 'The radio settings changed before your save arrived. The latest settings are shown.',
+  rejected: 'The radio rejected the settings change. Nothing was changed.',
   unknown:
-    'A settings change may not have applied before the device restarted. The settings shown are what the device reports.',
+    'A settings change may not have applied before the radio restarted. The settings shown are what the radio reports.',
 };
 export const LINK_LOST_MESSAGE =
-  "The link dropped before the device confirmed the save. It's checked when the device reconnects.";
+  "The link dropped before the radio confirmed the save. It's checked when the radio reconnects.";
 
 /** Whether two configurations hold the same settings, whatever order their fields are in. */
 export function sameConfig(a: unknown, b: unknown): boolean {
@@ -138,7 +138,7 @@ export function settleCommands(
     if (ready) wait.resolve();
     else
       wait.reject(
-        new UncertainSave('The device disconnected before its settings could be refreshed.'),
+        new UncertainSave('The radio disconnected before its settings could be refreshed.'),
       );
   }
   if (!ready) return;

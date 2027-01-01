@@ -111,9 +111,9 @@ export function renderDevice() {
   const radio = workingRadio(config);
   const device = lastDeviceId();
   const connected = hasDevice();
-  const name = config?.label || (device ? `Node ${shortNode(device)}` : 'No device connected');
+  const name = config?.label || (device ? `Radio ${shortNode(device)}` : 'No radio connected');
 
-  text('device-name', connected ? name : 'No device connected');
+  text('device-name', connected ? name : 'No radio connected');
   element('device-link-dot').dataset.tone = ready ? 'good' : connected ? 'bad' : 'muted';
   text('device-link', ready ? 'Linked' : connected ? 'Link lost' : 'Not connected');
   text(
@@ -130,7 +130,7 @@ export function renderDevice() {
       : '',
     ready,
   );
-  text('device-disconnect', connected ? 'Disconnect' : 'Connect a device');
+  text('device-disconnect', connected ? 'Disconnect' : 'Connect a radio');
   element('lock-app').hidden = !active || !access?.protected;
   setNotice('device-block', ready ? (connection.writeBlockReason ?? undefined) : undefined, 'warn');
 
@@ -164,7 +164,7 @@ export function renderDevice() {
   text('row-channels', `${channels.length} in use`);
 
   renderFacts('diagnostics-device', [
-    ['Node ID', connection.device ?? device],
+    ['Radio ID', connection.device ?? device],
     ['Short ID', device ? shortNode(device) : undefined],
     ['Firmware', c?.firmware],
     ['Settings revision', sync.state === 'ready' ? sync.revision : undefined],

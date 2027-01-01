@@ -50,7 +50,7 @@ const PUBLIC_LABEL = encoder.encode('Reaper Mesh signed public message');
 /** The channel and the sender, which the radio's header carries. Both have a fixed length. */
 function place(channel: number, sender: string) {
   const node = privateNode(sender);
-  if (!node) throw new Error('A channel message needs a node ID.');
+  if (!node) throw new Error('A channel message needs a radio ID.');
   if (!Number.isInteger(channel) || channel < 0 || channel >= 0xffffffff)
     throw new Error('invalid channel');
   const id = new Uint8Array(4);

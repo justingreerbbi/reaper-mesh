@@ -29,7 +29,7 @@ import { invalidateThread } from './messages-ui.ts';
 import type { Precision } from '../../packages/protocol/private-location.ts';
 import { formatAgo } from './geo.ts';
 import { currentFix, wantLocation } from './location.ts';
-import { isShowing, onPageChange, openPage } from './nav.ts';
+import { currentPage, isShowing, onPageChange, openPage, openPageOver } from './nav.ts';
 import { confirmSheet, downloadBlob, setNotice } from './ui.ts';
 import {
   MAX_ACCURACY_METERS,
@@ -80,7 +80,8 @@ function showText(id: string, value: string) {
 
 /** Opens General at one of its sections. */
 export function openSection(section: Section) {
-  openPage('general');
+  if (currentPage() === 'channel') openPageOver('general');
+  else openPage('general');
   element(`section-${section}`).scrollIntoView({ block: 'start' });
 }
 
@@ -257,7 +258,7 @@ export function renderGeneral() {
   enable(['label', 'region'], editable);
   const bytes = new TextEncoder().encode(draft.label).length;
   const maxBytes = capabilities?.maxLabelBytes ?? 64;
-  text('byte-count', `Shown to other nodes. ${bytes} of ${maxBytes} bytes.`);
+  text('byte-count', `Shown to other radios. ${bytes} of ${maxBytes} bytes.`);
   element('region-warning').hidden =
     !ready || !draft.radio || draft.region === 'US' || draft.region === 'UNSET';
 
@@ -278,8 +279,8 @@ export function renderGeneral() {
   text(
     'radio-preset-note',
     connection.supportsPresets || !ready
-      ? 'Long range reaches much farther. Fast sends about nine times quicker. Boards hear each other only on the same setting.'
-      : 'This firmware only has Fast. Boards on Long range cannot hear it until it is updated.',
+      ? 'Long range reaches much farther. Fast sends about nine times quicker. Radios hear each other only on the same setting.'
+      : 'This firmware only has Fast. Radios on Long range cannot hear it until it is updated.',
   );
   setNotice(
     'radio-range-warning',
@@ -346,7 +347,7 @@ export function renderGeneral() {
   );
   text(
     'position-last-sent',
-    model.followsBrowser && lastSentAt ? `Last sent to the device ${formatAgo(lastSentAt)}.` : '',
+    model.followsBrowser && lastSentAt ? `Last sent to the radio ${formatAgo(lastSentAt)}.` : '',
   );
   const discovery = draft.discovery;
   element('position-beacon-off').hidden = !discovery || discovery.beacon;
@@ -429,12 +430,12 @@ export function renderGeneral() {
   const problem = model.dirty ? draftProblem(draft, maxBytes) : undefined;
   if (saveResult?.tone === 'good' && Date.now() > saveResult.until) saveResult = undefined;
   const [status, tone]: [string, 'good' | 'warn' | 'bad'] = !ready
-    ? ['Connect a device to change its settings.', 'warn']
+    ? ['Connect a radio to change its settings.', 'warn']
     : model.pending
-      ? ['Saving to the device…', 'warn']
+      ? ['Saving to the radio…', 'warn']
       : stale
         ? [
-            "The device's settings changed while you were editing. Discard to load the latest.",
+            "The radio's settings changed while you were editing. Discard to load the latest.",
             'warn',
           ]
         : problem
@@ -446,7 +447,7 @@ export function renderGeneral() {
               ]
             : saveResult
               ? [saveResult.text, saveResult.tone]
-              : ['Everything on this page is saved on the device.', 'good'];
+              : ['Everything on this page is saved on the radio.', 'good'];
   setNotice('save-status', status, tone);
   element<HTMLButtonElement>('save').disabled = !editable || !model.dirty || stale || !!problem;
   element<HTMLButtonElement>('reset').disabled = !ready || model.pending || !model.dirty;
@@ -454,7 +455,7 @@ export function renderGeneral() {
 }
 
 const savedResult = () =>
-  ({ tone: 'good', text: 'Saved to the device.', until: Date.now() + SAVED_NOTE_MS }) as const;
+  ({ tone: 'good', text: 'Saved to the radio.', until: Date.now() + SAVED_NOTE_MS }) as const;
 
 /** A save whose link dropped has been settled since, so the page stops saying it is unsure. */
 export function settleLateSave(outcome: SaveOutcome) {
@@ -500,12 +501,12 @@ async function saveGeneral() {
 const PAIRING_MESSAGES: Record<string, string> = {
   open: 'Pairing is open.',
   passkey: 'Enter this passkey on the phone or computer you are pairing:',
-  full: 'Four devices are already paired. Hold the device button for 15 seconds to forget them.',
+  full: "Four devices are already paired. Hold the radio's button for 15 seconds to forget them.",
   paired: 'Paired.',
   failed: 'Pairing failed. Start pairing to try again.',
   forgotten: 'All paired devices were forgotten.',
-  unavailable: 'Bluetooth is not available on this device right now.',
-  refused: 'The device refused. Pairing can only be started over USB.',
+  unavailable: 'Bluetooth is not available on this radio right now.',
+  refused: 'The radio refused. Pairing can only be started over USB.',
 };
 export function renderBluetooth() {
   const connection = current().adapter.connection,
@@ -520,9 +521,9 @@ export function renderBluetooth() {
     !ready
       ? 'Connect over USB to start pairing here.'
       : !usb
-        ? 'Connected over Bluetooth. Pairing another device needs USB or the device button.'
+        ? "Connected over Bluetooth. Pairing another device needs USB or the radio's button."
         : !connection.supportsPairing
-          ? "Update this device's firmware to start pairing here."
+          ? "Update this radio's firmware to start pairing here."
           : undefined,
     'warn',
   );
@@ -536,7 +537,7 @@ export function renderBluetooth() {
   text(
     'pairing-detail',
     pairing?.name
-      ? `Device name: ${pairing.name} · closes in ${pairing.seconds} s · ${pairing.bonds} of 4 paired`
+      ? `Radio name: ${pairing.name} · closes in ${pairing.seconds} s · ${pairing.bonds} of 4 paired`
       : pairing
         ? `${pairing.bonds} of 4 paired`
         : '',
@@ -549,7 +550,7 @@ export function renderBluetooth() {
 let pairingBrowser = false;
 async function pairThisBrowser() {
   pairingBrowser = true;
-  text('pairing-browser-status', 'Choose the device, then type the passkey when asked.');
+  text('pairing-browser-status', 'Choose the radio, then type the passkey when asked.');
   render();
   try {
     await pairBleDevice(await chooseBleDevice(bluetooth!));
@@ -672,8 +673,8 @@ export function initSettings() {
   });
   element('recovery-reset').addEventListener('click', async () => {
     const yes = await confirmSheet({
-      title: 'Reset device history?',
-      body: 'This discards saved history and allocates a new agent identity. Unknown device work is not cancelled. Export your history first if you need it. Device owner slots are limited.',
+      title: 'Reset saved history?',
+      body: 'This discards saved history and allocates a new agent identity. Unknown radio work is not cancelled. Export your history first if you need it. Radio owner slots are limited.',
       confirm: 'Reset',
       danger: true,
     });

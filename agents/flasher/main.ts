@@ -153,7 +153,7 @@ function refreshButton() {
     ? 'Installing…'
     : chosen
       ? `Connect and install ${versionOf(chosen.firmware)}`
-      : 'Choose a board first';
+      : 'Choose a radio first';
 }
 
 // From agents/boards.json, in its order. Boards with the same chip can't be told apart by the
@@ -161,7 +161,7 @@ function refreshButton() {
 const BOARD_CHOICES = BOARDS.map(({ id, name, installHint }) => ({ id, name, hint: installHint }));
 
 function renderBoards() {
-  const placeholder = new Option(index ? 'Select your board…' : 'Loading boards…', '');
+  const placeholder = new Option(index ? 'Select your radio…' : 'Loading radios…', '');
   placeholder.disabled = true;
   const options = [placeholder];
   for (const { id, name } of BOARD_CHOICES) {
@@ -182,7 +182,7 @@ function renderBoards() {
   $('keep-note').textContent =
     chosen?.chip === 'nRF52840'
       ? 'Over Reaper Mesh, settings, Bluetooth pairings and team keys are kept. Over other firmware such as Meshtastic, that firmware and its data are replaced. The first install takes about a minute and a half.'
-      : "Your board's settings, Bluetooth pairings and team keys are kept. Only the firmware is replaced.";
+      : "Your radio's settings, Bluetooth pairings and team keys are kept. Only the firmware is replaced.";
 }
 
 boardSelect.addEventListener('change', () => {
@@ -198,7 +198,7 @@ async function loadIndex() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     index = parseIndex(await response.json());
     indexStatus.textContent = index.boards.length
-      ? 'Select the board you have. The installer checks it before writing anything.'
+      ? 'Select the radio you have. The installer checks it before writing anything.'
       : 'No firmware has been published yet.';
     const first = index.boards[0];
     if (first) {
@@ -245,7 +245,7 @@ async function checkDevice(loader: ESPLoader, board: BoardBuild) {
       security = checkSecurityInfo(await loader.getSecurityInfo());
     } catch (error) {
       if (error instanceof UnsupportedCommandError)
-        security = 'This board did not report its security state.';
+        security = 'This radio did not report its security state.';
       else throw error;
     }
   }
@@ -262,16 +262,16 @@ const UNPLUGGED = /device has been lost|disconnected|NetworkError|WritableStream
 function friendly(error: unknown, gone: boolean): string {
   const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   if (/Failed to open serial port|already open|InvalidStateError/i.test(message)) {
-    return 'The USB port is busy. Close the web portal or any other app using the board, unplug it and plug it back in, then try again.';
+    return 'The USB port is busy. Close the web portal or any other app using the radio, unplug it and plug it back in, then try again.';
   }
   if (gone || UNPLUGGED.test(message)) {
-    return 'The board was disconnected during the install. Plug it back in and run the install again; it can always be reinstalled.';
+    return 'The radio was disconnected during the install. Plug it back in and run the install again; it can always be reinstalled.';
   }
   if (writing) {
-    return `The board stopped answering while the firmware was being written. Plug it back in and run the install again; it can always be reinstalled. (${error instanceof Error ? error.message : message})`;
+    return `The radio stopped answering while the firmware was being written. Plug it back in and run the install again; it can always be reinstalled. (${error instanceof Error ? error.message : message})`;
   }
   if (/Failed to connect|timed out|Timeout|sync/i.test(message)) {
-    return "Couldn't reach the board's bootloader. Hold the BOOT (PRG) button, tap RESET, release BOOT, then try again.";
+    return "Couldn't reach the radio's bootloader. Hold the BOOT (PRG) button, tap RESET, release BOOT, then try again.";
   }
   return error instanceof Error ? error.message : message;
 }
@@ -295,7 +295,7 @@ async function install() {
   let transport: Transport | undefined;
   try {
     const files = await download(board);
-    setProgress('Connecting to the board…', 0);
+    setProgress('Connecting to the radio…', 0);
     transport = new Transport(port, false);
     const loader = new ESPLoader({
       transport,
@@ -304,7 +304,7 @@ async function install() {
       terminal: { clean() {}, writeLine: log, write: line => log(line.trimEnd()) },
     });
     await loader.detectChip('default_reset');
-    setProgress('Checking the board…', 0);
+    setProgress('Checking the radio…', 0);
     await checkDevice(loader, board);
     const total = files.reduce((sum, file) => sum + file.data.length, 0);
     const before = files.map((_, i) =>
@@ -326,12 +326,12 @@ async function install() {
       },
     });
     setWriting(false);
-    setProgress('Restarting the board…', 1);
+    setProgress('Restarting the radio…', 1);
     await loader.after('hard_reset');
     showResult(
       'good',
       `Installed ${board.firmware}`,
-      'The board verified every image and restarted. Your settings, pairings and keys were kept. Open the portal and connect to confirm the new version.',
+      'The radio verified every image and restarted. Your settings, pairings and keys were kept. Open the portal and connect to confirm the new version.',
       true,
     );
     progress.hidden = true;

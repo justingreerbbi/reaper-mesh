@@ -75,7 +75,7 @@ export function followsBrowser(store: Pick<Storage, 'getItem'>, device: string |
  */
 export const STARTING_KEY = 'reaper-mesh.position-starting.v1';
 export const STOPPED_FOLLOWING =
-  "Location sharing was turned off on this device, so this browser stopped updating it. To start again, choose This browser in the device's Position settings.";
+  'Location sharing was turned off on this radio, so this browser stopped updating it. To start again, choose This browser in Device, Announce my position.';
 function setStarting(store: FollowStore, device: string, starting: boolean) {
   const devices = readList(store, STARTING_KEY);
   if (devices.includes(device) === starting) return;
