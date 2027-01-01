@@ -170,7 +170,7 @@ test('firmware with dBm power is read as medium and its radio settings cannot be
     preset: 'US915_LAB1',
   });
   assert.equal(connection.sync.config?.radio?.level, 'medium');
-  assert.match(connection.radioBlockReason ?? '', /update the device firmware/);
+  assert.match(connection.radioBlockReason ?? '', /update the radio firmware/);
   assert.throws(() => connection.configure({ region: 'US', label: 'node', radio }, 0));
 });
 
@@ -248,7 +248,7 @@ test('firmware without channel IDs reads slot numbers as IDs and blocks channel 
   const { connection, drain } = ready(true, false);
   assert.equal(connection.supportsChannelIds, false);
   assert.equal(connection.sync.config?.radio?.channelIds, legacyChannelIds('Public|Camp||||||'));
-  assert.match(connection.radioBlockReason ?? '', /update the device firmware/);
+  assert.match(connection.radioBlockReason ?? '', /update the radio firmware/);
   assert.throws(() => connection.configure({ region: 'US', label: 'node', radio }, 0));
   assert.deepEqual(drain(), []);
 });

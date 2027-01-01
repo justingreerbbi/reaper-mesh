@@ -78,6 +78,40 @@ int main(int argc, char** argv) {
     CHECK(!a.next_tx(31000, query));
     CHECK(std::string(a.request(text<64>("owner"), text<75>("owner:2"), true, 100).state) ==
           "cooldown");
+  } else if (scenario == "repeater") {
+    sb.repeater = true;
+    b.policy(&sb, true, 1);
+    a.request(text<64>("owner"), text<75>("owner:1"), true, 2);
+    m::Packet query{}, reply{};
+    CHECK(a.next_tx(2, query));
+    a.complete_tx(true, 2);
+    CHECK(b.receive(query, 3));
+    CHECK(b.next_tx(5003, reply));
+    b.complete_tx(true, 5003);
+    // No longer than an ordinary reply, and a beacon or a request can't say it.
+    CHECK(m::from_repeater(reply) && m::valid_packet(reply) && reply.size == 2 + 5 + 8);
+    auto bad = control(2, 2, 90);
+    bad.bytes[0] = 3;
+    CHECK(!m::valid_packet(bad));
+    bad = control(2, 2, 90, m::PacketKind::Discover);
+    bad.bytes[0] = 3;
+    CHECK(!m::valid_packet(bad));
+    bad = reply;
+    bad.bytes[0] = 4;
+    CHECK(!m::valid_packet(bad));
+    CHECK(a.receive(reply, 5004) && a.peer(0)->repeater && !a.peer(0)->position.source);
+    // Other reports from it say nothing either way.
+    CHECK(a.receive(control(2, 2, 91), 5005) && a.peer(0)->repeater);
+    // Turned off, its next reply is an ordinary one.
+    sb.repeater = false;
+    b.policy(&sb, true, 31000);
+    a.request(text<64>("owner"), text<75>("owner:2"), true, 31000);
+    CHECK(a.next_tx(31000, query));
+    a.complete_tx(true, 31000);
+    CHECK(b.receive(query, 31001));
+    CHECK(b.next_tx(36001, reply));
+    reply.key.sequence = 92;
+    CHECK(reply.bytes[0] == 1 && a.receive(reply, 36002) && !a.peer(0)->repeater);
   } else if (scenario == "position") {
     // A disclosure change cancels a queued reply, including a selected flight handed to the
     // service.

@@ -72,6 +72,7 @@ import {
   type LngLat,
 } from './geo.ts';
 import { currentView, onViewChange, setView } from './nav.ts';
+import { isRepeater } from './repeater-ui.ts';
 import { setIcon } from './ui.ts';
 import { endPreview, initOffline, renderOffline } from './offline-ui.ts';
 
@@ -231,6 +232,7 @@ export function renderMap() {
       ? [selected.position.longitude, selected.position.latitude]
       : undefined;
     const range = at && rangeTo(at);
+    element('asset-message').hidden = isRepeater(selected.node);
     text('asset-name', distinctLabel(selected.name, selected.node, nodes));
     text(
       'asset-detail',
@@ -487,7 +489,7 @@ export function initMap() {
     setPreference('coordinates', preferences.coordinates === 'mgrs' ? 'dd' : 'mgrs'),
   );
   element('fit-map').addEventListener('click', () => {
-    if (!fieldMap.fit()) showMessage('Nothing to show yet. No node has reported a position.');
+    if (!fieldMap.fit()) showMessage('Nothing to show yet. No radio has reported a position.');
   });
   element('map-message-close').addEventListener('click', () => showMessage(undefined));
   element('asset-message').addEventListener('click', () => {

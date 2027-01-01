@@ -5,7 +5,7 @@
 import type { Connection } from '../../packages/agent-core/connection.ts';
 
 export const OTHER_NETWORKS_WARNING =
-  'Your radio will take turns listening to other networks. You may miss messages, including private messages and channels, and your range may be shorter. Messages you send on Public can be read by strangers, along with this device’s name, and may be copied to the internet.';
+  'Your radio will take turns listening to other networks. You may miss messages, including private messages and channels, and your range may be shorter. Messages you send on Public can be read by strangers, along with this radio’s name, and may be copied to the internet.';
 export const OTHER_NETWORKS_REMINDER =
   'Public also reaches Meshtastic and MeshCore. Strangers can read it, and you may miss messages.';
 

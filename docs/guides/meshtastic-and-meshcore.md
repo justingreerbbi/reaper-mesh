@@ -27,7 +27,8 @@ other settings, and you won't hear them or be heard. The exact values are in the
 
 ## Turn it on
 
-1. Connect your V4 and open **Device → General**, then go to **Radio**. In the phone app it is **Device → Radio**.
+1. Connect your V4 and open **Device → Range and power**. The Public channel's page in **Device → Channels** has a
+   link to it too.
 2. Turn on **Meshtastic and MeshCore on Public**.
 3. Read the warning and choose **Turn on**.
 4. Select **Save**.
@@ -76,7 +77,7 @@ the other radio doesn't confirm them, so they recover better than channel messag
 - **Anyone can read it.** Both networks publish the key to their default channel, so nothing there is private. Some
   people connect their radios to the internet, so your message can end up there too.
 - **Your device's name goes with each message.** Choose a name you are happy for strangers to see, in
-  **Device → General → Identity**.
+  **Device → General**.
 - **Names you see are not checked.** Anyone on those networks can use any name, including one of your friends'.
   Never act on a name alone.
 

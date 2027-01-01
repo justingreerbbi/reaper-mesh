@@ -7,7 +7,7 @@ have radios already, go to [Your first message with two radios](first-message.md
 ## Fastest: try it online
 
 Open **<https://reapermesh.com/web/>** in Chrome, Edge or Brave and choose
-**Use simulated device**, then skip to [step 3](#3-connect-the-simulated-device). Nothing is
+**Use simulated radio**, then skip to [step 3](#3-connect-the-simulated-radio). Nothing is
 installed, and your messages and settings stay in your browser.
 
 The rest of this page runs the portal from source, which you need to change the code.
@@ -42,9 +42,9 @@ npm run dev:web
 Open the address it prints, normally <http://127.0.0.1:5173/>. The server listens on your own
 computer only; nothing is published.
 
-## 3. Connect the simulated device
+## 3. Connect the simulated radio
 
-On the connect screen, choose **Use simulated device**. You now have a board with two channels,
+On the connect screen, choose **Use simulated radio**. You now have a board with two channels,
 three nodes it has "heard", positions on the map and a few incoming messages. Try:
 
 - **Comms:** open **Alpha 1** and reply. Watch the delivery icon change as the message moves
@@ -59,12 +59,12 @@ performs.
 ## 4. See recovery in action (optional)
 
 Reaper Mesh is designed so a lost connection never sends something twice or pretends something
-worked. The simulator can break things on purpose. Open **Device → Storage**:
+worked. The simulator can break things on purpose. Open **Device → Radio ID and reset**:
 
-1. Set **Next save** to **Disconnect after commit**, change the device name in
+1. Set **Next save** to **Disconnect after commit**, change the radio's name in
    **Device → General** and save. The link drops, and the save's outcome becomes **unknown**.
    The portal reconnects and *asks* the device what happened instead of saving again.
-2. Repeat step 1, then select **Reboot simulated device**. The device's record of the save is
+2. Repeat step 1, then select **Reboot simulated radio**. The device's record of the save is
    gone, so the portal says the change may not have applied and shows what the device reports.
 3. **Lose result and change event** drops every reply to the next save. After its retry window
    the outcome becomes unknown, and the portal queries it.

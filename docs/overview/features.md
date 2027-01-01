@@ -39,7 +39,8 @@ this one. [Status](status.md) has the exact evidence.
 | Team networks | A private radio network that outsiders can't read, use or relay | ✅ on a desk, before 0.14.0 | [Set up a team](../guides/teams.md) |
 | Changing team keys | Moves the team to new keys by itself, every 24 hours unless you change it | ✅ on a desk, before 0.14.0 | [Set up a team](../guides/teams.md#keep-it-working) |
 | Discovery | Finds who is in range | ✅ | [Discovery and position](../reference/discovery.md) |
-| Field test | Measures how far your radio reaches | ✅ | [Get more range](../guides/range.md#measure-it) |
+| Repeaters listed apart | A repeater says what it is when it is found, so the app never offers to message it. Needs `v0.20.0` | 🧪 | [Set up a repeater](../guides/repeater.md#look-after-it) |
+| Test a connection | One test shows how well two radios hear each other. A field test repeats it while you move | ✅ | [Get more range](../guides/range.md#measure-it) |
 
 ## Map and location
 

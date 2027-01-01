@@ -1,6 +1,6 @@
 {
   "checked": "December 31, 2026",
-  "versions": "Reaper Mesh 0.19.0, Meshtastic 2.8.4 and MeshCore 1.19.0",
+  "versions": "Reaper Mesh 0.20.0, Meshtastic 2.8.4 and MeshCore 1.19.0",
   "groups": [
     {
       "name": "Messages",
@@ -120,7 +120,7 @@
           "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "In Reaper Mesh it is one switch, and new. It can't be set up or changed from a distance, and has no sleep mode."
+          "note": "In Reaper Mesh it is one switch, and new. The app lists repeaters apart from people. It can't be set up or changed from a distance, and has no sleep mode."
         },
         {
           "feature": "See the route a message takes",
@@ -134,7 +134,7 @@
           "reaper": true,
           "meshtastic": true,
           "meshcore": true,
-          "note": "Reaper Mesh has a field test with a map. Meshtastic has a range test. MeshCore has pings and traces."
+          "note": "Reaper Mesh has a single test, and a field test with a map. Meshtastic has a range test. MeshCore has pings and traces."
         },
         {
           "feature": "More than two range settings",

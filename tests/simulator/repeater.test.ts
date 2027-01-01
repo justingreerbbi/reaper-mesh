@@ -11,6 +11,7 @@ import { FieldDevice } from '../../packages/simulator/field-device.ts';
 import { guideCard } from '../../agents/web/getting-started.ts';
 import {
   REPEATERS_KEY,
+  batteryNote,
   batteryText,
   checkResult,
   forgetRepeater,
@@ -104,9 +105,39 @@ test('a check brings back how a repeater is doing, and says when a radio is not 
     assert.equal(answer.state, 'answered');
     assert.equal(answer.health?.forwarded, 4182);
     assert.match(checkResult(answer).text, /^Working/);
-    assert.equal((await ask(ALPHA)).state, 'plain');
+    const plain = await ask(ALPHA);
+    assert.equal(plain.state, 'plain');
+    assert.match(checkResult(plain).text, /isn't set as a repeater/);
+    assert.deepEqual(
+      [checkResult(plain, false).tone, checkResult(plain, false).text],
+      ['good', 'It answered.'],
+    );
     assert.equal((await ask('node-00000000000000ff')).state, 'failed');
   }));
+
+test('a repeater says it is one when it is found, and a test of a person asks for nothing more', () =>
+  connected(async (_, { connection }) => {
+    await until(() => connection.discovery.nodes.length === 3);
+    assert.deepEqual(
+      connection.discovery.nodes.filter(node => node.repeater).map(node => node.node),
+      [RIDGE],
+    );
+    const check = new RepeaterCheck();
+    check.start(ALPHA, now(), false);
+    await until(() => check.tick(connection, now()));
+    assert.equal(check.last?.state, 'plain');
+    assert.ok(check.last?.reply);
+  }));
+
+test('a low battery shows from its voltage when there is no percentage', () => {
+  const at = (batteryMv: number) => ({ uptime: 0, forwarded: 0, batteryMv });
+  const tone = (batteryMv: number) =>
+    checkResult({ node: 'a', state: 'answered', health: at(batteryMv) }).tone;
+  assert.equal(tone(4100), 'good');
+  assert.equal(tone(3500), 'warn');
+  assert.match(batteryNote(at(4100)), /can't tell whether it is charging/);
+  assert.equal(batteryNote({ uptime: 0, forwarded: 0, batteryPercent: 80, batteryMv: 4000 }), '');
+});
 
 test('a check tries three times before it says there was no answer', () => {
   let clock = 0;

@@ -33,7 +33,7 @@ import {
 
 const REFUSALS: Record<string, string> = {
   refused:
-    "The radio refused. Changing its network needs a USB cable, or hold the device's main button for 5 seconds to allow it over Bluetooth.",
+    "The radio refused. Changing its network needs a USB cable, or hold the radio's main button for 5 seconds to allow it over Bluetooth.",
   'storage-failed': "The radio could not save this, so its network didn't change.",
   invalid: 'The radio rejected these keys.',
   mismatch: "The radio's keys are a different version from this team's.",
@@ -451,7 +451,7 @@ function renderPage() {
   setNotice(
     'network-pin',
     keys && encryption && !encryption.protected
-      ? 'Team keys are saved in this browser without a PIN. Set one in Device, This app, so a copy of this browser can’t be read.'
+      ? 'Team keys are saved in this browser without a PIN. Set one in Device, App settings, so a copy of this browser can’t be read.'
       : undefined,
     'warn',
   );

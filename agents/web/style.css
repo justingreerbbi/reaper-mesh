@@ -1300,8 +1300,12 @@ button.filled {
   gap: 12px;
   padding-left: 4px;
 }
-.node-grid {
+.nodes-body {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.node-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   align-content: start;

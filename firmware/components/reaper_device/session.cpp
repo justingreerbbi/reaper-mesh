@@ -280,7 +280,7 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
         node_count_ = discovery_->count();
         for (std::size_t i = 0; i < node_count_; ++i) {
           const auto* item = discovery_->peer(i);
-          node_snapshot_[i] = {item->key, item->name, item->position, item->seen};
+          node_snapshot_[i] = {item->key, item->name, item->position, item->seen, item->repeater};
         }
       }
       const bool current = generation == node_generation_;
@@ -311,6 +311,8 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
           number(reply.fields[p::kNodeReplyLongitude], peer->position.longitude);
           number(reply.fields[p::kNodeReplyPositionAgeMs], peer->position.age_ms);
         }
+        if (peer->repeater)
+          number(reply.fields[p::kNodeReplyRepeater], 1);
         set(reply.fields[p::kNodeReplyName], peer->name);
         number(reply.fields[p::kNodeReplyAgeMs],
                std::min<std::uint64_t>(now_ >= peer->seen ? now_ - peer->seen : 0, 0xffffffff));

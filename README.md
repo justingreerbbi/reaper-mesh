@@ -39,7 +39,7 @@ the apps instead of the firmware, so your radios rarely need updating.
 </p>
 
 <p align="center">
-  <sub><strong>No hardware yet?</strong> Open the web app and choose <strong>Use simulated device</strong> to explore everything.<br>
+  <sub><strong>No hardware yet?</strong> Open the web app and choose <strong>Use simulated radio</strong> to explore everything.<br>
   <strong>Have a board?</strong> The installer flashes it in about a minute from Chrome, Edge or Brave. Nothing to download.</sub>
 </p>
 
@@ -114,7 +114,7 @@ picture, in plain language, is in **[How Reaper Mesh works](docs/overview/how-it
 | ✅ | **Team networks** | Private radio networks with automatic key rotation |
 | ✅ | **Discovery and positions** | See who is nearby, when they were heard and where they are |
 | ✅ | **Map** | Points, areas, measuring and shared map items, with MGRS |
-| ✅ | **Field test** | Measures how far your radio reaches while you walk or drive |
+| ✅ | **Test a connection** | Shows how well two radios hear each other, once or while you walk or drive |
 | ✅ | **Bluetooth and USB** | Pair a phone or browser with a passkey shown on the radio |
 | ✅ | **On-device screen** | Status pages, button controls, battery and a status light |
 | 🧪 | **Public with Meshtastic and MeshCore** | Optional, on the Heltec V4, and off by default. [What it does and what it costs](docs/guides/meshtastic-and-meshcore.md) |
@@ -140,7 +140,7 @@ since. Every feature is in [Features](docs/overview/features.md), and the exact 
 ## Quick start
 
 **Try it right now, no radio and no install:** open the **[web app](https://reapermesh.com/web/)** in
-Chrome, Edge or Brave and choose **Use simulated device**. The simulated device speaks the real
+Chrome, Edge or Brave and choose **Use simulated radio**. The simulated radio speaks the real
 protocol, so you can send messages, explore the map and change settings exactly as you would with
 a board.
 
@@ -153,7 +153,7 @@ npm ci --ignore-scripts
 npm run dev:web
 ```
 
-Open <http://127.0.0.1:5173/> and choose **Use simulated device**. Then try replying to a
+Open <http://127.0.0.1:5173/> and choose **Use simulated radio**. Then try replying to a
 message, dropping a point on the map, or breaking the connection on purpose to watch the app
 recover. The [Getting started guide](docs/guides/getting-started.md) walks you through it.
 

@@ -65,8 +65,8 @@ const NO_KEY_IN_CODE =
   "This code doesn't have the channel's key, so nothing could be sent or read there. Ask for a code from someone whose channel is encrypted.";
 
 const OUTCOME_ERRORS: Partial<Record<SaveOutcome, string>> = {
-  conflict: 'The device changed first. Try again.',
-  rejected: 'The device rejected this change.',
+  conflict: 'The radio changed first. Try again.',
+  rejected: 'The radio rejected this change.',
   unknown: "No confirmation arrived, so this may not have applied. It won't be resent.",
 };
 
@@ -92,7 +92,7 @@ function table() {
 const selectedChannel = () => table().find(channel => channel.id === selected);
 function blockedReason() {
   const { connection } = current().adapter;
-  if (connection.sync.state !== 'ready') return 'Connect a device to change its channels.';
+  if (connection.sync.state !== 'ready') return 'Connect a radio to change its channels.';
   return connection.radioBlockReason;
 }
 const showError = (id: string, error: unknown) =>
@@ -107,7 +107,7 @@ async function commit(next: (radio: RadioConfig) => RadioConfig) {
   const { connection } = model.adapter;
   const config = connection.sync.config;
   if (!config?.radio || model.pending || connection.radioBlockReason)
-    throw new Error(connection.radioBlockReason ?? 'Connect a device before saving.');
+    throw new Error(connection.radioBlockReason ?? 'Connect a radio before saving.');
   const radio = next(config.radio);
   if (!validRadio(radio, config.region)) throw new Error('Those channel settings are not valid.');
   committing = true;
@@ -288,6 +288,9 @@ function renderDetail() {
   element('channel-unkeyed').hidden = hasKey || isPublic;
   element('channel-about-public').hidden = !isPublic;
   element('channel-about-key').hidden = isPublic;
+  const { connection } = current().adapter;
+  element('channel-other-networks').hidden = !isPublic || !connection.supportsOtherNetworks;
+  text('channel-other-networks-state', connection.sync.config?.otherNetworks ? 'On' : 'Off');
   element('channel-sign').hidden = !isPublic;
   element<HTMLInputElement>('channel-sign-public').checked = preferences.signPublic;
   setNotice('channel-other-key', otherKeyNotice('broadcast', channel.id), 'warn');
@@ -310,7 +313,7 @@ function renderDetail() {
   text(
     'channel-share-none',
     isPublic
-      ? "Every device already has Public, so there's nothing to share."
+      ? "Every radio already has Public, so there's nothing to share."
       : encryption?.unlocked
         ? 'Add its key here before sharing it.'
         : 'This channel is encrypted. Unlock the app to share it with its key.',
@@ -467,7 +470,7 @@ function askJoin(code: ChannelCode) {
     'join-detail',
     code.keyOnly || (replacing && onDevice)
       ? ''
-      : 'Your device stops any messages waiting to send when its channels change.',
+      : 'Your radio stops any messages waiting to send when its channels change.',
   );
   text('join-confirm', replacing ? 'Replace key' : code.keyOnly ? 'Add key' : 'Join');
   element<HTMLButtonElement>('join-confirm').disabled = false;
@@ -640,7 +643,7 @@ export function initChannels() {
           throw error;
         }
         throw new Error(
-          `${error.message} If ${name} is on the device when it reconnects, its key is already in this browser.`,
+          `${error.message} If ${name} is on the radio when it reconnects, its key is already in this browser.`,
         );
       }
       input.value = '';
@@ -679,7 +682,7 @@ export function initChannels() {
     try {
       const yes = await confirmSheet({
         title: `Remove ${channel.name}?`,
-        body: 'This device stops sending and receiving on it, and messages waiting to send are cancelled. Its chat history and key stay in this browser, so you can rejoin later with its QR code.',
+        body: 'This radio stops sending and receiving on it, and messages waiting to send are cancelled. Its chat history and key stay in this browser, so you can rejoin later with its QR code.',
         confirm: 'Remove',
         danger: true,
       });

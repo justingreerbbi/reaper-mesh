@@ -22,8 +22,8 @@ RAK4631** use their own bootloaders instead: see [T1000-E](#seeed-sensecap-t1000
 ## Install from your browser
 
 1. Open the installer: **<https://reapermesh.com/flash/>**, or
-   **Device → Install firmware over USB** in the web portal.
-2. **Choose your board** from the [board list](../boards/README.md). Each shows the firmware
+   **Device → Update firmware → Open the installer** in the web portal.
+2. **Choose your radio** from the [board list](../boards/README.md). Each shows the firmware
    version it will install.
 3. Plug the board in with a USB **data** cable and close the web portal or anything else using
    it.
@@ -55,7 +55,7 @@ Once a radio has `v0.19.0`, you can update it over Bluetooth from the web app or
 one more time to get that version.
 
 1. Connect to the radio and stay close to it. The phone or computer needs internet.
-2. Open **Device → Update without a cable** and choose **Check for new firmware**.
+2. Open **Device → Update firmware** and choose **Check for new firmware**.
 3. Hold the radio's main button for **5 seconds**. This shows someone is at the radio, and allows an update for 2 minutes.
 4. Choose **Install** and keep the app open. We expect it to take a few minutes. The radio works normally meanwhile.
 5. The radio restarts, the app connects again, and the page says which version it runs.

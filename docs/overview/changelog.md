@@ -20,16 +20,28 @@ what was verified on hardware, and what was not. Link the decision (`Dnn`) when 
 
 ---
 
-## Unreleased
+## v0.20.0 — January 1, 2027
 
+**Update every radio together.** Older radios can't find a repeater on `v0.20.0` with Discover. Everything else still
+works between them, and settings are kept.
+
+- **Added:** a repeater says what it is when it is found (D92). The apps list it under **Repeaters** in Nodes, and never
+  offer to message it or share a location with it.
+- **Added:** **Device → Test a connection** holds one test and the field test. It also opens from a radio's card in Nodes.
+  Checking a repeater is no longer on the page that sets one up.
+- **Changed:** the Device tab has the same four groups in every app, and the apps say "radio" for the hardware (D93).
+  Nothing was removed. [Where things live in the apps](../contributing/app-layout.md)
+- **Added:** the RAK4631 reports its battery voltage. It can't report a percentage, or whether it is charging.
+  [Battery and solar](../guides/repeater.md#battery-and-solar)
 - **Fixed:** a T-Beam, Heltec V3, Heltec V4 or Wireless Stick V3 whose radio chip answered late once could not set it up
   again, so it stayed silent until it was restarted. The repair every 30 seconds now works there too.
 - **Fixed:** a T-Beam whose radio chip lost its settings went deaf and still said it was receiving. It now checks every
   second and repairs itself, and resets the chip after a minute without hearing anything, as the
   SX1262 boards do.
 - **Added:** the screen's Debug page counts radio chip failures, so the next one leaves a trace.
-- **Verified** on a computer only, with the boards' own code against a simulated chip. Nothing has been installed on a
-  radio. Whether either gap caused the silent T-Beam the owner reported is not known.
+- **Verified** on a computer only: host tests, the T-Beam repair against a simulated chip, and both apps with the
+  simulated radio. It is on no radio yet. The RAK4631's reading hasn't been compared with a meter. Whether either
+  radio chip gap caused the silent T-Beam the owner reported is not known.
 
 ---
 

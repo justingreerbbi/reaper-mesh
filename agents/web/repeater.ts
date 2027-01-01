@@ -13,9 +13,12 @@ export const REPEATER_BLOCK =
   "This radio is a repeater. It passes messages on, and doesn't send or receive its own.";
 export const REPEATER_FIRMWARE = "Update this radio's firmware to use it as a repeater.";
 export const REPEATER_RECIPIENT =
-  "This is a repeater. It passes messages on, and nobody reads the ones sent to it. They'll show as not delivered.";
-export const REPEATER_CHECK_HELP =
-  'Asks a repeater how it is doing. Your radio has to reach it directly, not through another radio.';
+  'This is a repeater. It passes messages on, and nobody reads the ones sent to it.';
+export const TEST_HELP =
+  'Sends one short test, and shows how well the two radios hear each other. A repeater also says how it is doing. Your radio has to reach it directly, not through another radio.';
+export const TEST_FIRMWARE = "Update this radio's firmware to test a connection.";
+export const TEAM_REPEATER =
+  "This one works for a team. It holds no key to answer with, so its screen is the place to see how it's doing.";
 export const REPEATER_REGION = {
   unset: 'This sets the radio to the US region. Only use it in the US.',
   other: 'Reaper Mesh can only send in the US region for now, so this radio can’t be a repeater.',
@@ -66,12 +69,28 @@ export function healthFacts(health: RepeaterHealth): [string, string][] {
     ['Passed on', `${health.forwarded} ${health.forwarded === 1 ? 'packet' : 'packets'}`],
   ];
 }
+/**
+ * Under about a sixth full by the curve in RAKwireless's battery example. Only a guess for other cells,
+ * and it says nothing when something regulates the voltage.
+ */
+const LOW_BATTERY_MV = 3650;
 /** Low enough that somebody should go there. */
-export const batteryLow = (health: RepeaterHealth) => (health.batteryPercent ?? 100) < 20;
+export const batteryLow = (health: RepeaterHealth) =>
+  health.batteryPercent === undefined
+    ? !!health.batteryMv && health.batteryMv < LOW_BATTERY_MV
+    : health.batteryPercent < 20;
+/** What a voltage can and can't say, for a radio that has no fuel gauge. */
+export const batteryNote = (health: RepeaterHealth) =>
+  health.batteryPercent === undefined && health.batteryMv
+    ? "This radio measures only the voltage at its battery connector. A full lithium cell is about 4.2 V. It can't tell whether it is charging, but the voltage rises while it is."
+    : '';
 
 const signal = (value: Signal) => `${value.rssi} dBm, ${value.snr.toFixed(1)} dB`;
 /** What a check found, and what to do about it. */
-export function checkResult(answer: RepeaterAnswer): {
+export function checkResult(
+  answer: RepeaterAnswer,
+  repeater = true,
+): {
   tone: 'good' | 'warn' | 'bad' | 'muted';
   text: string;
   facts: [string, string][];
@@ -93,14 +112,14 @@ export function checkResult(answer: RepeaterAnswer): {
     }
     case 'plain':
       return {
-        tone: 'warn',
-        text: "It answered, but it isn't set as a repeater.",
+        tone: repeater ? 'warn' : 'good',
+        text: repeater ? "It answered, but it isn't set as a repeater." : 'It answered.',
         facts: heard,
       };
     case 'silent':
       return {
         tone: 'bad',
-        text: "No answer after three tries. Move closer and try again, since a check can't go through another radio. If it stays quiet nearby, check its power and antenna.",
+        text: "No answer after three tries. Move closer and try again, since a test can't go through another radio. If it stays quiet nearby, check its power and antenna. A radio that doesn't know you answers only while Reply to discovery is on.",
         facts: [],
       };
     case 'failed':
@@ -109,7 +128,7 @@ export function checkResult(answer: RepeaterAnswer): {
         text:
           answer.reason === 'busy'
             ? 'Your radio has reached its sending limit. Try again in a minute.'
-            : "The check wasn't sent. Make sure your radio is connected and turned on, then try again.",
+            : "The test wasn't sent. Make sure your radio is connected and turned on, then try again.",
         facts: [],
       };
   }

@@ -351,7 +351,8 @@
       "positionSource": "u32?",
       "latitude": "u32?",
       "longitude": "u32?",
-      "positionAgeMs": "u32?"
+      "positionAgeMs": "u32?",
+      "repeater": "u32?"
     }
   },
   "pairingRequest": {

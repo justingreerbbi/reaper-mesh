@@ -222,7 +222,7 @@ export class Connection {
   }
   /** Tells the radio an epoch has started. It announces this over the air, and it carries a loaded team key forward. */
   advanceNetwork(advance: { epoch: number; proof: string }, now: number) {
-    if (!this.supportsRotation) throw new Error('This device cannot rotate keys');
+    if (!this.supportsRotation) throw new Error('This radio cannot rotate keys');
     this.#sendNetwork({ type: 'networkAdvance', ...advance }, now);
   }
   eraseNetwork(now: number) {
@@ -232,8 +232,8 @@ export class Connection {
     this.#time(now);
     this.sync.mutationContext();
     if (this.#expired(now) || !this.supportsNetwork)
-      throw new Error('This device cannot change its radio network');
-    if (this.#networkPending) throw new Error('The device is still answering');
+      throw new Error('This radio cannot change its radio network');
+    if (this.#networkPending) throw new Error('The radio is still answering');
     this.#networkPending = ++this.#networkRequest;
     this.#networkDeadline = now + 3000;
     this.#send({
@@ -386,7 +386,7 @@ export class Connection {
     this.#time(now);
     this.sync.mutationContext();
     if (this.#expired(now) || this.writeBlockReason || !this.supportsLinkTests)
-      throw new Error(this.writeBlockReason ?? 'Update the device firmware to test the link');
+      throw new Error(this.writeBlockReason ?? 'Update the radio firmware to test the link');
     const packet = this.linkTests.start(
       { device: this.device!, boot: this.sync.boot!, session: this.sync.session },
       destination,
@@ -518,7 +518,7 @@ export class Connection {
       return 'device does not support radio configuration v1';
     return this.supportsChannelIds && this.supportsTxLevels
       ? undefined
-      : 'update the device firmware to change channels or radio settings';
+      : 'update the radio firmware to change channels or radio settings';
   }
 
   configure(config: Config, now: number) {
@@ -552,7 +552,7 @@ export class Connection {
     if (config.radio?.boost && !this.supportsTxBoost)
       throw new Error('this device has no transmit boost');
     if (config.radio && config.radio.preset !== 'US915_LAB1' && !this.supportsPresets)
-      throw new Error('update the device firmware to use this radio preset');
+      throw new Error('update the radio firmware to use this radio preset');
     const regionMask = { UNSET: 1, US: 2, EU: 4 }[config.region];
     if (!regionMask || !(this.capabilities!.regions & regionMask))
       throw new Error('device does not support this region');

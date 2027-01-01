@@ -47,6 +47,7 @@ import {
   resumeBrowsing,
 } from './connection-ui.ts';
 import { initRepeater, renderRepeater, tickRepeater } from './repeater-ui.ts';
+import { initTestOnce, tickTestOnce } from './test-once-ui.ts';
 import { initFieldTest, renderFieldTest, tickFieldTest } from './field-test-ui.ts';
 import { initGuide, renderGuide } from './getting-started-ui.ts';
 import { initNodes, renderNodes } from './nodes-ui.ts';
@@ -76,6 +77,7 @@ initNodes();
 initDevice();
 initFieldTest();
 initRepeater();
+initTestOnce();
 initGuide();
 
 const places = new PlaceKeeper(sessionStorage, localStorage, () => recovery.writable);
@@ -119,6 +121,7 @@ function renderApp() {
   const { connection, active, cleanupError } = model.adapter;
   tickFieldTest();
   tickRepeater();
+  tickTestOnce();
   if (renderAccess(active)) {
     mapWorkspace.update();
     return;

@@ -4,7 +4,7 @@ This guide takes you from two new boards to two people texting each other with n
 hour. You need no account and no programming.
 
 To look around first without any hardware, open the [web app](https://reapermesh.com/web/) in Chrome, Edge or Brave
-and choose **Use simulated device**.
+and choose **Use simulated radio**.
 
 ## Let the app show you
 
@@ -17,7 +17,7 @@ demo too.
 </p>
 <p align="center"><sub>The demo, with made-up people.</sub></p>
 
-**Skip** ends it, and the app won't ask again. To bring it back, open **Device → This app → Getting started** and
+**Skip** ends it, and the app won't ask again. To bring it back, open **Device → App settings → Getting started** and
 choose **Show the steps**.
 
 The rest of this page has the same steps in more detail.
@@ -57,7 +57,7 @@ A new board stays silent until you set it up. Do this for both, one at a time:
    - Select **Save**.
    - **Radio network:** choose **Use Open mode**. Any Reaper Mesh radio nearby can then talk to yours. You can make a
      private [team](teams.md) later.
-3. In **Device → General → Discovery**, turn on replies and save. This lets the other person find your board.
+3. In **Device → Discovery**, turn on replies and save. This lets the other person find your board.
 
 Leave **Range** on **Long range** on both boards. Boards with different range settings can't hear each other.
 
@@ -65,7 +65,7 @@ Leave **Range** on **Long range** on both boards. Boards with different range se
 
 1. In the web app, select **Disconnect**. The board can stay plugged in for power, or run from its battery.
 2. Hold the board's **main button for 5 seconds**. Its [page](../boards/README.md) says which button that is.
-3. In the phone app, tap **Search for devices** and pick the name on the board's screen, such as Reaper-1A2B.
+3. In the phone app, tap **Search for radios** and pick the name on the board's screen, such as Reaper-1A2B.
 4. Type the 6-digit passkey from the board's screen.
 
 No screen on your board? [Using the phone app](phone-app.md#pair-your-radio) has the steps.

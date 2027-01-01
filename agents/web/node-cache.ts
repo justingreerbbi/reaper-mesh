@@ -16,6 +16,8 @@ export type CachedNode = Readonly<{
   heardAt: number;
   /** Degrees. */
   position?: Readonly<{ latitude: number; longitude: number }>;
+  /** It said that it is a repeater, or a check found out. */
+  repeater?: true;
   /** Where it has reported from over the last hour, for its trail on the map. */
   trail?: readonly TrailPoint[];
 }>;
@@ -26,6 +28,7 @@ type LiveNode = Readonly<{
   peerSequence: number;
   ageMs: number;
   position?: Readonly<{ latitude: number; longitude: number }>;
+  repeater?: true;
 }>;
 /** The report a forgotten node was last seen in. Only a different one brings it back. */
 type ForgottenNode = Readonly<{ peerBoot: string; peerSequence: number }>;
@@ -114,6 +117,16 @@ export class NodeCache {
     this.#nodes = this.#nodes.filter(item => item.node !== node);
     this.#save(NODE_CACHE_PREFIX + this.#device, this.#nodes);
   }
+  /** A check found an ordinary radio, which is newer than what it last said about itself. */
+  notRepeater(node: string) {
+    if (!this.#device || !this.#nodes.some(row => row.node === node && row.repeater)) return;
+    this.#nodes = this.#nodes.map(row => {
+      if (row.node !== node) return row;
+      const { repeater: _, ...rest } = row;
+      return rest;
+    });
+    this.#save(NODE_CACHE_PREFIX + this.#device, this.#nodes);
+  }
   /** Merges the device's current snapshot. A node's time only moves when it was heard again. */
   sync(device: string, live: readonly LiveNode[], now: number) {
     this.use(device);
@@ -150,6 +163,7 @@ export class NodeCache {
         peerSequence: row.peerSequence,
         heardAt,
         ...(position ? { position } : {}),
+        ...(row.repeater ? { repeater: true as const } : {}),
         ...(trail?.length ? { trail } : {}),
       });
       changed = true;

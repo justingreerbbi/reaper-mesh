@@ -23,7 +23,7 @@ screwed on all the way. Never send without one, because that can damage the radi
 | **Transmit power** | **High** | This is the default. Your board's [page](../boards/README.md) has the real numbers |
 | **Boost** | **Off** with Long range | It gives a T-Beam about 3 dB more, but limits how much it may send, so long messages won't finish |
 
-They are in **Device → Radio** in the phone app, and **Device → General → Radio** in the web app.
+They are in **Device → Range and power**.
 
 ## 4. Put a radio in between
 
@@ -31,7 +31,7 @@ A radio with **Relay** on passes messages along, so a third radio on high ground
 other. It needs the same **Range** and **radio network** as yours.
 
 For a radio that you leave there, one switch does it all: [Set up a repeater](repeater.md). A radio someone carries only
-needs **Relay**, in its radio settings.
+needs **Relay**, in **Device → Range and power**.
 
 Find each other in **Nodes** while you are still close. **Discover** only reaches radios yours can hear directly, and
 doesn't pass through the one in between.
@@ -82,16 +82,17 @@ This has been tested in simulation, and on a desk with one real relay between tw
 
 ## Measure it
 
-The field test shows where your radio still gets an answer.
+**Test once** tells you how well two radios hear each other right now. The field test repeats that while you move, and
+shows where your radio still gets an answer.
 
 1. Leave the other radio on, somewhere high. Give it a fixed position, so the app can work out the distance.
 2. Turn **Boost** off on both.
-3. Open **Device → Field test**, pick the other radio and press **Start**.
+3. Open **Device → Test a connection**, pick the other radio and press **Start field test**.
 4. Walk or drive away. Nobody has to be at the other radio.
 5. Look at the farthest answer, on the page or on the map.
 
 <p align="center">
-  <img src="../assets/screenshots/phone-field-test.png" alt="Two phone screens: the Device page with its list of settings, and the Field test page with a choice of radios and a Start button." width="55%">
+  <img src="../assets/screenshots/phone-field-test.png" alt="Two phone screens: the Device page with its groups of settings, and Test a connection showing how a repeater is doing." width="55%">
 </p>
 
 The [web portal guide](web-portal.md#field-test) explains each number. Both radios need firmware `v0.13.0` or later.

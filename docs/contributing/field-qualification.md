@@ -123,7 +123,7 @@ becomes necessary.
 **Procedure**
 
 1. Pick an open, line-of-sight route. Note antenna height, weather and obstructions.
-2. Keep one board fixed, with its position saved. Carry the other, and run **Field test** in the app
+2. Keep one board fixed, with its position saved. Carry the other, and run the field test in **Device → Test a connection**
    against the fixed board. It records the distance, result and signal of each test. Save the CSV.
 3. At a few distances also send 1 full 1,024-byte message, and record its ACK and latency.
 4. Repeat at the lowest and highest configured power.

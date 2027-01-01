@@ -564,7 +564,7 @@ export class MapWorkspace {
         paragraph(
           isPrivateMessage(payload.ciphertext)
             ? `From ${payload.origin}, sent with their private message key.`
-            : `Reported source: ${payload.origin} · channel ${payload.channel}. Node identity is not authenticated.`,
+            : `Reported source: ${payload.origin} · channel ${payload.channel}. Radio identity is not authenticated.`,
         ),
       );
     for (const [field, value] of Object.entries(item.metadata))
@@ -685,8 +685,8 @@ export class MapWorkspace {
       $('map-share-budget').textContent = `${new TextEncoder().encode(wire).length} bytes. ${
         context.block ??
         (context.ready
-          ? "A device's acknowledgment doesn't mean the recipient added it to their map."
-          : 'Connect a device to share.')
+          ? "A radio's acknowledgment doesn't mean the recipient added it to their map."
+          : 'Connect a radio to share.')
       }`;
     } catch (e) {
       $('map-share-budget').textContent = e instanceof Error ? e.message : String(e);

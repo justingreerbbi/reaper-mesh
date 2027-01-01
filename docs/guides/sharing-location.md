@@ -5,7 +5,7 @@ There are two ways to show people where you are. Both are off until you turn the
 | | Who can see it | Where |
 | --- | --- | --- |
 | **Share my location** | Only the people and private channels you choose | **Device → Share my location** |
-| **Position** | Anyone in range, or your whole team if your radio is on one | **Device → Position** in the phone app, **Device → General → Position** in the web app |
+| **Announce my position** | Anyone in range, or your whole team if your radio is on one | **Device → Announce my position** |
 
 If you aren't sure, use **Share my location**.
 
@@ -17,7 +17,7 @@ If you aren't sure, use **Share my location**.
 4. Choose for how long: **1 hour**, **8 hours** or **Until I stop**.
 5. Select **Start sharing**.
 
-You can only choose people you have written with, or whose code you scanned. Public can't be chosen.
+You can only choose people you have written with, or whose code you scanned. Public and repeaters can't be chosen.
 
 They see you on their map and in **Nodes**. Your place updates as you move, about every 5 minutes at most on Long
 range. It updates only while the app is open on screen and connected to your radio.
@@ -31,7 +31,7 @@ range. It updates only while the app is open on screen and connected to your rad
 
 Use this for a radio that stays in one place, such as a relay, or when everyone nearby may know where you are.
 
-1. Open **Position** and choose a fixed point, or your phone's or browser's location.
+1. Open **Device → Announce my position** and choose a fixed point, or your phone's or browser's location.
 2. Choose how exact it is, turn on sharing and save.
 3. In **Discovery**, turn on automatic announcements if you want it sent regularly.
 

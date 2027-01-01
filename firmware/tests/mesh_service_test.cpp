@@ -429,7 +429,7 @@ int main(int argc, char** argv) {
     ++message.key.sequence;
     inject(message);
     CHECK(!sends(404010, 408000) && !inbox.latest());
-    // It gives its name to someone who asks who is near.
+    // It gives its name to someone who asks who is near, and says that it is a repeater.
     m::Packet request{};
     request.kind = m::PacketKind::Discover;
     request.key = {2, 7, 3};
@@ -439,7 +439,7 @@ int main(int argc, char** argv) {
     request.bytes[0] = 1;
     inject(request);
     CHECK(sends(408010, 416000) && opened(heard) && heard.kind == m::PacketKind::Presence &&
-          heard.bytes[0] == 1 && heard.bytes[1] == 5);
+          heard.bytes[0] == 3 && heard.bytes[1] == 5 && m::from_repeater(heard));
     // It answers a check with how it is.
     info.health.percent = 90;
     m::Packet check{};

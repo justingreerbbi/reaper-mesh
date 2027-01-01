@@ -52,7 +52,7 @@ export function validText(text: string) {
 function bodyOf(content: Content): [number, Uint8Array] {
   if (content.kind === 'keyWanted') {
     const node = privateNode(content.node);
-    if (!node) throw new Error('Invalid node ID');
+    if (!node) throw new Error('Invalid radio ID');
     return [TYPES.keyWanted, hexToBytes(node.slice(5))];
   }
   if (content.kind === 'myKey') {

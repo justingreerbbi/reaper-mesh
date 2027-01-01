@@ -315,7 +315,9 @@ export class EncryptionVault {
   /** Opens keys saved with a PIN. */
   unlock(pin: string) {
     if (!this.#writable())
-      throw new Error('This tab is read-only; open the device-owning tab to manage keys.');
+      throw new Error(
+        'This tab is read-only; open the tab that is connected to your radio to manage keys.',
+      );
     const raw = this.#storage.getItem(ENCRYPTION_VAULT_KEY);
     if (!raw) throw new Error('Key vault disappeared.');
     let stored: StoredVault;
@@ -820,7 +822,9 @@ export class EncryptionVault {
   #assertUnlocked() {
     if (!this.unlocked) throw new Error('Unlock the local encryption vault first.');
     if (!this.#writable())
-      throw new Error('This tab is read-only; open the device-owning tab to manage keys.');
+      throw new Error(
+        'This tab is read-only; open the tab that is connected to your radio to manage keys.',
+      );
   }
   #lock() {
     if (this.#vaultKey) sodium.memzero(this.#vaultKey);

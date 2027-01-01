@@ -18,7 +18,7 @@
   <body>
     <div class="app" data-view="comms" data-session="out">
       <!-- The only route until a session is up; it returns when the user disconnects. -->
-      <section id="connect-screen" class="connect-screen" aria-label="Connect a device">
+      <section id="connect-screen" class="connect-screen" aria-label="Connect a radio">
         <!-- The walkthrough's welcome and questions. It takes the whole screen, once. -->
         <div id="guide-welcome" class="guide-welcome" hidden></div>
         <div class="connect-hero">
@@ -27,8 +27,8 @@
             <small class="muted">Not connected</small>
           </div>
           <div id="connect-art" class="device-art"></div>
-          <h1 id="connect-title" class="hero-title">No device connected</h1>
-          <p id="connect-text" class="muted">Connect to your Reaper device to get started.</p>
+          <h1 id="connect-title" class="hero-title">No radio connected</h1>
+          <p id="connect-text" class="muted">Connect to your Reaper radio to get started.</p>
           <div class="connect-actions">
             <button id="connect-usb" class="primary" type="button">
               <i data-icon="usb"></i>Connect over USB
@@ -56,29 +56,29 @@
             </button>
           </div>
           <div id="connect-devices-section" hidden>
-            <p class="list-label">Your devices</p>
+            <p class="list-label">Your radios</p>
             <div id="connect-devices" class="row-list"></div>
           </div>
           <div id="connect-pairing" class="pairing-steps">
-            <p class="list-label">Pairing a new device over Bluetooth</p>
+            <p class="list-label">Pairing a new radio over Bluetooth</p>
             <ol>
-              <li>Hold the main button on your device for 5 seconds to open pairing.</li>
+              <li>Hold the main button on your radio for 5 seconds to open pairing.</li>
               <li>
-                Connect over Bluetooth, then pick the name your device shows, such as Reaper-1A2B.
+                Connect over Bluetooth, then pick the name your radio shows, such as Reaper-1A2B.
               </li>
-              <li>Type the 6-digit passkey from the device screen when your browser asks.</li>
+              <li>Type the 6-digit passkey from the radio screen when your browser asks.</li>
             </ol>
             <p class="small faint">
-              No screen on your board? Connect over USB first, then start pairing in Device,
-              Bluetooth, which shows the passkey.
+              No screen on your radio? Connect over USB first, then start pairing in Device,
+              Bluetooth pairing, which shows the passkey.
             </p>
             <p class="small faint">Over USB, nothing needs pairing. Choose the port when asked.</p>
           </div>
           <div class="connect-more">
             <button id="connect-sim" type="button">
-              <i data-icon="flask-conical"></i>Use simulated device
+              <i data-icon="flask-conical"></i>Use simulated radio
             </button>
-            <button id="connect-browse" type="button">Open without a device</button>
+            <button id="connect-browse" type="button">Open without a radio</button>
             <button id="guide-open" type="button"></button>
           </div>
           <p id="connect-version" class="app-version small faint"></p>
@@ -150,7 +150,7 @@
             <input
               id="conversation-search"
               type="search"
-              placeholder="Search name or node ID"
+              placeholder="Search name or radio ID"
               autocomplete="off"
             />
             <div
@@ -280,7 +280,7 @@
               <div id="conversation-empty" class="thread-empty">
                 <p class="muted" id="conversation-empty-text">Send the first message.</p>
                 <button id="conversation-connect" class="primary" type="button">
-                  Connect a device
+                  Connect a radio
                 </button>
               </div>
               <ul
@@ -480,7 +480,7 @@
               <span>Map items</span><input id="map-show-items" type="checkbox" checked />
             </label>
             <label class="toggle-row">
-              <span>Devices</span><input id="map-show-devices" type="checkbox" checked />
+              <span>Radios</span><input id="map-show-devices" type="checkbox" checked />
             </label>
             <label id="map-tests-row" class="toggle-row" hidden>
               <span>Field test</span><input id="map-show-tests" type="checkbox" checked />
@@ -499,7 +499,7 @@
             <button id="map-export" class="compact" type="button">Export map workspace</button>
             <p class="small faint">
               Local items are saved in this browser in plaintext. Encrypted received items retain
-              ciphertext. Sharing requires a connected device.
+              ciphertext. Sharing requires a connected radio.
             </p>
           </div>
           <div class="map-bottom">
@@ -507,7 +507,7 @@
             <div id="map-empty" class="map-panel map-note">
               <div class="panel-text">
                 <strong>No positions yet</strong>
-                <small class="muted">Drop a point, or discover nodes that share a position.</small>
+                <small class="muted">Drop a point, or discover radios that share a position.</small>
               </div>
             </div>
             <div
@@ -687,7 +687,7 @@
         <section class="nodes-view" aria-label="Nodes">
           <header class="nodes-head">
             <div class="grow">
-              <h1>Nodes heard</h1>
+              <h1>Radios heard</h1>
               <small id="discovery-result" class="muted" role="status"></small>
             </div>
             <button id="discovery-query" class="compact" type="button" hidden>Check result</button>
@@ -696,15 +696,24 @@
             </button>
           </header>
           <p id="discovery-support" class="notice" data-tone="warn" hidden></p>
-          <p id="nodes-empty" class="empty"></p>
-          <ul id="nodes" class="node-grid" aria-label="Nodes heard"></ul>
+          <div class="nodes-body">
+            <h2 id="people-heading" class="list-label">People</h2>
+            <p id="nodes-empty" class="empty"></p>
+            <ul id="nodes" class="node-grid" aria-labelledby="people-heading"></ul>
+            <h2 id="repeaters-heading" class="list-label">Repeaters</h2>
+            <p id="repeaters-empty" class="empty">
+              No repeaters found yet. A repeater passes messages on, and nobody reads messages sent
+              to it.
+            </p>
+            <ul id="repeaters" class="node-grid" aria-labelledby="repeaters-heading"></ul>
+          </div>
         </section>
 
         <section class="device-view" aria-label="Device">
           <section class="device-page device-home" data-page="home">
             <div class="card device-hero">
               <div class="hero-head">
-                <h1 id="device-name" class="grow">No device connected</h1>
+                <h1 id="device-name" class="grow">No radio connected</h1>
                 <span id="device-link-dot" class="status-dot" data-tone="muted"></span>
                 <small id="device-link" class="muted">Not connected</small>
               </div>
@@ -723,7 +732,7 @@
                   <button id="setup-hide" class="compact" type="button">Hide</button>
                 </div>
                 <small class="muted"
-                  >This device can't take part in the mesh yet. Work down the list.</small
+                  >This radio can't take part in the mesh yet. Work down the list.</small
                 >
                 <ol id="setup-steps" class="setup-steps"></ol>
               </article>
@@ -740,7 +749,7 @@
                 </article>
               </div>
               <article class="card stat">
-                <small class="muted stat-label"><i data-icon="users"></i>Nodes heard</small>
+                <small class="muted stat-label"><i data-icon="users"></i>Radios heard</small>
                 <div>
                   <strong id="stat-nodes" class="stat-value">0</strong>
                   <small id="stat-nodes-of" class="muted"></small>
@@ -764,8 +773,8 @@
                 </article>
               </div>
             </div>
-            <nav class="device-settings" aria-label="Device settings">
-              <h2 class="list-label">On the device</h2>
+            <nav class="device-settings" aria-label="Radio settings">
+              <h2 class="list-label">This radio</h2>
               <button class="setting-row" data-page-target="general" type="button">
                 <span class="setting-icon"><i data-icon="sliders-horizontal"></i></span>
                 <span class="setting-text"
@@ -775,12 +784,12 @@
               </button>
               <button class="setting-row" data-section-open="radio" type="button">
                 <span class="setting-icon"><i data-icon="radio"></i></span>
-                <span class="setting-text"><span>Radio</span></span>
+                <span class="setting-text"><span>Range and power</span></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
               <button class="setting-row" data-section-open="position" type="button">
                 <span class="setting-icon"><i data-icon="map-pin"></i></span>
-                <span class="setting-text"><span>Position</span></span>
+                <span class="setting-text"><span>Announce my position</span></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
               <button class="setting-row" data-section-open="discovery" type="button">
@@ -807,6 +816,19 @@
                 ></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
+              <button class="setting-row" data-page-target="repeater" type="button">
+                <span class="setting-icon"><i data-icon="radio-tower"></i></span>
+                <span class="setting-text"
+                  ><span>Use as a repeater</span><small id="row-repeater" class="muted"></small
+                ></span>
+                <i data-icon="chevron-right" class="faint"></i>
+              </button>
+              <button class="setting-row" data-page-target="bluetooth" type="button">
+                <span class="setting-icon"><i data-icon="bluetooth"></i></span>
+                <span class="setting-text"><span>Bluetooth pairing</span></span>
+                <i data-icon="chevron-right" class="faint"></i>
+              </button>
+              <h2 class="list-label">People and privacy</h2>
               <button class="setting-row" data-page-target="private" type="button">
                 <span class="setting-icon"><i data-icon="key-round"></i></span>
                 <span class="setting-text"
@@ -821,45 +843,18 @@
                 ></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
-              <button class="setting-row" data-page-target="repeater" type="button">
-                <span class="setting-icon"><i data-icon="radio-tower"></i></span>
+              <h2 class="list-label">Tools</h2>
+              <button class="setting-row" data-page-target="field-test" type="button">
+                <span class="setting-icon"><i data-icon="radar"></i></span>
                 <span class="setting-text"
-                  ><span>Use as a repeater</span><small id="row-repeater" class="muted"></small
+                  ><span>Test a connection</span><small id="row-field-test" class="muted"></small
                 ></span>
-                <i data-icon="chevron-right" class="faint"></i>
-              </button>
-              <button class="setting-row" data-page-target="bluetooth" type="button">
-                <span class="setting-icon"><i data-icon="bluetooth"></i></span>
-                <span class="setting-text"
-                  ><span>Bluetooth</span><small class="muted">Pairing</small></span
-                >
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
               <button class="setting-row" data-page-target="update" type="button">
                 <span class="setting-icon"><i data-icon="refresh"></i></span>
                 <span class="setting-text"
-                  ><span>Update without a cable</span><small id="row-update" class="muted"></small
-                ></span>
-                <i data-icon="chevron-right" class="faint"></i>
-              </button>
-              <h2 class="list-label">This app</h2>
-              <button class="setting-row" data-page-target="app" type="button">
-                <span class="setting-icon"><i data-icon="app-window"></i></span>
-                <span class="setting-text"
-                  ><span>This app</span><small id="row-app" class="muted"></small
-                ></span>
-                <i data-icon="chevron-right" class="faint"></i>
-              </button>
-              <button class="setting-row" data-page-target="plugins" type="button">
-                <span class="setting-icon"><i data-icon="puzzle"></i></span>
-                <span class="setting-text"><span>Plugins</span></span>
-                <i data-icon="chevron-right" class="faint"></i>
-              </button>
-              <h2 class="list-label">Tools</h2>
-              <button class="setting-row" data-page-target="field-test" type="button">
-                <span class="setting-icon"><i data-icon="radar"></i></span>
-                <span class="setting-text"
-                  ><span>Field test</span><small id="row-field-test" class="muted"></small
+                  ><span>Update firmware</span><small id="row-update" class="muted"></small
                 ></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
@@ -869,19 +864,23 @@
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
               <button class="setting-row" data-page-target="storage" type="button">
-                <span class="setting-icon"><i data-icon="database"></i></span>
-                <span class="setting-text"><span>Storage and reset</span></span>
+                <span class="setting-icon"><i data-icon="refresh"></i></span>
+                <span class="setting-text"><span>Radio ID and reset</span></span>
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
-              <!-- The installer is its own page: flashing takes over the USB port. -->
-              <a class="setting-row" href="../flash/">
-                <span class="setting-icon"><i data-icon="hard-drive-download"></i></span>
+              <h2 class="list-label">This app</h2>
+              <button class="setting-row" data-page-target="app" type="button">
+                <span class="setting-icon"><i data-icon="app-window"></i></span>
                 <span class="setting-text"
-                  ><span>Install firmware over USB</span
-                  ><small class="muted">Opens the firmware installer</small></span
-                >
-                <i data-icon="external-link" class="faint"></i>
-              </a>
+                  ><span>App settings</span><small id="row-app" class="muted"></small
+                ></span>
+                <i data-icon="chevron-right" class="faint"></i>
+              </button>
+              <button class="setting-row" data-page-target="plugins" type="button">
+                <span class="setting-icon"><i data-icon="puzzle"></i></span>
+                <span class="setting-text"><span>Plugins</span></span>
+                <i data-icon="chevron-right" class="faint"></i>
+              </button>
             </nav>
           </section>
 
@@ -893,9 +892,9 @@
               <h1 class="grow">General</h1>
             </header>
             <nav class="section-jump" aria-label="Sections on this page">
-              <button type="button" data-section-target="identity">Identity</button>
-              <button type="button" data-section-target="radio">Radio</button>
-              <button type="button" data-section-target="position">Position</button>
+              <button type="button" data-section-target="identity">Name and region</button>
+              <button type="button" data-section-target="radio">Range and power</button>
+              <button type="button" data-section-target="position">Announce my position</button>
               <button type="button" data-section-target="discovery">Discovery</button>
               <button type="button" data-section-target="screen">Screen and light</button>
             </nav>
@@ -911,18 +910,18 @@
                   aria-labelledby="section-identity-title"
                 >
                   <div class="section-head">
-                    <h2 id="section-identity-title" class="grow">Identity</h2>
+                    <h2 id="section-identity-title" class="grow">Name and region</h2>
                     <small class="edited-mark" data-edited="identity" hidden>Edited</small>
                   </div>
                   <div class="field">
-                    <label for="label">Device name</label>
-                    <small id="byte-count" class="muted">Shown to other nodes.</small>
+                    <label for="label">Radio name</label>
+                    <small id="byte-count" class="muted">Shown to other radios.</small>
                     <input
                       id="label"
                       type="text"
                       autocomplete="off"
                       disabled
-                      placeholder="Name your node"
+                      placeholder="Name your radio"
                     />
                   </div>
                   <div class="field">
@@ -946,7 +945,7 @@
                   aria-labelledby="section-radio-title"
                 >
                   <div class="section-head">
-                    <h2 id="section-radio-title" class="grow">Radio</h2>
+                    <h2 id="section-radio-title" class="grow">Range and power</h2>
                     <small class="edited-mark" data-edited="radio" hidden>Edited</small>
                   </div>
                   <p id="radio-support" class="notice" data-tone="warn" hidden></p>
@@ -961,7 +960,7 @@
                   </div>
                   <div class="field">
                     <label for="radio-power">Transmit power</label>
-                    <small class="muted">Actual power depends on the board.</small>
+                    <small class="muted">Actual power depends on the radio.</small>
                     <select id="radio-power" data-segmented>
                       <option value="low">Low</option>
                       <option value="medium" selected>Medium</option>
@@ -980,7 +979,7 @@
                   <label class="toggle-row">
                     <span
                       ><span>Relay</span
-                      ><small class="muted">Forward other nodes' messages.</small></span
+                      ><small class="muted">Forward other radios' messages.</small></span
                     >
                     <input id="radio-relay" type="checkbox" />
                   </label>
@@ -1028,14 +1027,14 @@
                   aria-labelledby="section-position-title"
                 >
                   <div class="section-head">
-                    <h2 id="section-position-title" class="grow">Position</h2>
+                    <h2 id="section-position-title" class="grow">Announce my position</h2>
                     <small class="edited-mark" data-edited="position" hidden>Edited</small>
                   </div>
                   <p id="position-support" class="notice" data-tone="warn" role="status" hidden></p>
                   <p id="position-error" class="notice" data-tone="bad" role="alert" hidden></p>
                   <div class="field">
-                    <label for="position-mode">Device location</label>
-                    <small class="muted">What this device reports to other nodes.</small>
+                    <label for="position-mode">Radio location</label>
+                    <small class="muted">What this radio reports to other radios.</small>
                     <select id="position-mode" data-segmented>
                       <option value="off">Off</option>
                       <option value="fixed">Fixed point</option>
@@ -1044,10 +1043,10 @@
                   </div>
                   <div id="position-browser" class="field-stack" hidden>
                     <small class="muted">
-                      The device announces this browser's location while this page is open, so
-                      others see you move on their map. It updates after you move about 25 m, as
-                      often as the beacon timer allows. With a USB GPS chosen in This app, the GPS
-                      position is used. This choice is for this device only: another device is not
+                      The radio announces this browser's location while this page is open, so others
+                      see you move on their map. It updates after you move about 25 m, as often as
+                      the beacon timer allows. With a USB GPS chosen in App settings, the GPS
+                      position is used. This choice is for this radio only: another radio is not
                       followed until you choose it there.
                     </small>
                     <small id="position-last-sent" class="muted"></small>
@@ -1057,8 +1056,8 @@
                     </p>
                     <small id="position-beacon-slow" class="faint"></small>
                     <small class="faint">
-                      Stops when this page closes. The device keeps announcing the last location
-                      until you choose Off, which erases it from the device.
+                      Stops when this page closes. The radio keeps announcing the last location
+                      until you choose Off, which erases it from the radio.
                     </small>
                   </div>
                   <div id="fixed-position-fields" class="field-stack" hidden>
@@ -1072,7 +1071,7 @@
                     <div class="field">
                       <span class="field-label">Saved position</span>
                       <small class="muted"
-                        >A fixed point on the device. It does not follow you.</small
+                        >A fixed point on the radio. It does not follow you.</small
                       >
                       <div class="inline wrap">
                         <input
@@ -1104,7 +1103,7 @@
                   <div id="position-precision-field" class="field" hidden>
                     <label for="position-precision">How exact</label>
                     <small class="muted"
-                      >A rougher place is rounded before it reaches the device. Your own map still
+                      >A rougher place is rounded before it reaches the radio. Your own map still
                       shows where you really are.</small
                     >
                     <select id="position-precision" data-segmented>
@@ -1131,7 +1130,7 @@
                   <p id="discovery-panel-support" class="notice" data-tone="warn" hidden></p>
                   <label class="toggle-row">
                     <span
-                      ><span>Announce this device</span
+                      ><span>Announce this radio</span
                       ><small class="muted"><span id="discovery-beacon-help"></span></small
                     ></span>
                     <input id="beacon-enabled" type="checkbox" />
@@ -1178,7 +1177,7 @@
                     <span
                       ><span>Wake on message</span
                       ><small class="muted"
-                        >Lights the device's screen when a message arrives.</small
+                        >Lights the radio's screen when a message arrives.</small
                       ></span
                     >
                     <input id="screen-wake" type="checkbox" />
@@ -1188,14 +1187,14 @@
                       ><span>Status light</span
                       ><small class="muted"
                         >Blinks for radio activity and waiting messages. Lights wired to the charger
-                        or GPS stay on, because the device can't control them.</small
+                        or GPS stay on, because the radio can't control them.</small
                       ></span
                     >
                     <input id="screen-led" type="checkbox" />
                   </label>
                   <small class="faint"
                     >A button press always wakes the screen. These settings never change what the
-                    device sends over the radio.</small
+                    radio sends over the air.</small
                   >
                 </div>
               </form>
@@ -1383,7 +1382,7 @@
             </header>
             <div class="page-body">
               <p id="channel-gone" class="notice" data-tone="warn" hidden>
-                This channel is no longer on the device.
+                This channel is no longer on the radio.
               </p>
               <p id="channel-error" class="notice" data-tone="bad" role="alert" hidden></p>
               <div id="channel-content" class="columns">
@@ -1408,9 +1407,23 @@
                     </button>
                   </div>
                   <small id="channel-about-public" class="muted" hidden>
-                    Public is on every device and is never encrypted. For a private group, make a
-                    new channel.
+                    Public is on every radio and is never encrypted. For a private group, make a new
+                    channel.
                   </small>
+                  <button
+                    id="channel-other-networks"
+                    class="setting-row inset"
+                    data-section-open="radio"
+                    type="button"
+                    hidden
+                  >
+                    <span class="setting-icon"><i data-icon="radio"></i></span>
+                    <span class="setting-text"
+                      ><span>Meshtastic and MeshCore on Public</span
+                      ><small id="channel-other-networks-state" class="muted"></small
+                    ></span>
+                    <i data-icon="chevron-right" class="faint"></i>
+                  </button>
                   <label id="channel-sign" class="toggle-row" hidden>
                     <span
                       ><span id="channel-sign-title"></span
@@ -1435,7 +1448,7 @@
                   <div id="channel-remove-card" class="card field-card">
                     <small id="channel-id" class="faint mono"></small>
                     <button id="channel-remove" class="compact" type="button">
-                      <i data-icon="trash-2"></i>Remove channel from device
+                      <i data-icon="trash-2"></i>Remove channel from radio
                     </button>
                   </div>
                 </div>
@@ -1695,14 +1708,14 @@
               <button class="round" data-page-back type="button" aria-label="Back">
                 <i data-icon="chevron-left"></i>
               </button>
-              <h1 class="grow">Bluetooth</h1>
+              <h1 class="grow">Bluetooth pairing</h1>
             </header>
             <div class="page-body">
               <p id="pairing-support" class="notice" data-tone="warn" role="status" hidden></p>
               <div class="card field-card">
                 <p class="muted">
                   Pair a phone or this browser so it can connect without a cable. Pairing needs
-                  physical access: start it here over USB, or hold the device's main button for 5
+                  physical access: start it here over USB, or hold the radio's main button for 5
                   seconds. Holding for 15 seconds forgets all paired devices.
                 </p>
                 <div id="pairing-state" role="status" hidden>
@@ -1724,7 +1737,7 @@
               <button class="round" data-page-back type="button" aria-label="Back">
                 <i data-icon="chevron-left"></i>
               </button>
-              <h1 class="grow">Update without a cable</h1>
+              <h1 class="grow">Update firmware</h1>
             </header>
             <div class="page-body">
               <p id="update-support" class="notice" data-tone="warn" hidden></p>
@@ -1752,10 +1765,22 @@
                 <p id="update-allow-error" class="notice" data-tone="warn" role="alert" hidden></p>
               </div>
               <div class="card field-card">
+                <h2>Install over USB</h2>
+                <small class="muted"
+                  >For a new radio, or one that can't update from here. The installer opens on its
+                  own page, because it takes over the USB port.</small
+                >
+                <div class="inline wrap">
+                  <a class="button-link" href="../flash/"
+                    ><i data-icon="hard-drive-download"></i>Open the installer</a
+                  >
+                </div>
+              </div>
+              <div class="card field-card">
                 <h2>Use a file</h2>
                 <small class="muted"
                   >For firmware you built or downloaded yourself. It has to be the radio's main
-                  image, for this board.</small
+                  image, for this radio.</small
                 >
                 <div class="inline wrap">
                   <button id="update-file-choose" class="compact" type="button">
@@ -1772,7 +1797,7 @@
               <button class="round" data-page-back type="button" aria-label="Back">
                 <i data-icon="chevron-left"></i>
               </button>
-              <h1 class="grow">Repeater</h1>
+              <h1 class="grow">Use as a repeater</h1>
             </header>
             <div class="page-body">
               <p id="repeater-support" class="notice" data-tone="warn" hidden></p>
@@ -1831,25 +1856,6 @@
                 <p id="repeater-working" class="muted"></p>
                 <button id="repeater-stop" type="button">Stop using as a repeater</button>
               </div>
-              <div class="card field-card">
-                <h2>Check a repeater</h2>
-                <p id="repeater-check-help" class="muted"></p>
-                <div id="repeater-check-row" class="field">
-                  <label for="repeater-target">Repeater</label>
-                  <div class="inline">
-                    <select id="repeater-target" class="grow"></select>
-                    <button id="repeater-check" type="button">Check</button>
-                  </div>
-                </div>
-                <p id="repeater-check-problem" class="notice" data-tone="warn" hidden></p>
-                <div id="repeater-result" class="field-stack" hidden>
-                  <div class="inline">
-                    <span id="repeater-result-dot" class="status-dot" data-tone="muted"></span>
-                    <span id="repeater-result-text" class="grow" role="status"></span>
-                  </div>
-                  <dl id="repeater-result-facts" class="facts"></dl>
-                </div>
-              </div>
             </div>
           </section>
 
@@ -1858,22 +1864,37 @@
               <button class="round" data-page-back type="button" aria-label="Back">
                 <i data-icon="chevron-left"></i>
               </button>
-              <h1 class="grow">Field test</h1>
+              <h1 class="grow">Test a connection</h1>
             </header>
             <div class="page-body">
               <div class="card field-card">
-                <p class="muted">
-                  Sends a small test to one board again and again while you move, and records where
-                  it was answered. Nobody needs to be at the other board. Tests are not messages,
-                  and other boards do not relay them. A board answers people it has written with,
-                  its own team, and anyone else only while Reply to discovery is on.
-                </p>
                 <div class="field">
-                  <label for="field-test-target">Board to test</label>
+                  <label for="field-test-target">Radio to test</label>
                   <select id="field-test-target"></select>
                 </div>
+                <h2>Test once</h2>
+                <p id="test-once-help" class="muted"></p>
+                <p id="test-once-problem" class="notice" data-tone="warn" hidden></p>
+                <button id="test-once" class="primary" type="button">Test once</button>
+                <div id="test-once-result" class="field-stack" hidden>
+                  <div class="inline">
+                    <span id="test-once-dot" class="status-dot" data-tone="muted"></span>
+                    <span id="test-once-text" class="grow" role="status"></span>
+                  </div>
+                  <dl id="test-once-facts" class="facts"></dl>
+                  <small id="test-once-battery" class="muted"></small>
+                </div>
+              </div>
+              <div class="card field-card">
+                <h2>Field test</h2>
+                <p class="muted">
+                  Repeats the test while you move, and records where it was answered. Nobody needs
+                  to be at the other radio. Tests are not messages, and other radios do not relay
+                  them. A radio answers people it has written with, its own team, and anyone else
+                  only while Reply to discovery is on.
+                </p>
                 <p id="field-test-problem" class="notice" data-tone="warn" hidden></p>
-                <button id="field-test-start" class="primary" type="button">Start</button>
+                <button id="field-test-start" type="button">Start field test</button>
                 <button id="field-test-stop" class="danger" type="button" hidden>Stop</button>
                 <p id="field-test-state" class="muted" role="status"></p>
                 <p id="field-test-location" class="notice" data-tone="warn" hidden></p>
@@ -1959,24 +1980,9 @@
               <button class="round" data-page-back type="button" aria-label="Back">
                 <i data-icon="chevron-left"></i>
               </button>
-              <h1 class="grow">Storage and reset</h1>
+              <h1 class="grow">Radio ID and reset</h1>
             </header>
             <div class="page-body">
-              <div class="card field-card">
-                <p class="muted">
-                  This browser saves message history and pending changes before sending. If a
-                  connection is interrupted, uncertain work stays unknown and is never automatically
-                  resent. Export a backup before resetting history.
-                </p>
-                <p id="recovery-status" role="status"></p>
-                <div class="inline wrap">
-                  <button id="recovery-retry" class="compact" type="button">Retry storage</button>
-                  <button id="recovery-export" class="compact" type="button">Export history</button>
-                  <button id="recovery-reset" class="compact danger" type="button">
-                    Reset device history
-                  </button>
-                </div>
-              </div>
               <div class="card field-card">
                 <h2>This radio's ID</h2>
                 <small class="muted">
@@ -1993,9 +1999,9 @@
                 </div>
               </div>
               <div id="simulation" class="card field-card">
-                <h2>Simulated device</h2>
+                <h2>Simulated radio</h2>
                 <small class="muted"
-                  >Models protocol replies only, not a radio. Arm one fault, change the device name,
+                  >Models protocol replies only, not a radio. Arm one fault, change the radio name,
                   then save.</small
                 >
                 <div class="field">
@@ -2011,7 +2017,7 @@
                 </label>
                 <div class="inline wrap">
                   <button id="sim-drop" class="compact" type="button">Drop the link</button>
-                  <button id="reboot" class="compact" type="button">Reboot simulated device</button>
+                  <button id="reboot" class="compact" type="button">Reboot simulated radio</button>
                 </div>
               </div>
             </div>
@@ -2022,7 +2028,7 @@
               <button class="round" data-page-back type="button" aria-label="Back">
                 <i data-icon="chevron-left"></i>
               </button>
-              <h1 class="grow">This app</h1>
+              <h1 class="grow">App settings</h1>
             </header>
             <div class="page-body">
               <div class="columns">
@@ -2089,8 +2095,8 @@
                     <span
                       ><span>Rejoin on load</span
                       ><small class="muted"
-                        >Connect to your last device when this page opens. Opening a USB port can
-                        restart the board.</small
+                        >Connect to your last radio when this page opens. Opening a USB port can
+                        restart the radio.</small
                       ></span
                     >
                     <input id="pref-connect-on-load" type="checkbox" />
@@ -2098,10 +2104,10 @@
                 </div>
                 <div class="field-stack">
                   <div class="card field-card">
-                    <h2>Your location</h2>
+                    <h2>Location source</h2>
                     <small class="muted"
                       >For following on the map, recording a track and following this browser with
-                      the device's position.</small
+                      the radio's position.</small
                     >
                     <div class="field">
                       <label for="pref-location-source">Location from</label>
@@ -2129,10 +2135,10 @@
                     >
                   </div>
                   <div class="card field-card">
-                    <h2>Your devices</h2>
+                    <h2>Your radios</h2>
                     <div id="app-devices" class="row-list"></div>
                     <small class="faint">
-                      Forgetting here doesn't unpair. To pair again, also forget the device in your
+                      Forgetting here doesn't unpair. To pair again, also forget the radio in your
                       computer's Bluetooth settings.
                     </small>
                   </div>
@@ -2205,10 +2211,29 @@
                       <i data-icon="trash-2"></i>Erase everything in this browser
                     </button>
                     <small class="faint">
-                      This doesn't erase the device's inbox, other browsers or phones, or what
-                      others have received. Reconnecting may download messages the device still
-                      holds.
+                      This doesn't erase the radio's inbox, other browsers or phones, or what others
+                      have received. Reconnecting may download messages the radio still holds.
                     </small>
+                  </div>
+                  <div class="card field-card">
+                    <h2>Saved history</h2>
+                    <p class="muted">
+                      This browser saves message history and pending changes before sending. If a
+                      connection is interrupted, uncertain work stays unknown and is never
+                      automatically resent. Export a backup before resetting history.
+                    </p>
+                    <p id="recovery-status" role="status"></p>
+                    <div class="inline wrap">
+                      <button id="recovery-retry" class="compact" type="button">
+                        Retry storage
+                      </button>
+                      <button id="recovery-export" class="compact" type="button">
+                        Export history
+                      </button>
+                      <button id="recovery-reset" class="compact danger" type="button">
+                        Reset saved history
+                      </button>
+                    </div>
                   </div>
                   <div class="card field-card">
                     <h2 id="guide-again-title"></h2>
@@ -2289,7 +2314,7 @@
       <p class="muted">
         This permanently deletes the messages, settings, PIN, channel keys and team keys in this
         browser. You need each QR code again to read encrypted channels. All open Reaper Mesh tabs
-        disconnect. Your device keeps its channels and settings, and messages still on it can come
+        disconnect. Your radio keeps its channels and settings, and messages still on it can come
         back when you reconnect.
       </p>
       <form id="wipe-local-form" class="field-stack">
@@ -2350,7 +2375,7 @@
         </div>
         <p id="access-error" role="alert"></p>
         <button id="app-unlock-submit" type="submit" class="primary">Unlock app</button>
-        <button id="locked-disconnect" type="button">Disconnect device</button>
+        <button id="locked-disconnect" type="button">Disconnect radio</button>
         <button type="button" class="danger" data-wipe-local>Erase local data…</button>
       </form>
     </dialog>
@@ -2360,7 +2385,7 @@
         <h2 id="delete-title">Delete from this browser?</h2>
         <p id="delete-description" class="muted"></p>
         <small class="faint">
-          This does not delete messages on devices or in other people's apps, or stop anything
+          This does not delete messages on radios or in other people's apps, or stop anything
           already on its way. You won't see whether a sent message you delete was delivered.
         </small>
         <div class="sheet-actions">

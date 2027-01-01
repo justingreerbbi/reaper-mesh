@@ -34,6 +34,8 @@ const GIVE_UP_MS = 90000;
  */
 export class RepeaterCheck {
   last: RepeaterAnswer | undefined;
+  /** Whether the test asks the radio what it is, which has to go unhidden. */
+  detail = true;
   #sent: string | undefined;
   #tries = 0;
   #until = 0;
@@ -42,8 +44,10 @@ export class RepeaterCheck {
   get asking() {
     return this.last?.state === 'asking';
   }
-  start(node: string, now: number) {
+  /** Without `detail` it is an ordinary link test, which is hidden when the two know each other. */
+  start(node: string, now: number, detail = true) {
     if (this.asking) throw new Error('A check is already running');
+    this.detail = detail;
     this.last = Object.freeze({ node, state: 'asking' as const });
     this.#sent = undefined;
     this.#tries = 0;
@@ -57,7 +61,12 @@ export class RepeaterCheck {
   tick(
     connection: Pick<
       Connection,
-      'linkTests' | 'startLinkTest' | 'supportsRepeater' | 'writeBlockReason' | 'sync'
+      | 'linkTests'
+      | 'startLinkTest'
+      | 'supportsLinkTests'
+      | 'supportsRepeater'
+      | 'writeBlockReason'
+      | 'sync'
     >,
     now: number,
   ) {
@@ -70,7 +79,7 @@ export class RepeaterCheck {
     };
     if (
       connection.sync.state !== 'ready' ||
-      !connection.supportsRepeater ||
+      !(this.detail ? connection.supportsRepeater : connection.supportsLinkTests) ||
       connection.writeBlockReason
     )
       return end({ state: 'failed', reason: 'link' });
@@ -100,7 +109,7 @@ export class RepeaterCheck {
     }
     if (now >= this.#until) return end({ state: 'failed', reason: 'busy' });
     if (now < this.#retryAt || tests.active || tests.waitMs(now)) return false;
-    this.#sent = connection.startLinkTest(node, now, true);
+    this.#sent = connection.startLinkTest(node, now, this.detail);
     this.#tries++;
     return false;
   }

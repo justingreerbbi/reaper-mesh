@@ -38,7 +38,7 @@ export class LinkTests {
   /** `detail` asks a repeater how it is doing. Only firmware with repeaters answers it (D90). */
   start(context: Context, destination: string, now: number, detail = false): Request {
     if (this.active) throw new Error('A link test is already running');
-    if (this.waitMs(now)) throw new Error('The board needs a pause between link tests');
+    if (this.waitMs(now)) throw new Error('The radio needs a pause between link tests');
     if (this.#counter >= 0xffffffff) throw new Error('link test counter exhausted');
     const id = `${this.incarnation}:${++this.#counter}`;
     this.last = Object.freeze({ id, destination, state: 'queued' as const, waitMs: 0 });

@@ -15,26 +15,27 @@ import { STALE_NODE_MS } from './node-cache.ts';
 import { bearingDegrees, distanceMeters, formatAgo, formatBearing, formatDistance } from './geo.ts';
 import { selectNode, selectedNodeId, setSelectedNode, distanceOrigin } from './map-ui.ts';
 import { icon } from './ui.ts';
-import { REPEATER_BLOCK } from './repeater.ts';
-import { isRepeater } from './repeater-ui.ts';
-import { nodeLabel } from './conversations.ts';
+import { REPEATER_BLOCK, healthFacts, type KnownRepeater } from './repeater.ts';
+import { forgetKnown, isRepeater, knownRepeaters } from './repeater-ui.ts';
+import { openTest } from './test-once-ui.ts';
+import { canonicalNode, nodeLabel } from './conversations.ts';
 import { lastDeviceId, shortNode } from './messages-ui.ts';
 
 const DISCOVERY_TEXT: Record<string, string> = {
   collecting: 'Listening for replies',
   complete: 'Discovery finished',
-  cooldown: 'Wait a moment. The device limits how often it can ask',
+  cooldown: 'Wait a moment. The radio limits how often it can ask',
   busy: 'The radio is busy. Try again shortly',
   blocked: 'The radio cannot transmit right now',
   failed: 'Discovery failed',
-  rejected: 'The device refused the request',
-  'owner-capacity': 'The device has too many connected apps this boot',
+  rejected: 'The radio refused the request',
+  'owner-capacity': 'The radio has too many connected apps this boot',
   unknown: 'Discovery result unknown',
 };
 
 let signature = '';
 
-function nodeCard(node: PlacedNode, range: string | undefined, now: number, repeater: boolean) {
+function nodeCard(node: PlacedNode, range: string | undefined, now: number) {
   const row = document.createElement('li');
   row.className = 'card node-card';
   const stale = now - node.heardAt > STALE_NODE_MS;
@@ -53,7 +54,7 @@ function nodeCard(node: PlacedNode, range: string | undefined, now: number, repe
 
   const heard = document.createElement('small');
   heard.className = 'muted';
-  heard.textContent = `${repeater ? 'Repeater · ' : ''}Heard ${formatAgo(node.heardAt, now)}${stale ? ', may have moved' : ''}`;
+  heard.textContent = `Heard ${formatAgo(node.heardAt, now)}${stale ? ', may have moved' : ''}`;
   const where = document.createElement('small');
   where.className = 'muted';
   const { shared } = node;
@@ -77,6 +78,11 @@ function nodeCard(node: PlacedNode, range: string | undefined, now: number, repe
   message.className = 'compact';
   message.append(icon('message-square'), 'Message');
   message.addEventListener('click', () => selectNode(node.node, { message: true }));
+  const test = document.createElement('button');
+  test.type = 'button';
+  test.className = 'compact';
+  test.append(icon('activity'), 'Test');
+  test.addEventListener('click', () => openTest(node.node));
   const locate = document.createElement('button');
   locate.type = 'button';
   locate.className = 'round compact';
@@ -98,11 +104,68 @@ function nodeCard(node: PlacedNode, range: string | undefined, now: number, repe
     if (selectedNodeId() === node.node) setSelectedNode('');
     render();
   });
-  // Nobody reads what is sent to a repeater.
-  if (!repeater) actions.append(message);
-  actions.append(locate, forget);
+  actions.append(message, test, locate, forget);
 
   row.append(head, heard, where, actions);
+  return row;
+}
+
+/** A repeater: what it last said about itself, and a check. Nobody reads what is sent to one. */
+function repeaterCard(repeater: KnownRepeater, heardAt: number | undefined, now: number) {
+  const row = document.createElement('li');
+  row.className = 'card node-card';
+  const title = nodeLabel(repeater.name, repeater.node);
+  const last = Math.max(heardAt ?? 0, repeater.at ?? 0);
+  const head = document.createElement('div');
+  head.className = 'node-card-head';
+  const dot = document.createElement('span');
+  dot.className = 'status-dot';
+  dot.dataset.tone = last && now - last <= STALE_NODE_MS ? 'good' : 'muted';
+  const name = document.createElement('strong');
+  name.textContent = title;
+  const id = document.createElement('small');
+  id.className = 'faint';
+  id.textContent = shortNode(repeater.node);
+  head.append(dot, name, id);
+  const when = document.createElement('small');
+  when.className = 'muted';
+  when.textContent = repeater.at
+    ? `Checked ${formatAgo(repeater.at, now)}`
+    : heardAt
+      ? `Heard ${formatAgo(heardAt, now)}, not checked yet`
+      : 'Not checked yet';
+  const health = document.createElement('small');
+  health.className = 'muted';
+  health.textContent = repeater.team
+    ? "Works for a team, so it can't be checked"
+    : repeater.health
+      ? healthFacts(repeater.health)
+          .map(([label, value]) => `${label}: ${value}`)
+          .join(' · ')
+      : '';
+  const actions = document.createElement('div');
+  actions.className = 'node-card-actions';
+  const check = document.createElement('button');
+  check.type = 'button';
+  check.className = 'compact';
+  check.append(icon('radio-tower'), 'Check');
+  check.disabled = !!repeater.team;
+  check.addEventListener('click', () => openTest(repeater.node));
+  const forget = document.createElement('button');
+  forget.type = 'button';
+  forget.className = 'round compact';
+  forget.setAttribute('aria-label', `Forget ${title}`);
+  forget.title = 'Forget until found again';
+  forget.append(icon('trash-2'));
+  forget.addEventListener('click', () => {
+    for (const node of nodeCache.nodes)
+      if (canonicalNode(node.node) === canonicalNode(repeater.node))
+        nodeCache.forget(node.node, current().adapter.connection.discovery.nodes);
+    forgetKnown(repeater.node);
+    render();
+  });
+  actions.append(check, forget);
+  row.append(head, when, health, actions);
   return row;
 }
 
@@ -125,7 +188,8 @@ export function renderNodes() {
   text('discover-label', collecting ? 'Listening' : 'Discover');
   discover.hidden = sync.state === 'ready' && !supported;
   element('discovery-query').hidden = !ready || result?.state !== 'unknown';
-  const nodes = knownNodes();
+  const heard = knownNodes();
+  const nodes = heard.filter(node => !isRepeater(node.node));
   text(
     'discovery-result',
     connection.discovery.error ??
@@ -135,11 +199,11 @@ export function renderNodes() {
               ? `: ${result.replies} ${result.replies === 1 ? 'reply' : 'replies'}`
               : ''
           }`
-        : nodes.length
+        : heard.length
           ? ''
           : connection.radioInfo?.reason === 'repeater'
             ? REPEATER_BLOCK
-            : 'A node stays silent unless it is set to reply, so an empty list does not mean nobody is there.'),
+            : 'A radio stays silent unless it is set to reply, so an empty list does not mean nobody is there.'),
   );
   const support = element('discovery-support');
   support.hidden = !(ready && connection.writeBlockReason);
@@ -149,8 +213,8 @@ export function renderNodes() {
   text(
     'nodes-empty',
     sync.state === 'ready' && !supported
-      ? 'No nodes heard yet.'
-      : 'No nodes heard yet. Press Discover to ask who is in range.',
+      ? 'Nobody heard yet.'
+      : 'Nobody heard yet. Press Discover to ask who is in range.',
   );
   const now = Date.now();
   const origin = distanceOrigin();
@@ -166,12 +230,20 @@ export function renderNodes() {
       : undefined,
   );
   // Ages only need redrawing every few seconds, which also keeps a press from landing on a redraw.
-  const repeaters = nodes.map(node => isRepeater(node.node));
+  const self = canonicalNode(device ?? '');
+  const repeaters = knownRepeaters()
+    .filter(row => canonicalNode(row.node) !== self)
+    .map(row => ({
+      row,
+      heardAt: heard.find(node => canonicalNode(node.node) === canonicalNode(row.node))?.heardAt,
+    }));
+  element('repeaters-empty').hidden = repeaters.length > 0;
   const next = JSON.stringify([nodes, ranges, repeaters, Math.floor(now / 5000)]);
   if (next === signature) return;
   signature = next;
-  element('nodes').replaceChildren(
-    ...nodes.map((node, i) => nodeCard(node, ranges[i], now, repeaters[i])),
+  element('nodes').replaceChildren(...nodes.map((node, i) => nodeCard(node, ranges[i], now)));
+  element('repeaters').replaceChildren(
+    ...repeaters.map(({ row, heardAt }) => repeaterCard(row, heardAt, now)),
   );
 }
 

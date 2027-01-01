@@ -58,7 +58,10 @@ export function renderAccess(active: boolean): boolean {
     element<HTMLInputElement>('app-pin-confirm').required = !!access?.setup;
     element<HTMLButtonElement>('app-unlock-submit').disabled = !access || !recovery.writable;
     if (!access || !recovery.writable)
-      text('access-error', encryptionError || 'Open the device-owning tab to unlock the app.');
+      text(
+        'access-error',
+        encryptionError || 'Open the tab that is connected to your radio to unlock the app.',
+      );
     if (!accessDialog.open) accessDialog.showModal();
   } else if (accessDialog.open) accessDialog.close();
   return locked;

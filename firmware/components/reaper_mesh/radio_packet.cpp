@@ -18,6 +18,9 @@ PositionReport position_report(const Packet& p) {
           static_cast<std::uint32_t>(read(extra + 5, 4)),
           static_cast<std::uint32_t>(read(extra + 9, 4))};
 }
+bool from_repeater(const Packet& p) {
+  return p.kind == PacketKind::Presence && p.bytes[0] == 3;
+}
 bool valid_message_payload(const std::uint8_t* bytes, std::size_t size) {
   return bytes && size && size <= kMaxMessageBytes;
 }
@@ -74,7 +77,7 @@ bool valid_packet(const Packet& p) {
     const bool reply = p.kind == PacketKind::Presence;
     // Controls are never relayed: hops and the hop limit are both zero.
     if (p.channel || p.hops || p.count != 1 || p.index || p.total != p.size || p.size < 2 ||
-        (p.bytes[0] != 1 && p.bytes[0] != 2) || p.bytes[1] > 64 ||
+        p.bytes[0] < 1 || p.bytes[0] > (reply ? 3 : 2) || p.bytes[1] > 64 ||
         p.size != 2u + p.bytes[1] + (reply ? 8u : 0u) + (p.bytes[0] == 2 ? 13u : 0u) ||
         (reply ? p.destination == kBroadcast : p.destination != kBroadcast))
       return false;

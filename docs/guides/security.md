@@ -19,7 +19,7 @@ choice.
 | **Channel encryption** | The text of messages on one channel, who wrote them, and that the channel exists | Only in the apps. Boards never see channel keys | **Device → Channels** |
 | **Private direct messages** | Messages between two people, always | Only in the apps. Boards never see them | Nothing to set up. To check someone, **Device → Private messages** |
 | **Private location** | Where you are, for the people and private channels you choose | Uses the two above | **Device → Share my location** |
-| **App PIN** | Keys and messages saved in this browser | In this browser | **Device → This app** |
+| **App PIN** | Keys and messages saved in this browser | In this browser | **Device → App settings** |
 
 **Open mode** is the alternative to a team: any Reaper Mesh radio can hear and join, and
 discovery and positions are readable by anyone in range. Private channels and direct messages
@@ -150,7 +150,7 @@ and using one radio with a phone and a browser.
 
 ## App PIN and local wipe
 
-- **PIN lock** is optional and off by default. Turn it on in **Device → This app** with 4–6
+- **PIN lock** is optional and off by default. Turn it on in **Device → App settings** with 4–6
   digits. Then keys, private messages and places (the map, recorded tracks, field tests and where people were heard) are
   encrypted at rest (D82), and connecting, reloading or **Lock app** asks for the PIN, and so does opening the web portal
   without a device. Five wrong tries start a 30-second cooldown, growing to five minutes. There is no recovery if you
@@ -163,7 +163,7 @@ and using one radio with a phone and a browser.
 
 ## New ID or erase a radio
 
-In the web portal both are in **Device → Storage → This radio's ID**. In the phone app they are in **Device → Radio
+In the web portal both are in **Device → Radio ID and reset**. In the phone app they are in **Device → Radio
 ID and reset**.
 
 - **New ID** gives the radio a new random ID (D78). Settings, channels and team stay. To everyone else it is a new

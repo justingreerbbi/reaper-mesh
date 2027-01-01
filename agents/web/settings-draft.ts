@@ -199,7 +199,7 @@ export function rebaseDraft(
 export function draftProblem(draft: SettingsDraft, maxLabelBytes: number): string | undefined {
   const bytes = new TextEncoder().encode(draft.label).length;
   if (bytes > maxLabelBytes)
-    return `The device name is ${bytes} bytes. The most this device takes is ${maxLabelBytes}.`;
+    return `The radio name is ${bytes} bytes. The most this radio takes is ${maxLabelBytes}.`;
   if (draft.position && draft.position.choice !== 'off') {
     try {
       coordinate(draft.position.latitude, 90);
@@ -369,7 +369,7 @@ export function setupSteps(config: Config, network: NetworkChoice | undefined): 
     });
   steps.push({
     id: 'name',
-    title: 'Device name',
+    title: 'Radio name',
     done: config.label !== '',
     detail: config.label || 'Not named. Others see only its ID.',
   });
@@ -389,11 +389,11 @@ export function rangeWarnings(draft: SettingsDraft, saved: SettingsDraft): strin
   const warnings: string[] = [];
   if (radio.preset !== saved.radio.preset)
     warnings.push(
-      `Boards on ${PRESET_LABELS[saved.radio.preset]} will not hear this one after you save. Set every board in your group to ${PRESET_LABELS[radio.preset]}.`,
+      `Radios on ${PRESET_LABELS[saved.radio.preset]} will not hear this one after you save. Set every radio in your group to ${PRESET_LABELS[radio.preset]}.`,
     );
   if (radio.boost && radio.preset === 'US915_LONG1')
     warnings.push(
-      'Boost limits this board to sending 1% of the time. On Long range that is about one short message every 30 seconds, and long messages will not finish. Turn Boost off unless you need it.',
+      'Boost limits this radio to sending 1% of the time. On Long range that is about one short message every 30 seconds, and long messages will not finish. Turn Boost off unless you need it.',
     );
   return warnings;
 }

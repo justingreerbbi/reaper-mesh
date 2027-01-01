@@ -154,7 +154,7 @@ test('a silent board, a stale ID and an incomplete answer never become a result'
 
 test('older firmware keeps its preset and refuses link tests before anything is sent', () => {
   const { connection, drain } = board(0, 'US915_LAB1');
-  assert.throws(() => connection.startLinkTest(NODE, 10), /Update the device firmware/);
+  assert.throws(() => connection.startLinkTest(NODE, 10), /Update the radio firmware/);
   const config = connection.sync.config!;
   assert.throws(
     () =>

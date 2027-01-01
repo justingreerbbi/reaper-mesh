@@ -133,12 +133,12 @@ function renderConnectStep() {
   const usb = 'serial' in navigator;
   text(
     'connect-title',
-    step ? stepLabel(CONNECT_STEP.step, CONNECT_STEP.title) : 'No device connected',
+    step ? stepLabel(CONNECT_STEP.step, CONNECT_STEP.title) : 'No radio connected',
   );
   text(
     'connect-text',
     !step
-      ? 'Connect to your Reaper device to get started.'
+      ? 'Connect to your Reaper radio to get started.'
       : usb && bluetooth
         ? CONNECT_STEP.both
         : usb

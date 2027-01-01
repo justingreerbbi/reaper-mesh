@@ -30,7 +30,7 @@ static copy into `dist/web/`.
 | **Device** | Live status and every device setting |
 
 The tabs sit on a rail down the left side, or along the bottom on a narrow screen. Night (dark)
-is the default theme; switch to Day in **Device → This app**.
+is the default theme; switch to Day in **Device → App settings**.
 
 ## Connecting
 
@@ -39,13 +39,13 @@ is the default theme; switch to Day in **Device → This app**.
 - **Connect over USB** or **Connect over Bluetooth** opens the browser's device chooser.
   Bluetooth needs the board paired first (see [Bluetooth](#bluetooth)). If nothing answers, the
   page says so and links to the firmware installer.
-- **Your devices** lists boards you have used before. Select one to reconnect without the
+- **Your radios** lists boards you have used before. Select one to reconnect without the
   chooser. The trash button forgets it. Two boards of the same type can look identical to the
   browser, so the portal checks who answered, and leaves a board that is not the one you selected.
 - The line at the bottom says which version you are using, then the commit it was built from and its
   date. The website updates between releases, so quote the whole line when you report a problem. It is
-  also in **Device → This app**, under About.
-- **Use simulated device** needs no hardware. **Open without a device** shows saved messages
+  also in **Device → App settings**, under About.
+- **Use simulated radio** needs no hardware. **Open without a radio** shows saved messages
   and the map.
 - **Rejoin on load** (on by default) reconnects to the last board when the page opens. Opening
   a USB port restarts some boards (the Heltec's CP2102 does), so turn this off if that matters.
@@ -106,7 +106,7 @@ New to channels? [Private channels](private-channels.md) has the steps. This is 
 
 The **+** at the top of Comms starts a channel. **Create a channel** asks for its name, shows its QR code for the
 others to scan, and then **Open conversation** goes to it. **Join with a code** opens the scanner and then the
-channel's conversation. Back returns to Comms at any step. Without a device both are off. With all 8 slots in
+channel's conversation. Back returns to Comms at any step. Without a radio both are off. With all 8 slots in
 use only joining is on, because a code may be for a channel you already have.
 
 For everything else, open **Device → Channels**.
@@ -120,13 +120,13 @@ For everything else, open **Device → Channels**.
 - **Scan a channel QR code** reads a code with the camera, from an image file, or pasted as
   text, with or without the message around it, and tells you whether it is encrypted before anything changes. If its key
   differs from yours, it asks before replacing yours, and says whether the code's key is newer or older.
-- A channel's page shows whether it is encrypted, and has **Remove channel from device**. Removing
+- A channel's page shows whether it is encrypted, and has **Remove channel from radio**. Removing
   keeps its history and key in this browser, so rejoining restores them. A channel with a key is
   always encrypted. One without a key can't be used. It has **Create a key**, unless other people already encrypt it.
   Then it asks you to scan their code.
 - **Public** is permanent and always open: anyone nearby can read it. It has no key or code. **Sign what I send on
   Public** is off by default. See [Security and privacy](security.md#sign-what-you-send-on-public).
-- **Meshtastic and MeshCore.** On a Heltec V4, **Device → General → Radio** has a switch to send and receive Public
+- **Meshtastic and MeshCore.** On a Heltec V4, **Device → Range and power** has a switch to send and receive Public
   on both networks. It is off by default, and you may miss messages while it is on. See
   [Public with Meshtastic and MeshCore](meshtastic-and-meshcore.md).
 
@@ -153,7 +153,7 @@ without internet.
   the conversation with **Add to map** and **Dismiss**; nothing changes your map until you accept.
 
 Your location is asked for only when you follow your position, record a track, share it, or choose **This
-browser** in **Device → General → Position**, and stays on this computer otherwise. Plugins can add new item types; see
+browser** in **Device → Announce my position**, and stays on this computer otherwise. Plugins can add new item types; see
 [Plugins](plugins.md). The sharing format is in [Shared map items](../reference/map-sharing.md).
 
 ### Following, trails and tracks
@@ -174,49 +174,56 @@ These match the mobile app (D59), adapted for a browser and for a laptop in a ve
   A track left recording when the page closes is kept, stopped. While you stay put it adds no
   points. After 20,000 points it keeps every second one and carries on, and it warns you if browser
   storage is full and the newest points are not saved.
-- **Keep screen on** (This app) keeps the screen, and in the desktop app the computer, awake while
+- **Keep screen on** (App settings) keeps the screen, and in the desktop app the computer, awake while
   following or recording.
 
 ### USB GPS
 
 Most laptops have no GPS, and their Wi-Fi location has no speed or heading. For a laptop in a
-vehicle, plug in a USB GPS receiver that sends NMEA (nearly all do), then in **This app → Your
+vehicle, plug in a USB GPS receiver that sends NMEA (nearly all do), then in **App settings →
 location** choose **USB GPS** and **Connect GPS receiver**. Pick the receiver's port, which is not
 the radio's. The portal finds its speed (4800 to 115200 baud), remembers it, reconnects on the next
 visit, and picks it up again if the cable is pulled and replugged. The GPS then feeds following,
-tracks and **Device → General → Position → This browser**. It needs Chrome, Edge or the desktop app.
+tracks and **Device → Announce my position → This browser**. It needs Chrome, Edge or the desktop app.
 
 ## Nodes
 
-Every node this board has heard, with name, ID, how long ago, and distance and bearing when it
-reports a position. **Discover** asks nearby nodes to identify themselves (they answer only if
-they have replies turned on). **Message** opens a direct conversation. The trash button forgets
-a node until it is heard again; its messages stay.
+Every radio yours has heard, in two lists:
+
+- **People**, with name, ID, how long ago, and distance and bearing when they report a position. **Message** opens a
+  direct conversation. **Test** opens [Test a connection](#test-a-connection) with that radio picked.
+- **Repeaters**, with what each one last said: battery, running time and packets passed on. **Check** asks again. There is
+  no Message button, because nobody reads what is sent to a repeater. They aren't listed in Comms either. See
+  [Set up a repeater](repeater.md#look-after-it).
+
+**Discover** asks nearby radios to identify themselves. They answer only if they have replies turned on, and a repeater
+always does. The trash button forgets a radio until it is heard again; its messages stay.
 
 ## Device settings
 
 The Device tab shows the board's link state, radio, power, nodes heard, packet counts and memory,
-then a list in three groups. The groups say where a setting lives:
+then a list in four groups. The phone app has the same groups, names and order. Where everything lives, and why, is in
+[Where things live in the apps](../contributing/app-layout.md).
 
 | Group | Page | What it holds |
 | --- | --- | --- |
-| **On the device** | **General** | Every setting stored on the board, in sections (below) |
+| **This radio** | **General** | Every setting stored on the radio, in sections (below). **Range and power**, **Announce my position**, **Discovery** and **Screen and light** open it at that section |
 | | **Radio network** | Open mode or a team, adding this radio as a member or relay, and key rotation. See [Set up a team](teams.md) |
 | | **Channels** | See [Channels](#channels) |
-| | **Private messages** | Your code for others to scan, scanning theirs, and copying your private key to your other device. See [Private direct messages](direct-messages.md) |
+| | **Use as a repeater** | Makes this radio a repeater with one switch, and shows how it is doing. See [Set up a repeater](repeater.md) |
+| | **Bluetooth pairing** | Start pairing over USB, see the passkey, pair this browser |
+| **People and privacy** | **Private messages** | Your code for others to scan, scanning theirs, and copying your private key to your other device. See [Private direct messages](direct-messages.md) |
 | | **Share my location** | Your place, encrypted, for chosen people and private channels. See [Sharing your location](#sharing-your-location) |
-| | **Use as a repeater** | Makes this radio a repeater with one switch, and checks on others. See [Set up a repeater](repeater.md) |
-| | **Update without a cable** | Checks for new firmware and sends it to this radio over Bluetooth or USB. See [Update without a cable](flashing-firmware.md#update-without-a-cable) |
-| | **Bluetooth** | Start pairing over USB, see the passkey, pair this browser |
-| **This app** | **This app** | Theme, units, coordinate format, bearings in degrees or mils, true or magnetic heading, keeping the screen on, message notifications, your location source (this browser or a USB GPS), Rejoin on load, your devices, PIN lock, erasing local data, the getting started steps, and which version this is |
+| **Tools** | **Test a connection** | One test, or a field test while you move. See [Test a connection](#test-a-connection) |
+| | **Update firmware** | Checks for new firmware and sends it to this radio over Bluetooth or USB. See [Update without a cable](flashing-firmware.md#update-without-a-cable). It also opens the [firmware installer](flashing-firmware.md#install-from-your-browser), which needs the USB port, so the portal disconnects |
+| | **Diagnostics** | Technical status |
+| | **Radio ID and reset** | [A new random ID, or erasing the radio](security.md#new-id-or-erase-a-radio) |
+| **This app** | **App settings** | Theme, units, coordinate format, bearings in degrees or mils, true or magnetic heading, keeping the screen on, message notifications, the location source (this browser or a USB GPS), Rejoin on load, your radios, PIN lock, erasing local data, exporting or resetting saved history, the getting started steps, and which version this is |
 | | **Plugins** | JSON plugins |
-| **Tools** | **[Field test](#field-test)**, **Diagnostics**, **Storage** | Technical status, history export and recovery tools |
-| | **Storage → This radio's ID** | [A new random ID, or erasing the radio](security.md#new-id-or-erase-a-radio) |
-| | **Install firmware over USB** | Opens the [firmware installer](flashing-firmware.md#install-from-your-browser) in this tab. Flashing needs the USB port, so the portal disconnects |
 
 One rule covers saving. **General is the only page with a Save button.** Everything on it waits for
 Save, and one save writes all of it. Every other page acts at once: a button there does its job when
-you press it, and a preference in This app is kept as soon as you change it.
+you press it, and a preference in App settings is kept as soon as you change it.
 
 ### General
 
@@ -225,19 +232,19 @@ of buttons at the top jumps to a section.
 
 | Section | Settings |
 | --- | --- |
-| **Identity** | Device name and region. Only US is implemented; any other region turns the radio off |
-| **Radio** | Mode (Off, Listen, Mesh), transmit power, boost (on boards that have it), relay and range. **Range** is Long range or Fast, and every board in a group needs the same one. It also links to **Radio network** |
-| **Position** | Off, a fixed point, or this browser's location, whether to share it, and how exact: exact, about 100 m or about 1 km. **Off** also erases the place from the board |
+| **Name and region** | Radio name and region. Only US is implemented; any other region turns the radio off |
+| **Range and power** | Mode (Off, Listen, Mesh), transmit power, boost (on boards that have it), relay and range. **Range** is Long range or Fast, and every board in a group needs the same one. It also links to **Radio network** |
+| **Announce my position** | Off, a fixed point, or this browser's location, whether to share it, and how exact: exact, about 100 m or about 1 km. **Off** also erases the place from the board |
 | **Discovery** | Automatic announcements and replies, each off by default, every 1, 5 or 15 minutes or hourly |
 | **Screen and light** | Screen timeout, wake on message, and the status light |
 
 Nothing changes on the board until you select **Save**. The bar at the bottom of the page always
 says where things stand:
 
-- **Everything on this page is saved on the device** when there is nothing to save.
+- **Everything on this page is saved on the radio** when there is nothing to save.
 - **Not saved yet**, with the sections you changed. Each of those sections is also marked
   **Edited**. Putting a value back removes the mark.
-- **Saving to the device**, then **Saved to the device** once the board confirms it, or the reason
+- **Saving to the radio**, then **Saved to the radio** once the board confirms it, or the reason
   it did not save.
 
 **Discard** puts every section back to what the board holds. Unsaved changes stay if you leave the
@@ -257,11 +264,11 @@ part in the mesh yet. While
 that is so, the Device tab shows a **Finish setting up** card with the steps in order, a tick on
 each one that is done, and the place to do it one click away:
 
-1. **Region** (General, Identity).
-2. **Radio mode** (General, Radio). Choose **Mesh**, and turn **Relay** on for a board that should
+1. **Region** (General, Name and region).
+2. **Radio mode** (General, Range and power). Choose **Mesh**, and turn **Relay** on for a board that should
    forward other nodes' messages. For one you leave somewhere, use [Use as a repeater](repeater.md) instead.
 3. **Radio network** (its own page). A board sends nothing until one is chosen.
-4. **Device name** (General, Identity).
+4. **Radio name** (General, Name and region).
 
 Steps 1, 2 and 4 are one save. The card goes away when the board has a region, is in Mesh and has
 a radio network.
@@ -276,7 +283,7 @@ There are two ways, and they don't mix:
   how exact it is and for how long, then **Start sharing**. The map and the Device page say while it is on.
   It updates after you move, about every 5 minutes at most on Long range, while the portal is open and connected.
   **Stop sharing** takes you off their maps. Starting turns off the open way for that board.
-- **Device → General → Position** puts it in the board's announcements. In Open mode anyone in range can read it. On a
+- **Device → Announce my position** puts it in the board's announcements. In Open mode anyone in range can read it. On a
   team, everyone on the team can.
 
 People you can choose are those you have written with or checked by their code. Public can't be chosen.
@@ -284,7 +291,7 @@ Someone who shares with you appears on the map and in **Nodes**, marked as share
 
 ### Following this browser
 
-**Position → This browser** saves your browser's location to the board as its fixed position, turns sharing on, and
+**Announce my position → This browser** saves your browser's location to the board as its fixed position, turns sharing on, and
 keeps updating it while the page is open. To spare the board's flash, it updates only after you move 25 m, no more
 often than once per beacon interval, and ignores fixes worse than 100 m. **How exact** starts at about 1 km, and the
 place is rounded before the board gets it. In Open mode anyone in range can read it, even if your channels are
@@ -297,10 +304,17 @@ to it and leaves its sharing as it was, until you choose **This browser** on tha
 wins, and the portal says that it stopped. Erasing local data forgets it for every
 board.
 
+### Test a connection
+
+**Device → Test a connection** tests the link between your radio and one other. Pick it, then:
+
+- **Test once** sends one short test and shows how well the two hear each other. A repeater also says how it is doing.
+  It has to be in direct reach, and tries three times before it says that there was no answer.
+- **Start field test** repeats it while you move, to find how far your radio reaches.
+
 ### Field test
 
-**Device → Field test** finds how far your board reaches another one. Choose the other board and press
-**Start**, then walk or drive. The portal sends a small test every few seconds, whichever tab is open,
+Choose the other radio and press **Start field test**, then walk or drive. The portal sends a small test every few seconds, whichever tab is open,
 and nobody has to be at the other board. Both boards need firmware `v0.13.0` or later, the same range
 setting and the same radio network, and the other board must be in Mesh mode.
 
@@ -319,7 +333,7 @@ setting and the same radio network, and the other board must be in Mesh mode.
 
 ## Notifications
 
-With **This app → Message notifications** set to **Sender only** (the default) or **Full text**,
+With **App settings → Message notifications** set to **Sender only** (the default) or **Full text**,
 a message that arrives while the portal is in the background shows a notification. The browser
 asks permission the first time you choose a setting. Selecting a notification opens its
 conversation. Nothing arrives while the page is closed, because there is no push service, and
@@ -329,7 +343,7 @@ nothing about notifications leaves this computer.
 
 USB and Bluetooth reach the same board and share its history. To pair:
 
-1. Connect over USB, open **Device → Bluetooth** and select **Start pairing**, or hold the
+1. Connect over USB, open **Device → Bluetooth pairing** and select **Start pairing**, or hold the
    board's main button for 5 seconds.
 2. Select **Pair this browser** (or pair a phone from the phone), then enter the passkey shown
    on the board's screen.
@@ -374,5 +388,5 @@ For technical readers: how the portal keeps state correct.
 The code lives in `agents/web/`: `main.ts` wires the UI modules and runs the render loop,
 `app-state.ts` holds shared state, and each area has a `*-ui.ts` module. The General page's
 draft (what is pending, and what a save writes) is in `settings-draft.ts` and `model.ts`, which
-have no interface code. Protocol and recovery logic is in `packages/agent-core/`, not the UI. The simulated device is
+have no interface code. Protocol and recovery logic is in `packages/agent-core/`, not the UI. The simulated radio is
 `packages/simulator/field-device.ts`.

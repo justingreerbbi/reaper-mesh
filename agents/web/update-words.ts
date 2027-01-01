@@ -53,7 +53,7 @@ export function publishedFirmware(
 
 /** What a check found, for the radio as it is. */
 export function offerText(found: string | undefined, running: string) {
-  if (!found) return 'The website has no firmware for this board.';
+  if (!found) return 'The website has no firmware for this kind of radio.';
   const order = compareFirmware(found, running);
   const version = firmwareVersion(found);
   if (order === 0) return `This radio has the newest firmware, ${version}.`;
@@ -82,10 +82,10 @@ export const UPDATE_OFFLINE =
 export const copiesAtEnd = (board: string | undefined) =>
   board === 't1000-e' || board === 'rak4631';
 export const UPDATE_COPY_WARNING =
-  'Keep this board powered. At the end it replaces its firmware, which takes about 10 seconds. If the power goes out during that time, it needs a cable to recover. This has not been tried on a real one of these boards yet, so have a cable at hand.';
+  'Keep this radio powered. At the end it replaces its firmware, which takes about 10 seconds. If the power goes out during that time, it needs a cable to recover. This has not been tried on a real one of these radios yet, so have a cable at hand.';
 
 const REASONS: Record<string, string> = {
-  'wrong-board': 'That firmware is for another board. Nothing was changed.',
+  'wrong-board': 'That firmware is for another kind of radio. Nothing was changed.',
   'older-firmware':
     'That firmware is older than what the radio has, so it might not read its settings. Nothing was changed.',
   'not-firmware': 'That file is not Reaper Mesh firmware for a radio. Nothing was changed.',

@@ -401,6 +401,9 @@ Old discovery receivers reject v2 announcements/replies; ordinary text/ACK and v
 compatible. No dual-announcement burst is emitted. Fixed-location version1 rejects source2/GPS, invalid coordinates,
 nonzero fixed age and truncated reports.
 
+NodeReply adds optional `repeater` = 1 for a node that said it is a repeater (D92). It is left out otherwise, which
+doesn't prove that the node is not one. Older agents ignore the field.
+
 NodeReply appends positionSource/latitude/longitude/positionAgeMs together for a located row. Rows freeze position
 with name/boot/sequence at snapshot capture. ageMs remains time since RF observation; positionAgeMs0 describes
 fixed-position provenance, not proof that a node still occupies that position. A newer accepted name-only report

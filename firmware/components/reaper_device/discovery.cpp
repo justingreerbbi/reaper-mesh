@@ -59,6 +59,7 @@ void Discovery::policy(const Settings* settings, bool may_transmit, std::uint64_
   const bool changed = (settings && !same_position(settings_.position, settings->position)) ||
                        !settings || !configured_ || allowed != allowed_ ||
                        !same(settings_.label, settings->label) ||
+                       settings_.repeater != settings->repeater ||
                        settings_.discovery.beacon != settings->discovery.beacon ||
                        settings_.discovery.respond != settings->discovery.respond ||
                        settings_.discovery.interval != settings->discovery.interval;
@@ -112,6 +113,8 @@ bool Discovery::queue(mesh::PacketKind kind, std::uint64_t destination,
         write32(extra + 5, position.longitude);
         write32(extra + 9, 0);
         p.size += 13;
+      } else if (kind == mesh::PacketKind::Presence && settings_.repeater) {
+        p.bytes[0] = 3;
       }
       p.total = p.size;
       pending = {true, p, due, until};
@@ -205,6 +208,9 @@ bool Discovery::observe(const mesh::Packet& packet, std::uint64_t now, bool seal
   slot->key = packet.key;
   slot->seen = now;
   slot->position = mesh::position_report(packet);
+  // Only a reply can say it. Another report from the same radio says nothing either way.
+  if (packet.kind == mesh::PacketKind::Presence)
+    slot->repeater = mesh::from_repeater(packet);
   slot->name.assign(packet.bytes.data() + 2, packet.bytes[1]);
   ++generation_;
   return true;

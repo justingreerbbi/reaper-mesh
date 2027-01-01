@@ -220,8 +220,9 @@ int refuse() {
     CHECK(!offer(flash, updater, bytes) && flash.accepted);
   }
   {
+    // Newer than any release before 1.0, so a version bump doesn't make this an older one.
     d::Updater updater(flash);
-    CHECK(!offer(flash, updater, image(marker("heltec-v3", "0.19.1"))) && flash.accepted);
+    CHECK(!offer(flash, updater, image(marker("heltec-v3", "0.99.1"))) && flash.accepted);
   }
   {
     d::Updater updater(flash);
