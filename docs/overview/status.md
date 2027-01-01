@@ -123,7 +123,7 @@ New portal features are paused until these pass, unless the owner asks for one. 
 `npm run check` passes all 708 tests on macOS (December 31): strict TypeScript, generated-schema and vendor checks,
 compiler-backed host tests and the web and installer builds. CI runs these plus the standalone firmware tests,
 formatting, shell lint and all six board builds. `npm run check` doesn't build the standalone firmware tests, so run
-those too after a firmware change: all 186 pass on macOS (December 31). CI last passed on `main` at `9165695`; see
+those too after a firmware change: all 210 pass on macOS (January 1). CI last passed on `main` at `9165695`; see
 [Development and CI](../contributing/development.md).
 
 ## Not started or deferred
@@ -155,5 +155,8 @@ These all recovered, and they are inputs to future soak and interruption testing
   soon after an install. The board itself kept working: it answered link tests over the radio while USB was
   silent. The cause is not known. A USB port reset from the computer has brought it back, and the last time
   opening the port again was enough; replugging the cable should too.
+- A T-Beam went silent until its USB cable was replugged (owner-reported, January 1). The cause was not seen. Two gaps
+  that could cause it are closed in the code, tested on a computer and not yet on a radio. If it happens again, read the
+  screen's Debug page before unplugging: a `RADIO` line there says what the radio chip did.
 - If the startup logo ever appears when a message arrives, the board restarted. Check the reset
   reason on the screen's Debug page.
