@@ -524,5 +524,33 @@
       "request": "u32",
       "state": "id"
     }
+  },
+  "updateRequest": {
+    "tag": 41,
+    "fields": {
+      "link": "id",
+      "boot": "id",
+      "request": "u32",
+      "action": "u32",
+      "size": "u32?",
+      "sha256": "hex?"
+    }
+  },
+  "updateStatus": {
+    "tag": 42,
+    "fields": {
+      "link": "id",
+      "boot": "id",
+      "request": "u32",
+      "state": "id",
+      "received": "u32",
+      "size": "u32",
+      "blockBytes": "u32",
+      "board": "id",
+      "allowed": "u32",
+      "approved": "u32",
+      "sha256": "hex?",
+      "reason": "id?"
+    }
   }
 }

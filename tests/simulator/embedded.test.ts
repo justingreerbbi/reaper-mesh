@@ -165,6 +165,12 @@ const sampleValues: Record<string, unknown> = {
   heardSnr: 92,
   replyRssi: 88,
   replySnr: 98,
+  size: 608784,
+  sha256: 'ab'.repeat(32),
+  blockBytes: 1024,
+  board: 'heltec-v4',
+  allowed: 0,
+  approved: 118,
 };
 const messages = Object.entries(schema).map(
   ([type, message]) =>

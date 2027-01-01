@@ -262,33 +262,42 @@ std::uint32_t crc32(const std::uint8_t* data, std::size_t size) {
   return crc ^ 0xffffffff;
 }
 
-bool decode_frame(const std::uint8_t* encoded, std::size_t size, Message& output) {
+namespace {
+// Removes the framing. `raw` may be `encoded` itself: decoding never writes past what it has read.
+// The payload then starts at raw + 6.
+bool unwrap(const std::uint8_t* encoded, std::size_t size, std::uint8_t* raw, std::size_t capacity,
+            std::size_t& payload) {
   if (!encoded || size == 0 || size > kMaxEncoded)
     return false;
-  std::array<std::uint8_t, kMaxRaw> raw{};
   std::size_t cursor = 0, count = 0;
   while (cursor < size) {
     const auto code = encoded[cursor++];
     if (!code || std::size_t(code - 1) > size - cursor)
       return false;
     for (unsigned i = 1; i < code; ++i) {
-      if (!encoded[cursor] || count >= raw.size())
+      if (!encoded[cursor] || count >= capacity)
         return false;
       raw[count++] = encoded[cursor++];
     }
     if (code < 255 && cursor < size) {
-      if (count >= raw.size())
+      if (count >= capacity)
         return false;
       raw[count++] = 0;
     }
   }
   if (count < 11 || raw[0] != 0x52 || raw[1] != 0x4d || raw[2] != 1 || raw[3] != 0)
     return false;
-  const std::size_t payload = raw[4] | (std::size_t(raw[5]) << 8);
-  if (payload == 0 || payload > kMaxPayload || count != payload + 10 ||
-      read32(raw.data() + count - 4) != crc32(raw.data(), count - 4))
-    return false;
-  return decode_payload(raw.data() + 6, payload, output);
+  payload = raw[4] | (std::size_t(raw[5]) << 8);
+  return payload != 0 && payload <= kMaxPayload && count == payload + 10 &&
+         read32(raw + count - 4) == crc32(raw, count - 4);
+}
+}  // namespace
+
+bool decode_frame(const std::uint8_t* encoded, std::size_t size, Message& output) {
+  std::array<std::uint8_t, kMaxRaw> raw{};
+  std::size_t payload = 0;
+  return unwrap(encoded, size, raw.data(), raw.size(), payload) &&
+         decode_payload(raw.data() + 6, payload, output);
 }
 
 bool encode_frame(const Message& message, std::uint8_t* output, std::size_t capacity,
@@ -330,7 +339,7 @@ bool encode_frame(const Message& message, std::uint8_t* output, std::size_t capa
 }
 
 FrameDecoder::Counts FrameDecoder::feed(const std::uint8_t* data, std::size_t size, Handler handler,
-                                        void* context) {
+                                        void* context, BulkHandler bulk) {
   Counts counts{};
   if (!data || !handler)
     return counts;
@@ -342,10 +351,18 @@ FrameDecoder::Counts FrameDecoder::feed(const std::uint8_t* data, std::size_t si
       }
       if (!length_)
         continue;
-      Message message{};
-      const bool accepted = decode_frame(buffer_.data(), length_, message);
+      // Decoded in place, so a large frame needs no second buffer.
+      std::size_t payload = 0;
+      const bool framed = unwrap(buffer_.data(), length_, buffer_.data(), kMaxRaw, payload);
       length_ = 0;
-      if (accepted) {
+      const auto* bytes = buffer_.data() + 6;
+      if (framed && bulk && bytes[0] == kBulkPayload) {
+        ++counts.accepted;
+        bulk(bytes + 1, payload - 1, context);
+        continue;
+      }
+      Message message{};
+      if (framed && decode_payload(bytes, payload, message)) {
         ++counts.accepted;
         handler(message, context);
       } else
