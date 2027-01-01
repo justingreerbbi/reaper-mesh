@@ -11,6 +11,7 @@ import {
   UPDATE_ALLOW,
   UPDATE_ALLOW_NOTE,
   UPDATE_BUTTON,
+  UPDATE_BUTTON_FIRST,
   UPDATE_COPY_WARNING,
   UPDATE_INTRO,
   UPDATE_OFFLINE,
@@ -204,7 +205,7 @@ const start = () =>
 export function initUpdate() {
   text('update-intro', UPDATE_INTRO);
   text('update-copy', UPDATE_COPY_WARNING);
-  text('update-button', `First: ${UPDATE_BUTTON}`);
+  text('update-button', UPDATE_BUTTON_FIRST);
   text('update-allow-label', UPDATE_ALLOW);
   text('update-allow-note', UPDATE_ALLOW_NOTE);
   onPageChange(left => {

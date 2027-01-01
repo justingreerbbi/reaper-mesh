@@ -69,6 +69,7 @@ export const UPDATE_INTRO =
   'New firmware goes to this radio over the connection you have now. Its settings, keys and messages stay. Stay close to the radio until it is done.';
 export const UPDATE_BUTTON =
   "Hold the radio's main button for 5 seconds. That shows someone is at the radio, and allows an update for 2 minutes.";
+export const UPDATE_BUTTON_FIRST = UPDATE_BUTTON.replace('Hold', 'First, hold');
 export const UPDATE_ALLOW = 'Allow without the button';
 export const UPDATE_ALLOW_NOTE =
   'For a radio you can’t reach, such as a repeater on a roof, or one without a button. Any phone paired with this radio can then update it. To turn this on, connect over USB or hold the button first.';
