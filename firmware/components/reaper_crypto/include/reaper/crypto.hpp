@@ -14,6 +14,9 @@ struct Slice {
 };
 bool hmac_sha256(const std::uint8_t* key, std::size_t key_size, const Slice* parts,
                  std::size_t count, Key& out);
+// SHA-256 of `size` bytes read piece by piece, such as from flash. `read` returns false to stop.
+using Reader = bool (*)(void* context, std::uint32_t offset, std::uint8_t* out, std::size_t size);
+bool sha256(Reader read, void* context, std::uint32_t size, Key& out);
 bool aes256_ccm_seal(const Key& key, const std::uint8_t* nonce, const std::uint8_t* aad,
                      std::size_t aad_size, const std::uint8_t* plain, std::size_t size,
                      std::uint8_t* cipher, std::uint8_t* tag);

@@ -7,7 +7,7 @@ void HostLinks::feed(HostLink link, const std::uint8_t* data, std::size_t size, 
   current_ = link;
   auto& from = slot(link);
   from.last_read = now;
-  from.decoder.feed(data, size, received, this);
+  from.decoder.feed(data, size, received, this, received_bulk);
 }
 void HostLinks::received(const p::Message& request, void* context) {
   auto& self = *static_cast<HostLinks*>(context);
@@ -17,17 +17,25 @@ void HostLinks::received(const p::Message& request, void* context) {
     self.owned_ = true;
   }
   self.session_.set_physical(link == HostLink::Usb);
-  if (self.session_.handle(request, self.reply_)) {
-    if (!self.write(self.reply_)) {
-      self.release(link);
-      return;
-    }
-    auto& from = self.slot(link);
-    from.last_reply = self.now_;
-    from.replied = true;
-  }
-  if (self.session_.take_error(self.reply_))
+  if (self.session_.handle(request, self.reply_))
+    self.answer();
+  if (self.owned_ && self.session_.take_error(self.reply_))
     self.write(self.reply_);
+}
+void HostLinks::received_bulk(const std::uint8_t* data, std::size_t size, void* context) {
+  auto& self = *static_cast<HostLinks*>(context);
+  // These bytes name no link, so only the one that owns the session may send them.
+  if (self.owns(self.current_) && self.session_.handle_bulk(data, size, self.reply_))
+    self.answer();
+}
+void HostLinks::answer() {
+  if (!write(reply_)) {
+    release(current_);
+    return;
+  }
+  auto& from = slot(current_);
+  from.last_reply = now_;
+  from.replied = true;
 }
 bool HostLinks::write(const p::Message& message) {
   std::size_t size = 0;

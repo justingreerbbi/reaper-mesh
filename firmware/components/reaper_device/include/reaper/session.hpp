@@ -5,6 +5,7 @@
 #include "reaper/discovery.hpp"
 #include "reaper/link_test.hpp"
 #include "reaper/address_book.hpp"
+#include "reaper/update.hpp"
 
 namespace reaper::device {
 // Bluetooth pairing as seen over the host protocol (D47).
@@ -64,13 +65,16 @@ class Session {
           MessageQueue* messages = nullptr, RadioInfo* radio = nullptr, Inbox* inbox = nullptr,
           Discovery* discovery = nullptr, PairingControl* pairing = nullptr,
           NetworkControl* network = nullptr, LinkTest* link_test = nullptr,
-          mesh::AddressBook* addresses = nullptr, ResetRequest* resets = nullptr);
+          mesh::AddressBook* addresses = nullptr, ResetRequest* resets = nullptr,
+          Updater* updater = nullptr);
   void tick(std::uint64_t now) {
     now_ = now;
     if (messages_)
       messages_->tick(now);
   }
   bool handle(const protocol::Message& request, protocol::Message& reply);
+  // Raw bytes from the link that owns the session: a block of a firmware image (D91).
+  bool handle_bulk(const std::uint8_t* data, std::size_t size, protocol::Message& reply);
   bool take_error(protocol::Message& reply);
   // An unsolicited alert that a new message is in the inbox, for an agent that asked for alerts.
   // Mark it sent only once it was written. It is a hint: agents still read by query.
@@ -93,6 +97,7 @@ class Session {
   LinkTest* link_test_ = nullptr;
   mesh::AddressBook* addresses_ = nullptr;
   ResetRequest* resets_ = nullptr;
+  Updater* updater_ = nullptr;
   std::uint32_t agent_features_ = 0, alerted_ = 0;
   bool physical_ = false;
   struct NodeView {
@@ -109,5 +114,6 @@ class Session {
   bool active_ = false, compatible_ = false, admitted_ = false, synchronized_ = false,
        fault_ = false;
   void error(protocol::Message& reply) const;
+  void update_status(protocol::Message& reply, std::uint32_t request, const char* reason) const;
 };
 }  // namespace reaper::device

@@ -84,7 +84,7 @@ constexpr std::uint32_t kAgentWantsAlerts = 1, kAgentHandlesPayloads = 2;
 Session::Session(Configuration& authority, Text<64> device, Text<64> boot, MessageQueue* messages,
                  RadioInfo* radio, Inbox* inbox, Discovery* discovery, PairingControl* pairing,
                  NetworkControl* network, LinkTest* link_test, mesh::AddressBook* addresses,
-                 ResetRequest* resets)
+                 ResetRequest* resets, Updater* updater)
     : authority_(authority),
       messages_(messages),
       radio_(radio),
@@ -95,6 +95,7 @@ Session::Session(Configuration& authority, Text<64> device, Text<64> boot, Messa
       link_test_(link_test),
       addresses_(addresses),
       resets_(resets),
+      updater_(updater),
       device_(device),
       boot_(boot) {}
 void Session::reset() {
@@ -129,6 +130,43 @@ bool Session::take_error(p::Message& reply) {
     return false;
   error(reply);
   reset();
+  return true;
+}
+void Session::update_status(p::Message& reply, std::uint32_t request, const char* reason) const {
+  reply = {};
+  reply.type = p::MessageType::UpdateStatus;
+  set(reply.fields[p::kUpdateStatusLink], link_);
+  set(reply.fields[p::kUpdateStatusBoot], boot_);
+  number(reply.fields[p::kUpdateStatusRequest], request);
+  const auto state = updater_->state();
+  literal(reply.fields[p::kUpdateStatusState], state == Updater::State::Failed       ? "failed"
+                                               : reason                              ? "refused"
+                                               : state == Updater::State::Receiving  ? "receiving"
+                                               : state == Updater::State::Restarting ? "restarting"
+                                                                                     : "idle");
+  number(reply.fields[p::kUpdateStatusReceived], updater_->received());
+  number(reply.fields[p::kUpdateStatusSize], updater_->size());
+  number(reply.fields[p::kUpdateStatusBlockBytes], Updater::kBlockBytes);
+  literal(reply.fields[p::kUpdateStatusBoard], kBoardId);
+  number(reply.fields[p::kUpdateStatusAllowed], updater_->allowed() ? 1 : 0);
+  number(reply.fields[p::kUpdateStatusApproved], updater_->approved_seconds(now_));
+  if (updater_->size()) {
+    constexpr char digits[] = "0123456789abcdef";
+    auto& hash = reply.fields[p::kUpdateStatusSha256];
+    hash.present = true;
+    hash.length = 64;
+    for (std::size_t i = 0; i < 32; ++i) {
+      hash.text[2 * i] = static_cast<std::uint8_t>(digits[updater_->sha256()[i] >> 4]);
+      hash.text[2 * i + 1] = static_cast<std::uint8_t>(digits[updater_->sha256()[i] & 15]);
+    }
+  }
+  if (reason)
+    literal(reply.fields[p::kUpdateStatusReason], reason);
+}
+bool Session::handle_bulk(const std::uint8_t* data, std::size_t size, p::Message& reply) {
+  if (!updater_ || !synchronized() || !admitted_)
+    return false;
+  update_status(reply, 0, updater_->block(data, size, now_));
   return true;
 }
 bool Session::handle(const p::Message& request, p::Message& reply) {
@@ -171,7 +209,8 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
                (network_ ? 16384 + 65536 : 0) | (inbox_ ? 32768 : 0) | 131072 | 262144 |
                (link_test_ ? 524288 : 0) | (radio_ && radio_->other_networks ? 1048576 : 0) |
                (addresses_ ? 2097152 : 0) | (resets_ ? 4194304 : 0) |
-               (messages_ && radio_ ? 8388608 : 0) | (radio_ && link_test_ ? 16777216 : 0));
+               (messages_ && radio_ ? 8388608 : 0) | (radio_ && link_test_ ? 16777216 : 0) |
+               (updater_ ? 33554432 : 0));
     number(reply.fields[p::kWelcomeMaxPayload], p::kMaxPayload);
     number(reply.fields[p::kWelcomeReceiptCapacity], Configuration::kReceiptCapacity);
     number(reply.fields[p::kWelcomeOwnerCapacity], Configuration::kOwnerCapacity);
@@ -319,6 +358,30 @@ bool Session::handle(const p::Message& request, p::Message& reply) {
           number(reply.fields[p::kLinkTestStatusBatteryMv], result.health.millivolts);
       }
     }
+    return true;
+  }
+  if (request.type == p::MessageType::UpdateRequest) {
+    if (!updater_ || !synchronized_ || !same(request.fields[p::kUpdateRequestBoot], boot_))
+      return false;
+    const char* reason = nullptr;
+    const auto action = request.fields[p::kUpdateRequestAction].number;
+    crypto::Key sha256{};
+    if (action > 5)
+      reason = "unsupported";
+    else if (action && !admitted_)
+      reason = "blocked";
+    else if (action == 1)
+      reason = hex_key(request.fields[p::kUpdateRequestSha256], sha256)
+                   ? updater_->begin(request.fields[p::kUpdateRequestSize].number, sha256,
+                                     physical_, now_)
+                   : "damaged";
+    else if (action == 2)
+      reason = updater_->finish(now_);
+    else if (action == 3)
+      updater_->cancel();
+    else if (action >= 4)
+      reason = updater_->allow(action == 4, physical_, now_);
+    update_status(reply, request.fields[p::kUpdateRequestRequest].number, reason);
     return true;
   }
   if (request.type == p::MessageType::PairingRequest) {

@@ -59,6 +59,22 @@ bool hmac_sha256(const std::uint8_t* key, std::size_t key_size, const Slice* par
   }
   return ok;
 }
+bool sha256(Reader read, void* context, std::uint32_t size, Key& out) {
+  psa_hash_operation_t hash = PSA_HASH_OPERATION_INIT;
+  bool ok = ready() && psa_hash_setup(&hash, PSA_ALG_SHA_256) == PSA_SUCCESS;
+  std::array<std::uint8_t, 256> piece{};
+  for (std::uint32_t at = 0; ok && at < size; at += piece.size()) {
+    const auto count = size - at < piece.size() ? size - at : piece.size();
+    ok = read(context, at, piece.data(), count) &&
+         psa_hash_update(&hash, piece.data(), count) == PSA_SUCCESS;
+  }
+  std::size_t length = 0;
+  ok = ok && psa_hash_finish(&hash, out.data(), out.size(), &length) == PSA_SUCCESS &&
+       length == out.size();
+  if (!ok)
+    psa_hash_abort(&hash);
+  return ok;
+}
 bool aes256_ccm_seal(const Key& key, const std::uint8_t* nonce, const std::uint8_t* aad,
                      std::size_t aad_size, const std::uint8_t* plain, std::size_t size,
                      std::uint8_t* cipher, std::uint8_t* tag) {

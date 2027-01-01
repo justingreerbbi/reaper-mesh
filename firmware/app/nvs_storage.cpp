@@ -81,3 +81,11 @@ bool NvsStorage::erase() noexcept {
   nvs_flash_deinit_partition("reaper_nvs");
   return nvs_flash_erase_partition("reaper_nvs") == ESP_OK;
 }
+bool NvsStorage::wireless_updates() noexcept {
+  std::uint8_t on = 0;
+  return ready_ && nvs_get_u8(handle_, "wireless", &on) == ESP_OK && on == 1;
+}
+bool NvsStorage::save_wireless_updates(bool on) noexcept {
+  return ready_ && nvs_set_u8(handle_, "wireless", on ? 1 : 0) == ESP_OK &&
+         nvs_commit(handle_) == ESP_OK;
+}

@@ -13,6 +13,9 @@ class FlashStorage final : public reaper::device::Storage {
   // As in app/nvs_storage.hpp.
   std::uint64_t node_id(std::uint64_t chip, std::uint64_t random) noexcept;
   bool save_node_id(std::uint64_t node) noexcept;
+  // As in app/nvs_storage.hpp.
+  bool wireless_updates() noexcept;
+  bool save_wireless_updates(bool on) noexcept;
   bool erase() noexcept;
   bool ready() const { return ready_; }
 

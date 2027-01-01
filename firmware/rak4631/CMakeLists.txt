@@ -20,13 +20,14 @@ endif()
 target_sources(app PRIVATE
   src/rak4631_radio_bus.cpp src/board_io.cpp
   ${t1000e}/src/main.cpp ${t1000e}/src/flash_storage.cpp ${t1000e}/src/key_area.cpp
+  ${t1000e}/src/flash_update.cpp ${t1000e}/src/flash_swap.c
   ${t1000e}/src/usb_serial.cpp ${t1000e}/src/ble_link.cpp ${t1000e}/src/ble_gatt.c
   ${fw}/app/mesh_service.cpp ${fw}/app/device_ui.cpp
   ${components}/reaper_protocol/protocol.cpp
   ${components}/reaper_device/discovery.cpp ${components}/reaper_device/link_test.cpp ${components}/reaper_device/configuration.cpp
   ${components}/reaper_device/session.cpp ${components}/reaper_device/messages.cpp
   ${components}/reaper_device/inbox.cpp ${components}/reaper_device/host_links.cpp
-  ${components}/reaper_device/network.cpp
+  ${components}/reaper_device/network.cpp ${components}/reaper_device/update.cpp
   ${components}/reaper_mesh/radio_packet.cpp ${components}/reaper_mesh/frame.cpp
   ${components}/reaper_mesh/address_book.cpp
   ${components}/reaper_mesh/mesh.cpp ${components}/reaper_mesh/regional.cpp

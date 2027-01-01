@@ -4,7 +4,7 @@
 #include <cerrno>
 namespace d = reaper::device;
 namespace {
-constexpr std::uint16_t kConfig = 1, kBoot = 2, kNode = 3;
+constexpr std::uint16_t kConfig = 1, kBoot = 2, kNode = 3, kWireless = 4;
 }
 FlashStorage::FlashStorage() {
   fs_.flash_device = PARTITION_DEVICE(reaper_nvs_partition);
@@ -77,6 +77,17 @@ bool FlashStorage::save_node_id(std::uint64_t node) noexcept {
     return false;
   const auto written = nvs_write(&fs_, kNode, &node, sizeof(node));
   return written == sizeof(node) || written == 0;
+}
+bool FlashStorage::wireless_updates() noexcept {
+  std::uint8_t on = 0;
+  return ready_ && nvs_read(&fs_, kWireless, &on, sizeof(on)) == sizeof(on) && on == 1;
+}
+bool FlashStorage::save_wireless_updates(bool on) noexcept {
+  const std::uint8_t value = on ? 1 : 0;
+  if (!ready_)
+    return false;
+  const auto written = nvs_write(&fs_, kWireless, &value, sizeof(value));
+  return written == sizeof(value) || written == 0;
 }
 bool FlashStorage::erase() noexcept {
   const bool ok = ready_ && nvs_clear(&fs_) == 0;
