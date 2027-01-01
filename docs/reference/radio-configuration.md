@@ -116,7 +116,7 @@ loop stops for 30 seconds, as the nRF52 boards already did.
 
 The T-Beam's driver also checks once a second that the SX1276 still has its frequency, modem settings and receive mode,
 and sets it up again at once if not. A chip that restarted by itself still answers, so nothing else would show it. Like
-the SX1262 and LR1110 drivers, it also resets the chip after each minute in which it heard nothing. That reset waits for
+the SX1262 driver, it also resets the chip after each minute in which it heard nothing. That reset waits for
 a frame that is arriving and for the answer to one it sent, and keeps the airtime already used. The screen's
 [Debug page](device-display.md) counts both kinds of failure.
 
