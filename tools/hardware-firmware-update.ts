@@ -3,7 +3,8 @@
  * turn and has to end as its word says: `done`, `back` (the radio returns to what it had), or a
  * reason the radio gives for refusing it. `cut:` before a word drops the link part way once, and
  * `first` checks that the radio asks for its button. Over Bluetooth, allow updates without the
- * button over USB before this (`allow`), and pair this computer.
+ * button over USB before this (`allow`), and pair this computer. `done` only compares versions:
+ * after sending the version a board already has, read its otadata to see that it kept the new copy.
  *
  * node tools/hardware-firmware-update.ts PYTHON PORT|ble [allow|disallow] [WORD=IMAGE.bin ...]
  */
@@ -30,10 +31,10 @@ async function waitFor(test: () => boolean, what: string, timeout: number) {
   }
 }
 /** A new link for the same session, because the transfer has to survive a lost one. */
-async function reopen(job: Board['connection']['firmwareUpdate']) {
+async function reopen(job: Board['connection']['firmwareUpdate'], wait = 2000) {
   await board.adapter.disconnect().catch(() => {});
   for (let tries = 0; ; tries++) {
-    await sleep(2000);
+    await sleep(wait);
     try {
       board = await open();
       break;
@@ -88,7 +89,8 @@ for (const step of steps) {
         'restart',
         10000,
       ).catch(() => {});
-      if (!['done', 'failed'].includes(job.phase)) await reopen(update);
+      // Opening the port restarts some boards, and during its trial that ends new firmware.
+      if (!['done', 'failed'].includes(job.phase)) await reopen(update, 10000);
     }
   }
   const outcome = job.phase === 'done' ? 'done' : job.reason === 'went-back' ? 'back' : job.reason;

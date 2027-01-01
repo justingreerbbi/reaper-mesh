@@ -58,6 +58,8 @@ type Target =
   | { kind: 'ble'; device: BleDevice & { id?: string } }
   | { kind: 'demo' };
 
+/** Longer than a board needs to start and prove new firmware. */
+const UPDATE_RESTART_MS = 10000;
 const RECONNECT_DELAYS_MS = [2000, 4000, 8000, 15000, 30000];
 
 const readOnly = element<HTMLInputElement>('read-only');
@@ -229,7 +231,11 @@ async function leaveWrongBoard(target: Target & { kind: 'usb' }) {
 
 function scheduleReconnect() {
   if (reconnectTimer || !wanted) return;
-  const delay = RECONNECT_DELAYS_MS[Math.min(reconnectAttempt, RECONNECT_DELAYS_MS.length - 1)];
+  let delay = RECONNECT_DELAYS_MS[Math.min(reconnectAttempt, RECONNECT_DELAYS_MS.length - 1)];
+  // Opening a USB port restarts some boards, and new firmware that restarts while it is still
+  // proving itself is given up as broken (D91).
+  if (wanted.kind === 'usb' && current().adapter.connection.firmwareUpdate.active)
+    delay = Math.max(delay, UPDATE_RESTART_MS);
   reconnectAttempt++;
   reconnectTimer = setTimeout(() => void reconnect(), delay);
 }

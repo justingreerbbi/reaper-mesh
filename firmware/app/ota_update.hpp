@@ -22,7 +22,9 @@ class OtaUpdate final : public reaper::device::UpdatePlatform {
   void trial(bool healthy, std::uint64_t now);
 
  private:
-  static constexpr std::uint64_t kHealthyMs = 15000, kTrialMs = 90000;
+  // Short, because a restart during the trial counts as a failure, and opening a USB port restarts
+  // some boards.
+  static constexpr std::uint64_t kHealthyMs = 3000, kTrialMs = 90000;
   NvsStorage& storage_;
   const esp_partition_t* next_ = nullptr;
   esp_ota_handle_t handle_ = 0;
