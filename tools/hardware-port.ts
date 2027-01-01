@@ -2,6 +2,13 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { Connection } from '../packages/agent-core/connection.ts';
 import { SerialAdapter, type SerialPortLike } from '../packages/agent-core/serial.ts';
+export interface Board {
+  adapter: SerialAdapter;
+  connection: Connection;
+  now: () => number;
+  /** Ends the session and starts another on the same open port, which a USB board survives. */
+  relink: () => Promise<Board>;
+}
 export async function openBoard(python: string, port: string) {
   const child = spawn(
     python,
@@ -39,7 +46,11 @@ export async function openBleBoard(python: string, findSeconds: number) {
   );
   return attach(child, 'Bluetooth', /^ready$/m);
 }
-async function attach(child: ChildProcessWithoutNullStreams, label: string, ready?: RegExp) {
+async function attach(
+  child: ChildProcessWithoutNullStreams,
+  label: string,
+  ready?: RegExp,
+): Promise<Board> {
   let error = '';
   // Pairing waits on a person, so it must finish before the session's five-second deadlines start.
   const opened = new Promise<void>((resolve, reject) => {
@@ -53,6 +64,7 @@ async function attach(child: ChildProcessWithoutNullStreams, label: string, read
   const start = performance.now(),
     now = () => Math.floor(performance.now() - start);
   const connection = new Connection();
+  let keep = false;
   let receive: ((bytes: Buffer) => void) | undefined;
   const serial: SerialPortLike = {
     readable: new ReadableStream<Uint8Array>({
@@ -81,6 +93,7 @@ async function attach(child: ChildProcessWithoutNullStreams, label: string, read
       await opened;
     },
     async close() {
+      if (keep) return;
       if (child.exitCode !== null || child.signalCode !== null) return;
       const exited = new Promise<void>(resolve => child.once('exit', () => resolve()));
       child.kill();
@@ -100,5 +113,10 @@ async function attach(child: ChildProcessWithoutNullStreams, label: string, read
     await adapter.disconnect();
     throw error;
   }
-  return { adapter, connection, now };
+  const relink = async () => {
+    keep = true;
+    await adapter.disconnect();
+    return attach(child, label);
+  };
+  return { adapter, connection, now, relink };
 }
