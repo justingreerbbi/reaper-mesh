@@ -62,7 +62,9 @@ Write documentation in plain, complete sentences. Do not drop spaces or articles
   [field qualification plan](docs/contributing/field-qualification.md). The exceptions are
   keeping the portal in step with the mobile app (D49, D59), team setup (D51), the portal controls
   for key rotation and rekeying (D52), the device settings layout (D63), the range setting and field
-  test (D66), the getting started walkthrough (D88), and updates without a cable (D91). The third board,
+  test (D66), the getting started walkthrough (D88), updates without a cable (D91), and the cleanup
+  of where things live (D92, D93). A new feature in any app follows [Where things live in the
+  apps](docs/contributing/app-layout.md): its proposal says where it goes, and the owner says yes first. The third board,
   a Wireless Stick V3 (D55), is on the bench,
   and the desk relay runs (D56) pass in Open and Team mode; the separated-boards run is next.
 - Phase 4 device firmware: the status LED is built as `v0.11.1` (D53, off by default, with an

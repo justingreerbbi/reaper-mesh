@@ -108,7 +108,7 @@ for messages. Its label, region, preset, channels, screen timeout and LED stay i
 `workingRadio()`. Saving any other region turns the mode off.
 
 It takes no messages in, confirms none and accepts none from an agent (`radioStatus` says `repeater`). It answers
-discovery and link tests with no agent attached. The guide is [Set up a repeater](../guides/repeater.md).
+discovery and link tests with no agent attached, and its presence reply says that it is a repeater (D92). The guide is [Set up a repeater](../guides/repeater.md).
 
 **Recovery.** On every device, a radio chip that stops working is set up again every 30 seconds. A repeater whose chip
 hasn't worked for 10 minutes restarts the board, unless an agent is attached. The ESP32 boards also restart when the main

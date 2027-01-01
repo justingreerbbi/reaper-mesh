@@ -40,7 +40,7 @@ Once released, it will be on the [download page](https://reapermesh.com/download
   closing the app.
 - While the installer writes firmware, closing the app, quitting or opening another page asks first.
   Quitting from the Dock, or shutting the computer down, does not ask.
-- **Which version:** the connect screen, **Device → This app** and the app's About window say. The
+- **Which version:** the connect screen, **Device → App settings** and the app's About window say. The
   website is updated between releases, so it can be ahead of the desktop app: the commit and date after
   the version show by how much.
 - Links to the website and other sites open in your normal browser.

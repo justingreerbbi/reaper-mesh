@@ -50,7 +50,7 @@ A channel keeps one key for life, so you can't take it back from one person. Sta
 
 1. Create a channel with a new name.
 2. Show its code only to the people you keep.
-3. Ask everyone to open the old channel in **Device → Channels** and select **Remove channel from device**.
+3. Ask everyone to open the old channel in **Device → Channels** and select **Remove channel from radio**.
 
 The person you left out keeps the messages they already have.
 

@@ -13,7 +13,8 @@ which is cheaper to do now than after more features depend on it.
 Until relay and range testing pass, new web portal features are paused, apart from ones the owner asks for, such as
 reactions (D84), learned routes (D85, D86) and offline maps (D87). Other portal work is limited to bug fixes, testing
 on real devices, and keeping the portal in step with the mobile app (D49), including team setup (D51), key rotation
-controls (D52) and the field test (D66).
+controls (D52) and the field test (D66). Anything new follows
+[Where things live in the apps](../contributing/app-layout.md) (D93).
 
 ## Next, in order
 
@@ -21,7 +22,7 @@ controls (D52) and the field test (D66).
    relay-key-only relay and for key rotation through a relay. Do it with `v0.18.0` and a [repeater](../guides/repeater.md), and check that the second private
    message follows a [learned route](../reference/radio-protocol.md#learned-routes) (D85), and that the app shows the
    relay's name on it (D86).
-2. **Outdoor range test**, on Fast and then Long range, with the portal's Field test (D66). The first
+2. **Outdoor range test**, on Fast and then Long range, with the field test in **Test a connection** (D66). The first
    walk, on Fast before the receiver fixes, stopped at 223 m. Long range with `v0.13.1` on the V4 has
    reached 1,521 m from a truck, with the T-Beam 25 feet up in a tree. Next is finding out why the V4 hears more noise in
    the truck than on foot.

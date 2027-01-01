@@ -36,6 +36,7 @@ versions a build can read (see [Persistence](persistence.md)).
 | `v0.17.0` | 1–10 | Messages pass through up to 5 radios on Long range and 7 on Fast instead of 3 (D89). `v0.15.0` and `v0.16.0` radios pass them on too, but their own messages still stop after 3. **Breaking for messages that ask for their route:** the acknowledgment has room for 7 names instead of 3, and `v0.16.0` drops it, so update every radio before turning that on. Settings are kept |
 | `v0.18.0` | 1–11 | Adds repeater mode (D90) in record 11: `repeater` on `snapshot`, `event` and `configure`, health on `radioStatus` and `linkTestStatus`, and `detail` on `linkTest` (feature bit 24). Works with `v0.17.0` on the air. Older radios ignore the longer link test, so they can neither ask nor answer it. Settings are kept |
 | `v0.19.0` | 1–11 | Adds firmware updates over the session (D91): `updateRequest`, `updateStatus` and raw payloads that start with `02` (feature bit 25). Nothing changes on the air or in the configuration record |
+| `v0.20.0` | 1–11 | A repeater's discovery reply uses control version 3, and `nodeReply` has an optional `repeater` (D92). **Older radios drop that reply,** so they can't find a `v0.20.0` repeater with Discover; update every radio together. Everything else works with `v0.18.0` and `v0.19.0` on the air, and settings are kept. Older apps ignore the field |
 
 ## Rules
 

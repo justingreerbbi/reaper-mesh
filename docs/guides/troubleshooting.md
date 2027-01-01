@@ -49,7 +49,7 @@ then with the Heltec V4, and the cause isn't known yet.
 4. If four devices are paired already, the radio refuses another. Hold the main button for 15 seconds to forget them all.
 
 **No screen, or no button?** Plug the radio into a computer, open the [web app](https://reapermesh.com/web/), and choose
-**Device → Bluetooth → Start pairing**. The passkey shows there.
+**Device → Bluetooth pairing → Start pairing**. The passkey shows there.
 
 ## Nobody shows up in Nodes
 

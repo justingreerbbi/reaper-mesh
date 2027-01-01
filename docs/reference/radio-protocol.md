@@ -429,6 +429,10 @@ fixed-position sharing is enabled, and appends source (1 byte), offset latitude,
 (always 0), 4 bytes each, for a maximum payload of 87 bytes. Reject invalid ranges, unsupported sources, nonzero fixed
 age, malformed lengths and version 2 requests. Manual requests always stay version 1.
 
+**Version 3** is a presence reply from a repeater (D92). It has the version 1 layout, and the number itself says that the
+sender is a repeater. Beacons and requests never use it. Firmware older than `v0.20.0` drops it as an unknown version, so
+it does not list a repeater on `v0.20.0` at all. Newer firmware lists an older repeater, without knowing what it is.
+
 In Open mode, location in these frames is readable by anyone and unauthenticated. Privacy/source/coordinate changes
 cancel queued/selected controls before subsequent TX; prior emitted RF cannot be recalled. Exact fields/bounds are in
 protocol.md and tests in discovery/mesh-service targets.

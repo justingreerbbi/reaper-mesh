@@ -25,11 +25,11 @@ New here? The app offers [a short walkthrough](first-message.md#let-the-app-show
 ## Pair your radio
 
 1. Hold the radio's **main button for 5 seconds**. Its [page](../boards/README.md) says which button that is.
-2. In the app, tap **Search for devices** and pick the name on the radio's screen, such as Reaper-1A2B.
+2. In the app, tap **Search for radios** and pick the name on the radio's screen, such as Reaper-1A2B.
 3. Type the 6-digit passkey from the radio's screen.
 
 **If your radio has no screen,** like the T1000-E and RAK4631, plug it into a computer and connect to it in the
-[web app](https://reapermesh.com/web/). Choose **Device → Bluetooth → Start pairing**. The passkey shows on that page.
+[web app](https://reapermesh.com/web/). Choose **Device → Bluetooth pairing → Start pairing**. The passkey shows on that page.
 
 You only do this once. After that the app connects by itself when the radio is near.
 
@@ -53,7 +53,7 @@ Settings are saved when you tap **Save**.
 | **Nodes** | See whose radio yours has heard, when, and how far away. **Discover** asks who is in range |
 | **Device** | See how your radio is doing, and change every setting |
 
-Turn the phone on its side for a two-column layout. **Device → This app → Screen orientation** can lock it, for a
+Turn the phone on its side for a two-column layout. **Device → App settings → Screen orientation** can lock it, for a
 phone on a mount.
 
 ## Messages
@@ -104,7 +104,7 @@ Reactions haven't been tried between real radios yet.
 The phone asks if the app may send notifications once your radio is set up, or after your first message.
 
 Messages can arrive while you use another app or the screen is off, as long as the phone stays connected to the radio.
-They stop if you close the app completely. **Device → This app → Message notifications** chooses what shows: nothing,
+They stop if you close the app completely. **Device → App settings → Message notifications** chooses what shows: nothing,
 the sender only, or the full text.
 
 If the phone was away for a while, the radio keeps only its latest messages. The app tells you when some were missed.
@@ -115,7 +115,7 @@ There are two ways, and both are off until you turn them on:
 
 - **Device → Share my location** sends it, encrypted, to up to four people and private channels you choose. Pick how
   exact it is and for how long. It updates while the app is open on screen, and pauses in the background.
-- **Device → Position** has the radio announce it, exact or rounded to about 100 m or 1 km. In Open mode, anyone in range
+- **Device → Announce my position** has the radio announce it, exact or rounded to about 100 m or 1 km. In Open mode, anyone in range
   can see it. On a team, the whole team can. Turning it off also erases the place from the radio.
 
 Anyone who receives your location can keep it after you stop. [Share your location](sharing-location.md) has the steps.
@@ -137,7 +137,7 @@ send that code. Scan each private channel's code in both.
 Everything is encrypted on your phone and is **not backed up**. Before you change phones, copy your private message
 key as above, and have your channel codes at hand.
 
-**Device → This app → Erase everything on this phone** deletes messages, keys and maps from the phone. It doesn't
+**Device → App settings → Erase everything on this phone** deletes messages, keys and maps from the phone. It doesn't
 erase the radio or what other people have received.
 
 ## A new ID, or giving the radio away
@@ -148,7 +148,7 @@ starts your conversations over. **Erase this radio** empties it. Hold the main b
 
 ## Updating the radio
 
-**Device → Update without a cable** puts new firmware on your radio over Bluetooth, if it has `v0.19.0` or newer. Hold
+**Device → Update firmware** puts new firmware on your radio over Bluetooth, if it has `v0.19.0` or newer. Hold
 the radio's main button for 5 seconds, then keep the app open until it is done. See
 [Update without a cable](flashing-firmware.md#update-without-a-cable).
 
@@ -158,7 +158,7 @@ the radio's main button for 5 seconds, then keep the app open until it is done. 
 | --- | --- |
 | The radio isn't found | Hold its main button for 5 seconds again, and stay close. Check that Bluetooth is on and allowed for the app |
 | Pairing fails, or it was paired before | Forget the radio in the phone's Bluetooth settings, then pair again |
-| Nobody gets your messages | Everyone needs the same **Range** (in **Device → Radio**) and the same **Radio network** |
+| Nobody gets your messages | Everyone needs the same **Range** (in **Device → Range and power**) and the same **Radio network** |
 | **Nodes** is empty | Tap **Discover**. Radios answer only if their owner turned on **Reply to discovery** |
 | A setting won't save | Something else changed the radio first. Tap **Load latest** and try again |
 

@@ -36,9 +36,9 @@
 | [Set up a repeater](guides/repeater.md) | Leave a radio somewhere high to pass messages on: one switch, and how to check on it |
 | [Share your location](guides/sharing-location.md) | Show chosen people where you are, or let the radio announce it |
 | [Use the map](guides/map.md) | Find people, mark places, share them, and prepare for no signal |
-| [Get more range](guides/range.md) | Placement, antennas, settings, relays and the field test |
+| [Get more range](guides/range.md) | Placement, antennas, settings, relays, and testing a connection |
 | [Troubleshooting](guides/troubleshooting.md) | What to try when something doesn't work |
-| [Getting started](guides/getting-started.md) | Run the web portal with a simulated device, no hardware needed |
+| [Getting started](guides/getting-started.md) | Run the web portal with a simulated radio, no hardware needed |
 | [Hardware](guides/hardware.md) | What you need, and the rules every board shares |
 | [Boards](boards/README.md) | Every supported board, with a page each: buying, using and developer details |
 | [Desktop app](guides/desktop-app.md) | The app for macOS, Windows and Linux: build it yourself for now, and use it |
@@ -73,7 +73,8 @@
 | [Development and CI](contributing/development.md) | Toolchain, checks, formatting and continuous integration |
 | [Commits and pull requests](contributing/commits-and-prs.md) | Commit format, signing, branch names and the pull request checklist |
 | [Architecture and standards](contributing/plan.md) | Repository layout, architecture, product requirements and test standards |
-| [Decisions](contributing/decisions.md) | Every design decision (`D1`–`D87`) and the open questions |
+| [Where things live in the apps](contributing/app-layout.md) | The layout of every app, its names, and the rules for placing something new |
+| [Decisions](contributing/decisions.md) | Every design decision (`D1`–`D93`) and the open questions |
 | [Releases](contributing/releases.md) | How to cut a release and what the release workflow publishes |
 | [Adding a board](contributing/adding-a-board.md) | Everything a new board touches, and how it is qualified |
 | [Field qualification plan](contributing/field-qualification.md) | Relay, range, power-loss and soak test procedures |
@@ -94,5 +95,6 @@ Each fact has one home, and other pages link to it.
 | What works right now? | [Status](overview/status.md) |
 | What comes next? | [Roadmap](overview/roadmap.md) |
 | What changed, and when? | [Changelog](overview/changelog.md) (detailed test evidence goes in pull requests) |
-| Why is it built this way? | [Decisions](contributing/decisions.md) |
+| Why is it built this way? | [Where things live in the apps](contributing/app-layout.md) | The layout of every app, its names, and the rules for placing something new |
+| [Decisions](contributing/decisions.md) |
 | Exactly how does it behave? | The [reference](#reference-exact-contracts) pages |

@@ -15,7 +15,7 @@ install the firmware once. [Your first message](../guides/first-message.md) goes
 
 ## Can I try it without a radio?
 
-Yes. Open the [web app](https://reapermesh.com/web/) in Chrome, Edge or Brave and choose **Use simulated device**. In
+Yes. Open the [web app](https://reapermesh.com/web/) in Chrome, Edge or Brave and choose **Use simulated radio**. In
 the phone app, tap **Try the demo**.
 
 ## Does it cost anything?

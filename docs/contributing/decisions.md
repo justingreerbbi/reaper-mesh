@@ -923,6 +923,38 @@ because the older one couldn't read it after going back. An nRF52840 image has t
 Not chosen: Wi-Fi, which would be faster but needs the phone to change networks; and updating a radio through the mesh.
 Images are not signed yet (Q10), so a person who holds the button can install anything, as with a cable.
 
+### D92. A repeater says that it is one
+Jan 1, 2027 · **Adopted**. Owner decision, after a repeater showed up as someone to message. Until now an app learned
+that a radio was a repeater only when someone checked it.
+
+- **In its discovery reply,** as control version 3. The version number carries it, so no byte is added on the air and the
+  name keeps its full length. The USB row gets an optional `repeater`, which older apps ignore.
+- **Older radios drop that reply,** because they refuse control versions they don't know. Every radio has to be updated to
+  find a `v0.20.0` repeater. That is allowed before core v1 (D42), and adding a byte to version 1 would have broken the
+  same radios.
+- **The apps remember it,** and never offer to message or share a location with a repeater. An old conversation with one
+  can still be read.
+- **No flag doesn't mean a person.** It may be older firmware. Only a check answered as an ordinary radio removes the mark.
+- **Anyone can claim it.** A discovery reply isn't signed in Open mode, as with names. The worst case is a person listed
+  as a repeater, until a check says otherwise.
+- **A team's repeater** is listed, and its card says that it can't be checked (D90).
+
+Not chosen: a repeater that announces itself on a timer, which would use air that everyone shares.
+
+### D93. One layout for every app
+Jan 1, 2027 · **Confirmed**. Owner direction: things were "thrown where you best fits" and hard to find. The owner
+reviewed the plan and approved it. It follows D63, which grouped the Device page by where a setting is stored.
+
+- **Repeaters are apart from people** in Nodes, and not in Comms.
+- **Test a connection is a tool,** reached from Device or from a radio's card. Checking another radio had been on the page
+  that sets up your own.
+- **Four Device groups, the same in every app:** This radio, People and privacy, Tools, This app.
+- **"Radio" for the hardware** wherever people read, for now. The owner may pick another word.
+- **New features are placed by written rules,** and a proposal says where a feature lives before it is built. The layout,
+  rules and words are in [Where things live in the apps](app-layout.md).
+
+Nothing was removed. Not part of this: changing a repeater's settings from a distance, and repeaters on the map.
+
 ### D74. Encryption assumes a new system
 Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not
 support older apps, older keys or older encrypted data. It applies D42 to the apps' encryption, and ends at
