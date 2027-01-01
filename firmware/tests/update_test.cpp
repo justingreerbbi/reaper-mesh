@@ -422,8 +422,8 @@ int wire() {
   // without somewhere to put them.
   p::FrameDecoder plain;
   const auto frame = bulk(block(bytes, key, 0));
-  const auto counts = plain.feed(
-      frame.data(), frame.size(), [](const p::Message&, void*) {}, nullptr);
+  const auto counts =
+      plain.feed(frame.data(), frame.size(), [](const p::Message&, void*) {}, nullptr);
   CHECK(!counts.accepted && counts.rejected == 1);
   return 0;
 }

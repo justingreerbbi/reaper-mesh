@@ -50,7 +50,8 @@ const char* FlashUpdate::write(std::uint32_t offset, const std::uint8_t* data, s
   return nullptr;
 }
 bool FlashUpdate::read(std::uint32_t offset, std::uint8_t* out, std::size_t size) {
-  return area_ && flash_area_read(area_, static_cast<off_t>(kStaging - kApp + offset), out, size) == 0;
+  return area_ &&
+         flash_area_read(area_, static_cast<off_t>(kStaging - kApp + offset), out, size) == 0;
 }
 const char* FlashUpdate::accept(std::uint32_t size) {
   // The image must start like firmware for this place: a stack in RAM and a first instruction

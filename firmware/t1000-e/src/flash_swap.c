@@ -13,25 +13,25 @@
 #define FIRMWARE_INVALID 0x000000ffu
 #define FIRMWARE_VALID 0x00000001u
 
-#define WAIT_READY()                                 \
-  do {                                               \
+#define WAIT_READY() \
+  do {               \
   } while (NRF_NVMC->READY == NVMC_READY_READY_Busy)
-#define MODE(mode)                                                 \
-  do {                                                             \
-    NRF_NVMC->CONFIG = (mode) << NVMC_CONFIG_WEN_Pos;              \
-    WAIT_READY();                                                  \
-    __ISB();                                                       \
+#define MODE(mode)                                    \
+  do {                                                \
+    NRF_NVMC->CONFIG = (mode) << NVMC_CONFIG_WEN_Pos; \
+    WAIT_READY();                                     \
+    __ISB();                                          \
   } while (0)
-#define ERASE(address)                \
-  do {                                \
-    MODE(NVMC_CONFIG_WEN_Een);        \
-    NRF_NVMC->ERASEPAGE = (address);  \
-    WAIT_READY();                     \
+#define ERASE(address)               \
+  do {                               \
+    MODE(NVMC_CONFIG_WEN_Een);       \
+    NRF_NVMC->ERASEPAGE = (address); \
+    WAIT_READY();                    \
   } while (0)
-#define WRITE(address, value)                     \
-  do {                                            \
-    *(volatile uint32_t*)(address) = (value);     \
-    WAIT_READY();                                 \
+#define WRITE(address, value)                 \
+  do {                                        \
+    *(volatile uint32_t*)(address) = (value); \
+    WAIT_READY();                             \
   } while (0)
 
 __ramfunc void flash_swap(uint32_t to, uint32_t from, uint32_t size) {
