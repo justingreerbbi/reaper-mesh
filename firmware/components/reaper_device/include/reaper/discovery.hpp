@@ -6,6 +6,7 @@ struct Peer {
   bool used = false;
   mesh::MessageKey key{};
   mesh::PositionReport position{};
+  bool repeater = false;  // It said so in its last reply (D92).
   Text<64> name{};
   std::uint64_t seen = 0;
   std::uint32_t replied_to = 0;

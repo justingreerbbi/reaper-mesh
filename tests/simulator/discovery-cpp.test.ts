@@ -50,6 +50,7 @@ for (const scenario of [
   'policy',
   'record',
   'position',
+  'repeater',
 ])
   test(`Discovery C++ ${scenario}`, () => {
     assert.equal(

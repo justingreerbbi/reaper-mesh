@@ -12,6 +12,8 @@ export type KnownNode = Readonly<{
   peerSequence: number;
   name: string;
   position?: PositionReport;
+  /** It said that it is a repeater (D92). Older firmware doesn't say, so its absence proves nothing. */
+  repeater?: true;
   ageMs: number;
   receivedAt: number;
 }>;
@@ -151,8 +153,7 @@ export class Discovery {
     if (this.#pending) {
       if (now >= this.#pending.deadline) {
         if (this.#pending.attempts >= 3) {
-          this.error =
-            'The device is not answering, so this list may be out of date. Trying again.';
+          this.error = 'The radio is not answering, so this list may be out of date. Trying again.';
           this.#stalled = true;
           this.#pending = undefined;
           this.#partial = [];
@@ -282,6 +283,7 @@ export class Discovery {
       this.#partial.push(
         Object.freeze({
           ...(position ? { position } : {}),
+          ...(message.repeater === 1 ? { repeater: true as const } : {}),
           node: message.node,
           peerBoot: message.peerBoot,
           peerSequence: message.peerSequence,

@@ -711,6 +711,7 @@ export class FieldDevice {
       peerSequence: row.peerSequence,
       name: row.name,
       ageMs: row.ageMs,
+      ...(row.node === REPEATER_NODE ? { repeater: 1 } : {}),
       ...(row.latitude !== undefined
         ? {
             positionSource: 1,

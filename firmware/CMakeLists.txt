@@ -182,7 +182,7 @@ endforeach()
 
 add_executable(discovery_test tests/discovery_test.cpp)
 target_link_libraries(discovery_test PRIVATE reaper_device reaper_mesh)
-foreach(scenario flow expiry codec bounds policy record position)
+foreach(scenario flow expiry codec bounds policy record position repeater)
   add_test(NAME discovery_${scenario} COMMAND discovery_test ${scenario})
 endforeach()
 add_test(NAME configuration_position COMMAND configuration_test position)

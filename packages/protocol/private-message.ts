@@ -175,7 +175,7 @@ export function privatePrologue(
 ) {
   const from = privateNode(sender),
     to = privateNode(recipient);
-  if (!from || !to) throw new Error('A private message needs two node IDs.');
+  if (!from || !to) throw new Error('A private message needs two radio IDs.');
   if (!Number.isInteger(channel) || channel < 0 || channel >= 0xffffffff)
     throw new Error('invalid channel');
   if (header.length !== SEALED_HEADER_BYTES) throw new Error('Invalid private message header');

@@ -246,7 +246,7 @@ inline constexpr std::size_t kNodeQueryBoot = 1;
 inline constexpr std::size_t kNodeQueryRequest = 2;
 inline constexpr std::size_t kNodeQueryGeneration = 3;
 inline constexpr std::size_t kNodeQueryCursor = 4;
-inline constexpr FieldDescriptor kNodeReplyFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::Id, false}, {Kind::Id, true}, {Kind::Id, true}, {Kind::U32, true}, {Kind::Label, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true} };
+inline constexpr FieldDescriptor kNodeReplyFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::U32, false}, {Kind::Id, false}, {Kind::Id, true}, {Kind::Id, true}, {Kind::U32, true}, {Kind::Label, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true}, {Kind::U32, true} };
 inline constexpr std::size_t kNodeReplyLink = 0;
 inline constexpr std::size_t kNodeReplyBoot = 1;
 inline constexpr std::size_t kNodeReplyRequest = 2;
@@ -263,6 +263,7 @@ inline constexpr std::size_t kNodeReplyPositionSource = 12;
 inline constexpr std::size_t kNodeReplyLatitude = 13;
 inline constexpr std::size_t kNodeReplyLongitude = 14;
 inline constexpr std::size_t kNodeReplyPositionAgeMs = 15;
+inline constexpr std::size_t kNodeReplyRepeater = 16;
 inline constexpr FieldDescriptor kPairingRequestFields[] = { {Kind::Id, false}, {Kind::Id, false}, {Kind::U32, false}, {Kind::U32, false} };
 inline constexpr std::size_t kPairingRequestLink = 0;
 inline constexpr std::size_t kPairingRequestBoot = 1;
@@ -419,7 +420,7 @@ inline constexpr MessageDescriptor kMessages[] = {
   {MessageType::Discover, kDiscoverFields, 4},
   {MessageType::DiscoveryStatus, kDiscoveryStatusFields, 6},
   {MessageType::NodeQuery, kNodeQueryFields, 5},
-  {MessageType::NodeReply, kNodeReplyFields, 16},
+  {MessageType::NodeReply, kNodeReplyFields, 17},
   {MessageType::PairingRequest, kPairingRequestFields, 4},
   {MessageType::PairingStatus, kPairingStatusFields, 8},
   {MessageType::NetworkQuery, kNetworkQueryFields, 3},

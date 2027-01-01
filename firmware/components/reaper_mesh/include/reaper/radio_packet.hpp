@@ -144,6 +144,8 @@ struct PositionReport {
 };
 // Call only after valid_packet: v1 has no position; v2 appends one fixed-position report.
 PositionReport position_report(const Packet&);
+// A presence reply of version 3 is a version 1 reply from a repeater (D92).
+bool from_repeater(const Packet&);
 bool valid_packet(const Packet&);
 // A radio version 3 frame's layout, before any cryptography. Radio drivers use this to drop noise.
 bool valid_frame_layout(const std::uint8_t*, std::size_t);

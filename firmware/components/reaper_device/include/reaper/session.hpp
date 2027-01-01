@@ -105,6 +105,7 @@ class Session {
     Text<64> name{};
     mesh::PositionReport position{};
     std::uint64_t seen = 0;
+    bool repeater = false;
   };
   std::array<NodeView, 32> node_snapshot_{};
   std::uint32_t node_generation_ = 0;
