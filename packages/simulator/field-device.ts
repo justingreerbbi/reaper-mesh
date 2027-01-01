@@ -1,6 +1,8 @@
 import { SimulatedNetwork } from './network-device.ts';
+import { SimulatedUpdater } from './firmware-update.ts';
 import { FrameDecoder, encodeFrame } from '../protocol/framing.ts';
 import { decodeMessage, encodeMessage, type Message } from '../protocol/messages.ts';
+import { UPDATE_FEATURE } from '../protocol/firmware-update.ts';
 import { encodeMap } from '../protocol/map-item.ts';
 import type { SerialPortLike } from '../agent-core/serial.ts';
 
@@ -66,6 +68,12 @@ export class FieldDevice {
   /** Faults for trying recovery: the next save's reply is lost, or the link drops after it commits. */
   nextFault: 'none' | 'lose-result' | 'disconnect' = 'none';
   readOnly = false;
+  firmware = 'simulator-field-1';
+  /** Updating it changes only the name it gives its firmware. */
+  readonly updater = new SimulatedUpdater('heltec-v3', firmware => {
+    if (firmware) this.firmware = firmware;
+    this.reboot();
+  });
   /** What this radio sends to one node, for whoever plays that node (private-peers.ts). */
   onDirect?: (destination: string, channel: number, payloadHex: string) => void;
   /** Signs for a radio on the way, for whoever has the crypto to do it. Without it nobody does. */
@@ -256,6 +264,11 @@ export class FieldDevice {
         write: bytes => {
           if (!this.#live) throw new Error('simulated port closed');
           decoder.feed(bytes, payload => {
+            const block = this.updater.block(payload);
+            if (block) {
+              if (link) send({ ...block, boot: this.boot });
+              return;
+            }
             const message = decodeMessage(payload);
             if (message.type === 'hello') link = message.link;
             else if (message.link !== link) return;
@@ -293,14 +306,23 @@ export class FieldDevice {
           // Every feature through Bluetooth pairing, or only the read-only minimum.
           features: this.readOnly
             ? 2
-            : 32767 | 65536 | 131072 | 262144 | 524288 | 2097152 | 4194304 | 8388608 | 16777216,
+            : 32767 |
+              65536 |
+              131072 |
+              262144 |
+              524288 |
+              2097152 |
+              4194304 |
+              8388608 |
+              16777216 |
+              UPDATE_FEATURE,
           maxPayload: 2048,
           receiptCapacity: 32,
           ownerCapacity: 8,
           ownerAdmitted: 1,
           regions: 7,
           maxLabelBytes: 64,
-          firmware: 'simulator-field-1',
+          firmware: this.firmware,
           radioVersion: 3,
           messageVersion: 1,
           maxMessageBytes: 1024,
@@ -450,6 +472,9 @@ export class FieldDevice {
         });
         return;
       }
+      case 'updateRequest':
+        send({ ...this.updater.handle(message), boot });
+        return;
       case 'deviceReset':
         send({ type: 'deviceResetStatus', boot, request: message.request, state: 'ok' });
         this.#later(() => {

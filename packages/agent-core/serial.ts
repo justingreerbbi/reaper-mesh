@@ -1,5 +1,6 @@
 import { Connection } from './connection.ts';
 import type { Config } from './sync.ts';
+import type { FirmwareImage } from './firmware-update.ts';
 
 /** Structural Web Serial interface, also implemented by host test ports. */
 export interface SerialPortLike {
@@ -130,6 +131,21 @@ export class SerialAdapter {
   resetDevice(action: 'new-id' | 'erase') {
     this.#readyRun();
     this.connection.resetDevice(action, this.#now());
+    this.#flush(this.#run!);
+  }
+  /** Sends the radio new firmware (D91). Progress is in `connection.firmwareUpdate`. */
+  startUpdate(image: FirmwareImage) {
+    this.#readyRun();
+    this.connection.startUpdate(image, this.#now());
+    this.#flush(this.#run!);
+  }
+  cancelUpdate() {
+    this.connection.cancelUpdate(this.#now());
+    if (this.#run) this.#flush(this.#run);
+  }
+  allowUpdates(on: boolean) {
+    this.#readyRun();
+    this.connection.allowUpdates(on, this.#now());
     this.#flush(this.#run!);
   }
   eraseNetwork() {
