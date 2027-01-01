@@ -7,6 +7,7 @@
 #include "board_power.hpp"
 #include "device_ui.hpp"
 #include "flash_storage.hpp"
+#include "flash_update.hpp"
 #include "key_area.hpp"
 #include "mesh_service.hpp"
 #include "reaper/host_links.hpp"
@@ -128,9 +129,11 @@ int main() {
                           node,
                           reaper::board::kUsBandOwnerConfirmed && reaper::board::kAntennaVerified);
   static d::ResetRequest resets;
+  static FlashUpdate spare(storage, power);
+  static d::Updater updater(spare);
   static d::Session session(authority, device, boot, &messages, &radio_info, &inbox,
                             &mesh.discovery(), &ble, &network, &mesh.link_test(), &mesh.addresses(),
-                            &resets);
+                            &resets, &updater);
   static d::HostLinks links(session, write_link, nullptr);
   mesh.begin();
   ble.begin();
@@ -138,6 +141,9 @@ int main() {
   for (;;) {
     const auto now = now_ms();
     session.tick(now);
+    updater.tick(now);
+    if (updater.due(now))
+      updater.restart();
     if (resets.due(now)) {
       if (resets.action == d::ResetRequest::Action::NewId) {
         storage.save_node_id(spare_ids[1]);
@@ -176,9 +182,10 @@ int main() {
       radio_info.stack_free = static_cast<std::uint32_t>(unused);
     const auto at = now_ms();
     const auto press = gestures.sample(buttons.main_pressed(), at);
-    if (press == reaper::ui::Press::PairHold)
+    if (press == reaper::ui::Press::PairHold) {
       ble.hold(at);
-    else if (press == reaper::ui::Press::ForgetHold)
+      updater.approve(at);
+    } else if (press == reaper::ui::Press::ForgetHold)
       ble.forget(at);
     if (storage_ok)
       led_enabled = current.settings.led;

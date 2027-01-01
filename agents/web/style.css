@@ -2045,3 +2045,7 @@ small:empty {
     display: none;
   }
 }
+#update-progress {
+  width: 100%;
+  accent-color: var(--accent);
+}

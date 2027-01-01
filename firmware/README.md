@@ -91,7 +91,9 @@ SDK/tools and build artifacts are ignored. Review build/heltec-v3/reaper-manifes
 firmware](../docs/guides/flashing-firmware.md) before any hardware write. The Heltec app uses UART0 GPIO43/44 at
 115200, initializes the status OLED and probes SX1262 over bounded DMA-backed SPI. Radio is off by default; explicit
 mesh mode requires the confirmed US band/antenna facts and a chosen network. The partition table has two application
-slots and the application runs from the first; OTA updates and rollback are not implemented.
+slots. A cable install writes the first. An update from an app (D91) writes the one not running, in
+`app/ota_update.cpp`, and the bootloader goes back if it doesn't prove itself. The nRF52840 boards use
+`t1000-e/src/flash_update.cpp` and `flash_swap.c` instead.
 
 ## Device screen and buttons
 

@@ -286,6 +286,17 @@ bool hmac_sha256(const std::uint8_t* key, std::size_t key_size, const Slice* par
   outer.finish(out);
   return true;
 }
+bool sha256(Reader read, void* context, std::uint32_t size, Key& out) {
+  Sha256 hash;
+  bool ok = true;
+  std::array<std::uint8_t, 256> piece{};
+  for (std::uint32_t at = 0; ok && at < size; at += piece.size()) {
+    const auto count = size - at < piece.size() ? size - at : piece.size();
+    ok = read(context, at, piece.data(), count) && (hash.update(piece.data(), count), true);
+  }
+  hash.finish(out);
+  return ok;
+}
 bool aes256_ccm_seal(const Key& key, const std::uint8_t* nonce, const std::uint8_t* aad,
                      std::size_t aad_size, const std::uint8_t* plain, std::size_t size,
                      std::uint8_t* cipher, std::uint8_t* tag) {

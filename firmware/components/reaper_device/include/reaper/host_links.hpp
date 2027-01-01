@@ -38,6 +38,9 @@ class HostLinks {
     bool replied = false;
   };
   static void received(const protocol::Message&, void*);
+  static void received_bulk(const std::uint8_t*, std::size_t, void*);
+  // Sends reply_ to the link that asked.
+  void answer();
   bool write(const protocol::Message&);
   Slot& slot(HostLink link) { return slots_[static_cast<std::size_t>(link)]; }
   const Slot& slot(HostLink link) const { return slots_[static_cast<std::size_t>(link)]; }

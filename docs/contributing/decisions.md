@@ -892,6 +892,35 @@ Not chosen: changing its settings from a distance, which needs a way to prove wh
 radios; and a check on a team's repeater, which needs the relay status in the [rotation
 design](rotation-design.md). A sleep mode is separate work.
 
+### D91. Updates without a cable
+Jan 1, 2027 · **Adopted**. The owner asked for updates without a cable on every board, from the apps, as Meshtastic and
+MeshCore have. The details are Claude's choices.
+
+- **Over the link the app already has,** for someone near the radio. An image is about 600 KB, which is far too much for
+  the mesh. Neither of the other two sends firmware over LoRa.
+- **Our own protocol, not each chip maker's.** Meshtastic and MeshCore use Nordic's update service on nRF52840 boards,
+  which Chrome blocks for web pages and which needs Nordic's app or library. MeshCore's ESP32 boards open a Wi-Fi
+  network and a web page. One way for six boards keeps the paired, encrypted link, works from both apps and over USB,
+  and needs no Wi-Fi code.
+- **Someone has to be at the radio.** An update can replace everything that protects the keys, so being paired isn't
+  enough: it takes a cable, the button held for 5 seconds, or a switch that was turned on with one of those. The switch
+  is for radios out of reach and for the RAK4631, which has no button.
+- **The radio checks, not only the app:** the whole image against its SHA-256 after reading it back from flash, the board
+  and version the image names, and that it isn't older, because older firmware may not read the settings.
+- **ESP32 boards go back by themselves.** They write the second app slot and keep the first. New firmware has to have its
+  storage, radio and Bluetooth working for 3 seconds within 90, or the bootloader returns to the old one. It was
+  15 seconds until a Heltec V4 showed that opening its USB port restarts it, which ended a good update.
+- **nRF52840 boards can't go back.** Their bootloader starts one place only, and replacing it is ruled out. The image is
+  kept whole in the upper half of the app area and checked there, then copied over the running firmware, which takes
+  about 10 seconds. Losing power in that time needs a cable. An interrupted transfer does no harm.
+- **Why firmware.** Only the radio can write its own flash (D41).
+
+What it asks of later versions: firmware on trial must not save anything in a new format before it has proved itself,
+because the older one couldn't read it after going back. An nRF52840 image has to stay under 372 KB.
+
+Not chosen: Wi-Fi, which would be faster but needs the phone to change networks; and updating a radio through the mesh.
+Images are not signed yet (Q10), so a person who holds the button can install anything, as with a cable.
+
 ### D74. Encryption assumes a new system
 Dec 30 · **Confirmed**. Owner direction: nobody else uses the system yet, so a change to encryption does not
 support older apps, older keys or older encrypted data. It applies D42 to the apps' encryption, and ends at

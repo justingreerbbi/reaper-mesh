@@ -13,6 +13,8 @@ import {
 import { Discovery } from './discovery.ts';
 import { LinkTests } from './link-test.ts';
 import { AddressSync, type AddressKeys } from './addresses.ts';
+import { FirmwareUpdate, type FirmwareImage, type UpdateOutput } from './firmware-update.ts';
+import { UPDATE_FEATURE } from '../protocol/firmware-update.ts';
 import { discoveryFields, validDiscovery } from '../protocol/discovery-config.ts';
 import * as recovery from './recovery-data.ts';
 import { FrameDecoder, encodeFrame } from '../protocol/framing.ts';
@@ -41,6 +43,8 @@ export class Connection {
   readonly linkTests: LinkTests;
   readonly inbox = new InboxReader();
   readonly #addresses = new AddressSync();
+  /** New firmware on its way to the radio (D91). It outlives the connection. */
+  readonly firmwareUpdate = new FirmwareUpdate();
   /** What the radio said to the last request to change its ID or erase itself. */
   resetState: string | undefined;
   #resetPending = 0;
@@ -293,6 +297,46 @@ export class Connection {
       request: ++this.#resetPending,
       action: action === 'new-id' ? 1 : 2,
     });
+  }
+  /** The radio takes new firmware over this connection, whether that is Bluetooth or USB (D91). */
+  get supportsUpdates() {
+    return !!((this.capabilities?.features ?? 0) & UPDATE_FEATURE);
+  }
+  startUpdate(image: FirmwareImage, now: number) {
+    this.#updateContext(now);
+    this.firmwareUpdate.start(
+      image,
+      { device: this.device!, firmware: this.capabilities!.firmware ?? '' },
+      now,
+    );
+    this.#tickUpdate(now);
+  }
+  cancelUpdate(now: number) {
+    this.#time(now);
+    const request = this.firmwareUpdate.cancel(now);
+    if (request && this.sync.state === 'ready') this.#sendUpdate(request);
+  }
+  /** Lets paired phones update this radio without a press of its button, or not. */
+  allowUpdates(on: boolean, now: number) {
+    this.#updateContext(now);
+    this.#sendUpdate(this.firmwareUpdate.allow(on, now));
+  }
+  #updateContext(now: number) {
+    this.#time(now);
+    this.sync.mutationContext();
+    if (this.#expired(now) || this.writeBlockReason || !this.supportsUpdates)
+      throw new Error(this.writeBlockReason ?? 'Update this radio over USB first.');
+  }
+  #tickUpdate(now: number) {
+    const link =
+      this.sync.state === 'ready' && this.supportsUpdates
+        ? { device: this.device!, firmware: this.capabilities!.firmware ?? '' }
+        : undefined;
+    for (const item of this.firmwareUpdate.tick(now, link)) this.#sendUpdate(item);
+  }
+  #sendUpdate(item: UpdateOutput) {
+    if (item instanceof Uint8Array) this.#outgoing.push(item);
+    else this.#send({ ...item, link: this.#link, boot: this.sync.boot! });
   }
   /** Opens the device's pairing window. The device accepts this over USB only (D47). */
   openPairing(now: number) {
@@ -604,6 +648,7 @@ export class Connection {
   }
 
   close(reason?: string) {
+    this.firmwareUpdate.lost();
     this.#clearPairing();
     this.#clearNetwork();
     this.sync.disconnect();
@@ -683,6 +728,7 @@ export class Connection {
     );
     if (linkTest) this.#send({ ...linkTest, link: this.#link });
     this.#checkpoint();
+    this.#tickUpdate(now);
     if (this.sync.state !== 'ready') return;
     if (this.capabilities && this.capabilities.features & 32 && this.#radioTimeouts < 3) {
       if (this.#radioPending && now >= this.#radioDeadline) {
@@ -783,6 +829,13 @@ export class Connection {
       // The next one goes at once, or a full list would take several seconds.
       const load = this.sync.state === 'ready' ? this.#addresses.tick(this.#now) : undefined;
       if (load) this.#send({ ...load, link: this.#link, boot: this.sync.boot! });
+      return;
+    }
+    if (message.type === 'updateStatus') {
+      if (message.boot === this.sync.boot && this.sync.state === 'ready') {
+        this.firmwareUpdate.receive(message, this.#now);
+        this.#tickUpdate(this.#now);
+      }
       return;
     }
     if (message.type === 'deviceResetStatus') {

@@ -54,7 +54,7 @@ Put examples under `examples/` at the path of the component they target (for exa
 Write documentation in plain, complete sentences. Do not drop spaces or articles to save tokens
 ("Heltec usb-prototype-8, revision 38", not "Heltec8 revision38").
 
-## Current focus (December 30, 2026)
+## Current focus (January 1, 2027)
 
 - Field qualification comes first: new portal features are paused until three-node relay and
   an outdoor range test pass on hardware (owner direction, November 3). Portal work is limited
@@ -62,7 +62,8 @@ Write documentation in plain, complete sentences. Do not drop spaces or articles
   [field qualification plan](docs/contributing/field-qualification.md). The exceptions are
   keeping the portal in step with the mobile app (D49, D59), team setup (D51), the portal controls
   for key rotation and rekeying (D52), the device settings layout (D63), the range setting and field
-  test (D66), and the getting started walkthrough (D88). The third board, a Wireless Stick V3 (D55), is on the bench,
+  test (D66), the getting started walkthrough (D88), and updates without a cable (D91). The third board,
+  a Wireless Stick V3 (D55), is on the bench,
   and the desk relay runs (D56) pass in Open and Team mode; the separated-boards run is next.
 - Phase 4 device firmware: the status LED is built as `v0.11.1` (D53, off by default, with an
   owner-approved portal toggle) and works on the boards. The

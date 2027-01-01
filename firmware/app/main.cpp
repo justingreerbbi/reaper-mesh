@@ -1,6 +1,7 @@
 #include "reaper/session.hpp"
 #include "nvs_storage.hpp"
 #include "key_partition.hpp"
+#include "ota_update.hpp"
 #include "status_display.hpp"
 #include "board_input.hpp"
 #include "board_led.hpp"
@@ -179,15 +180,21 @@ static void run(void*) {
   static KeyPartition key_partition;
   static d::Network network(key_partition);
   // A missing or unreadable key area leaves the radio with no network, which keeps it silent.
-  if (key_partition.begin())
+  const bool keys_ok = key_partition.begin();
+  if (keys_ok)
     network.begin();
   static MeshService mesh(messages, inbox, radio_info, network, device, boot_counter, nonce_seed,
                           node,
                           reaper::board::kUsBandOwnerConfirmed && reaper::board::kAntennaVerified);
   static d::ResetRequest resets;
+  // From the heap, as above.
+  auto* const ota = new (std::nothrow) OtaUpdate(storage);
+  auto* const updater = ota ? new (std::nothrow) d::Updater(*ota) : nullptr;
+  if (!updater)
+    halt();
   static d::Session session(authority, device, boot, &messages, &radio_info, &inbox,
                             &mesh.discovery(), &ble, &network, &mesh.link_test(), &mesh.addresses(),
-                            &resets);
+                            &resets, updater);
   static d::HostLinks links(session, write_link, nullptr);
   mesh.begin();
   ble.begin();
@@ -205,6 +212,9 @@ static void run(void*) {
   for (;;) {
     esp_task_wdt_reset();
     session.tick(static_cast<std::uint64_t>(esp_timer_get_time() / 1000));
+    updater->tick(static_cast<std::uint64_t>(esp_timer_get_time() / 1000));
+    if (updater->due(static_cast<std::uint64_t>(esp_timer_get_time() / 1000)))
+      updater->restart();
     if (resets.due(static_cast<std::uint64_t>(esp_timer_get_time() / 1000))) {
       if (resets.action == d::ResetRequest::Action::NewId) {
         storage.save_node_id(spare_ids[1]);
@@ -254,6 +264,8 @@ static void run(void*) {
       radio_info.health.millivolts = battery.millivolts;
     }
     mesh.tick(storage_ok ? &current : nullptr, mesh_now, links.attached(mesh_now));
+    // What someone needs to reach this board again: its settings, its radio and its Bluetooth.
+    ota->trial(storage_ok && keys_ok && radio_info.probe && ble.working(), mesh_now);
     if (mesh.restart_due(mesh_now, links.attached(mesh_now)))
       esp_restart();
     radio_info.heap_free = esp_get_free_heap_size();
@@ -273,6 +285,7 @@ static void run(void*) {
         break;
       case reaper::ui::Press::PairHold:
         ble.hold(now_ms);
+        updater->approve(now_ms);
         break;
       case reaper::ui::Press::ForgetHold:
         ble.forget(now_ms);

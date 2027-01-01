@@ -19,6 +19,9 @@ class NvsStorage final : public reaper::device::Storage {
   // unsaved.
   std::uint64_t node_id(std::uint64_t chip, std::uint64_t random) noexcept;
   bool save_node_id(std::uint64_t node) noexcept;
+  // Whether a paired phone may update the firmware without a press of the button (D91).
+  bool wireless_updates() noexcept;
+  bool save_wireless_updates(bool on) noexcept;
   // Wipes everything from flash, not only its entries. The board must restart right after.
   bool erase() noexcept;
 

@@ -835,6 +835,13 @@
                 >
                 <i data-icon="chevron-right" class="faint"></i>
               </button>
+              <button class="setting-row" data-page-target="update" type="button">
+                <span class="setting-icon"><i data-icon="refresh"></i></span>
+                <span class="setting-text"
+                  ><span>Update without a cable</span><small id="row-update" class="muted"></small
+                ></span>
+                <i data-icon="chevron-right" class="faint"></i>
+              </button>
               <h2 class="list-label">This app</h2>
               <button class="setting-row" data-page-target="app" type="button">
                 <span class="setting-icon"><i data-icon="app-window"></i></span>
@@ -870,7 +877,7 @@
               <a class="setting-row" href="../flash/">
                 <span class="setting-icon"><i data-icon="hard-drive-download"></i></span>
                 <span class="setting-text"
-                  ><span>Install or update firmware</span
+                  ><span>Install firmware over USB</span
                   ><small class="muted">Opens the firmware installer</small></span
                 >
                 <i data-icon="external-link" class="faint"></i>
@@ -1708,6 +1715,54 @@
                   <button id="pairing-browser" type="button">Pair this browser</button>
                 </div>
                 <small id="pairing-browser-status" class="muted" role="status"></small>
+              </div>
+            </div>
+          </section>
+
+          <section class="device-page" data-page="update" hidden>
+            <header class="page-head">
+              <button class="round" data-page-back type="button" aria-label="Back">
+                <i data-icon="chevron-left"></i>
+              </button>
+              <h1 class="grow">Update without a cable</h1>
+            </header>
+            <div class="page-body">
+              <p id="update-support" class="notice" data-tone="warn" hidden></p>
+              <p id="update-result" class="notice" role="status" hidden></p>
+              <progress id="update-progress" max="100" hidden></progress>
+              <div class="card field-card">
+                <h2>This radio's firmware</h2>
+                <p id="update-running"></p>
+                <p id="update-offer" role="status"></p>
+                <small id="update-intro" class="muted"></small>
+                <p id="update-copy" class="notice" data-tone="warn" hidden></p>
+                <p id="update-button" class="notice" data-tone="warn" hidden></p>
+                <p id="update-error" class="notice" data-tone="bad" role="alert" hidden></p>
+                <div class="inline wrap">
+                  <button id="update-check" type="button">Check for new firmware</button>
+                  <button id="update-start" class="primary" type="button" hidden>Install</button>
+                  <button id="update-cancel" type="button" hidden>Stop</button>
+                </div>
+              </div>
+              <div id="update-allow-card" class="card field-card">
+                <label class="toggle-row">
+                  <span id="update-allow-label"></span><input id="update-allow" type="checkbox" />
+                </label>
+                <small id="update-allow-note" class="muted"></small>
+                <p id="update-allow-error" class="notice" data-tone="warn" role="alert" hidden></p>
+              </div>
+              <div class="card field-card">
+                <h2>Use a file</h2>
+                <small class="muted"
+                  >For firmware you built or downloaded yourself. It has to be the radio's main
+                  image, for this board.</small
+                >
+                <div class="inline wrap">
+                  <button id="update-file-choose" class="compact" type="button">
+                    Choose a file…
+                  </button>
+                  <input id="update-file" type="file" accept=".bin" hidden />
+                </div>
               </div>
             </div>
           </section>

@@ -390,6 +390,9 @@ void BleLink::begin() {
   if (available && has_bonds())
     start_stack();
 }
+bool BleLink::working() const {
+  return available && (!started || synced);
+}
 void BleLink::hold(std::uint64_t now) {
   if (!start_stack()) {
     unavailable_until = now + kNoticeMs;

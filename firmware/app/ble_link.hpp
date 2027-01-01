@@ -17,6 +17,8 @@ class BleLink : public reaper::device::PairingControl {
   void tick(std::uint64_t now, reaper::device::HostLinks& links);
   // Queues one complete frame. False means the link cannot take it.
   bool write(const std::uint8_t* data, std::size_t size);
+  // Bluetooth runs, or is off because nothing is paired. False if it could not start.
+  bool working() const;
   reaper::ui::BleStatus status(std::uint64_t now) const;
   // The session's view of pairing. The session allows this only over USB.
   void open(std::uint64_t now) override { hold(now); }

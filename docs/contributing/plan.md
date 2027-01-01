@@ -234,18 +234,17 @@ Two installers write the same four images with the same checks (D16, D54): the m
 ROM serial updater (`tools/update-firmware.py`), which checks build provenance, board target,
 partition layout, image hashes and ROM security state, preserves NVS and verifies every write; and
 the browser installer on GitHub Pages (`agents/flasher/`), which serves firmware CI built and
-validated with that updater. See [Flashing firmware](../guides/flashing-firmware.md).
+validated with that updater. A radio on `v0.19.0` or newer also takes the application image from
+an app over its normal session, and ESP32 boards go back if it doesn't start (D91). See [Flashing firmware](../guides/flashing-firmware.md).
 
 Still to design and qualify before a public release:
 
 - A browser installer that also reads the installed version first, offers configuration export,
   and verifies boot identity, version and configuration migration afterward. Keep the documented
   CLI recovery route.
-- The dual-slot application update path, with self-test and automatic rollback. The partition
-  table already has both slots (`v0.8.0`, D50), and nothing writes the second one yet. Test it against
-  interrupted transfers, power loss, wrong-board or corrupt images, full storage, failed
-  migrations and older-agent/newer-firmware combinations. Whole-flash ROM writes do not get
-  rollback guarantees.
+- The rest of the tests for [updates without a cable](../guides/flashing-firmware.md#update-without-a-cable) (D91): over
+  Bluetooth on each board, power loss at every step, and older apps with newer firmware. Whole-flash ROM writes do not
+  get rollback guarantees.
 - Authenticated release manifests and images, and trust-key distribution. Checksums alone do not
   authenticate firmware. Do not burn secure-boot or anti-rollback eFuses during development.
 - Transactional configuration migration, including what happens when downgraded firmware cannot

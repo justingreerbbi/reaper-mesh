@@ -206,6 +206,9 @@ because those keys are only in the apps.
   place once your apps have each other's keys. Nothing stops someone from jamming the radio.
 - **A radio that restarted** may accept one recorded message again, until it has heard the sender. Apps recognize it
   by its ID and don't show it twice.
+- **Firmware isn't signed yet.** The radio checks that an update arrived whole and is for its board, not who made it.
+  Someone who is paired and holds the button, or has a cable, could install changed firmware that gives away its keys.
+  With **Allow without the button** on, being paired is enough (D91).
 - **The PIN is a convenience lock.** A 4–6 digit PIN cannot resist offline guessing of copied
   browser storage, and nothing protects an unlocked app from malicious extensions or malware.
 - **The hosted portal's storage belongs to its domain.** Browsers isolate storage by origin, and

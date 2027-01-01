@@ -2,6 +2,7 @@
 #include "mbedtls/aes.h"
 #include "mbedtls/ccm.h"
 #include "mbedtls/md.h"
+#include "mbedtls/sha256.h"
 namespace reaper::crypto {
 bool hmac_sha256(const std::uint8_t* key, std::size_t key_size, const Slice* parts,
                  std::size_t count, Key& out) {
@@ -16,6 +17,20 @@ bool hmac_sha256(const std::uint8_t* key, std::size_t key_size, const Slice* par
     ok = mbedtls_md_hmac_update(&context, parts[i].data, parts[i].size) == 0;
   ok = ok && mbedtls_md_hmac_finish(&context, out.data()) == 0;
   mbedtls_md_free(&context);
+  return ok;
+}
+bool sha256(Reader read, void* context, std::uint32_t size, Key& out) {
+  mbedtls_sha256_context hash;
+  mbedtls_sha256_init(&hash);
+  bool ok = mbedtls_sha256_starts(&hash, 0) == 0;
+  std::array<std::uint8_t, 256> piece{};
+  for (std::uint32_t at = 0; ok && at < size; at += piece.size()) {
+    const auto count = size - at < piece.size() ? size - at : piece.size();
+    ok = read(context, at, piece.data(), count) &&
+         mbedtls_sha256_update(&hash, piece.data(), count) == 0;
+  }
+  ok = ok && mbedtls_sha256_finish(&hash, out.data()) == 0;
+  mbedtls_sha256_free(&hash);
   return ok;
 }
 bool aes256_ccm_seal(const Key& key, const std::uint8_t* nonce, const std::uint8_t* aad,

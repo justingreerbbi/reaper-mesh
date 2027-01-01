@@ -13,6 +13,7 @@ bool arguments_valid = true;
 bool boot_saved = false;
 std::uint32_t boot_value = 0;
 bool node_saved = false;
+int wireless_value = -1;
 std::uint64_t node_value = 0;
 unsigned erased = 0;
 }  // namespace
@@ -67,6 +68,20 @@ esp_err_t nvs_get_blob(nvs_handle_t handle, const char* key, void* output, std::
     std::memset(output, 42, stored_size);
   }
   *size = stored_size;
+  return ESP_OK;
+}
+esp_err_t nvs_get_u8(nvs_handle_t, const char* key, std::uint8_t* out) {
+  if (std::strcmp(key, "wireless") || get_error)
+    return -1;
+  if (wireless_value < 0)
+    return ESP_ERR_NVS_NOT_FOUND;
+  *out = static_cast<std::uint8_t>(wireless_value);
+  return ESP_OK;
+}
+esp_err_t nvs_set_u8(nvs_handle_t, const char* key, std::uint8_t value) {
+  if (std::strcmp(key, "wireless") || set_error)
+    return -1;
+  wireless_value = value;
   return ESP_OK;
 }
 esp_err_t nvs_set_blob(nvs_handle_t handle, const char* key, const void* data, std::size_t size) {
@@ -179,6 +194,18 @@ int main(int argc, char** argv) {
       CHECK(storage.read(record.data(), record.size(), size) == d::ReadStatus::Failed);
     }
     CHECK(close_calls == 1);
+  } else if (scenario == "wireless") {
+    // Off until its owner turns it on, and off when it cannot be read.
+    NvsStorage storage;
+    CHECK(!storage.wireless_updates());
+    CHECK(storage.save_wireless_updates(true) && storage.wireless_updates());
+    get_error = true;
+    CHECK(!storage.wireless_updates());
+    get_error = false;
+    set_error = true;
+    CHECK(!storage.save_wireless_updates(false) && storage.wireless_updates());
+    set_error = false;
+    CHECK(storage.save_wireless_updates(false) && !storage.wireless_updates());
   } else if (scenario == "uncertain") {
     NvsStorage storage;
     set_error = -1;

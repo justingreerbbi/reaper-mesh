@@ -1,6 +1,6 @@
 # Roadmap
 
-Last updated: December 31, 2026. This is the list of what comes next, in order. Finished work
+Last updated: January 1, 2027. This is the list of what comes next, in order. Finished work
 is removed from this page; see [Status](status.md) for what works today and the
 [changelog](changelog.md) for when it shipped.
 
@@ -25,7 +25,8 @@ controls (D52) and the field test (D66).
    walk, on Fast before the receiver fixes, stopped at 223 m. Long range with `v0.13.1` on the V4 has
    reached 1,521 m from a truck, with the T-Beam 25 feet up in a tree. Next is finding out why the V4 hears more noise in
    the truck than on foot.
-3. **Power-loss, interrupted-flash and 24-hour soak tests.**
+3. **Power-loss, interrupted-flash and 24-hour soak tests,** with an [update without a cable](../guides/flashing-firmware.md#update-without-a-cable)
+   over Bluetooth on each board (D91). Try the T1000-E and the RAK4631 with a cable at hand.
 4. **Rekey and relay status** (security step 2b), with portal controls. The protocol freeze
    depends on it. See the [rotation and rekey design](../contributing/rotation-design.md).
 5. **Core v1 protocol review.** Use the test results to decide what to freeze: the content

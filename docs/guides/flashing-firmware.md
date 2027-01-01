@@ -1,13 +1,14 @@
 # Flashing firmware
 
-There are two ways to put Reaper Mesh firmware on a board:
+There are three ways to put Reaper Mesh firmware on a board:
 
 | | Best for | What you need |
 | --- | --- | --- |
 | **[Browser installer](#install-from-your-browser)** | Everyone. Pick your board and click Install | Chrome, Edge or Brave on a computer, and a USB cable |
+| **[Without a cable](#update-without-a-cable)** | Updating a radio that already has `v0.19.0` or newer | The web app in Chrome or Edge, or the phone app |
 | **[Build from source](#build-and-install-from-source)** | Developers changing the firmware | The ESP-IDF toolchain, about 20 minutes to set up |
 
-Both write the same four images, check the board first, and keep your Reaper Mesh settings,
+The first and last write the same four images, check the board first, and keep your Reaper Mesh settings,
 Bluetooth pairings and network keys. The **Seeed SenseCAP T1000-E** and the **RAKwireless WisBlock
 RAK4631** use their own bootloaders instead: see [T1000-E](#seeed-sensecap-t1000-e) and
 [RAK4631](#rakwireless-wisblock-rak4631).
@@ -21,7 +22,7 @@ RAK4631** use their own bootloaders instead: see [T1000-E](#seeed-sensecap-t1000
 ## Install from your browser
 
 1. Open the installer: **<https://reapermesh.com/flash/>**, or
-   **Device → Install or update firmware** in the web portal.
+   **Device → Install firmware over USB** in the web portal.
 2. **Choose your board** from the [board list](../boards/README.md). Each shows the firmware
    version it will install.
 3. Plug the board in with a USB **data** cable and close the web portal or anything else using
@@ -47,6 +48,41 @@ The installer's code is in `agents/flasher/`. To try a local copy with firmware 
 `npm run build:site` and then `npm run preview:site`, and open
 <http://127.0.0.1:4173/flash/>. How the hosted copy is built and published is in
 [Development and CI](../contributing/development.md#github-pages).
+
+## Update without a cable
+
+Once a radio has `v0.19.0`, you can update it over Bluetooth from the web app or the phone app. Each radio needs the cable
+one more time to get that version.
+
+1. Connect to the radio and stay close to it. The phone or computer needs internet.
+2. Open **Device → Update without a cable** and choose **Check for new firmware**.
+3. Hold the radio's main button for **5 seconds**. This shows someone is at the radio, and allows an update for 2 minutes.
+4. Choose **Install** and keep the app open. We expect it to take a few minutes. The radio works normally meanwhile.
+5. The radio restarts, the app connects again, and the page says which version it runs.
+
+Your settings, keys and pairings stay. If the connection drops, the update carries on when the radio is back. If you
+stop it, or the radio restarts, it keeps the firmware it had.
+
+| | If the new firmware doesn't start | If the power goes out |
+| --- | --- | --- |
+| Heltec boards, T-Beam | The radio goes back to the old firmware by itself | It keeps the old firmware, or goes back to it |
+| T1000-E, RAK4631 | It needs a cable | Harmless until the last step, which takes about 10 seconds. During that step it needs a cable |
+
+**Which apps can do it over Bluetooth:** the phone app, and the web app in Chrome and Edge on a computer or Android. Safari,
+Firefox and every browser on an iPhone have no Bluetooth for web pages. The desktop app connects over USB only, and
+the same page works there.
+
+**A radio you can't reach.** Turn on **Allow without the button** on the same page before you put it up. Any phone paired with
+the radio can then update it. Turning it on needs the button or USB. The RAK4631 has no button, so connect it over USB
+once to turn this on.
+
+**Your own build.** In the web app, **Use a file** takes the application image, such as
+`build/heltec-v4/reaper_mesh_usb.bin`.
+
+> [!NOTE]
+> So far this has run on one real radio, a Heltec V4, and over its USB connection. Bluetooth and the other boards have only
+> been tested on a computer. Keep a cable at hand the first time, above all for the T1000-E and the RAK4631. What was
+> tested is in [Status](../overview/status.md#what-works).
 
 ## Build and install from source
 

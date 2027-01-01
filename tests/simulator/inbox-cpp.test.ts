@@ -38,6 +38,7 @@ execFileSync(
     'firmware/components/reaper_mesh/regional.cpp',
     'firmware/components/reaper_mesh/radio_packet.cpp',
     'firmware/components/reaper_device/session.cpp',
+    'firmware/components/reaper_device/update.cpp',
     'firmware/components/reaper_device/inbox.cpp',
     'firmware/components/reaper_device/messages.cpp',
     'firmware/tests/inbox_test.cpp',

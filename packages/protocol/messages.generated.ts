@@ -39,4 +39,6 @@ export type Message =
   | Readonly<{ type: 'addressLoad'; link: string; boot: string; request: number; action: number; channel?: number; node?: string; key?: string }>
   | Readonly<{ type: 'addressStatus'; link: string; boot: string; request: number; state: string; channels: number; people: number }>
   | Readonly<{ type: 'deviceReset'; link: string; boot: string; request: number; action: number }>
-  | Readonly<{ type: 'deviceResetStatus'; link: string; boot: string; request: number; state: string }>;
+  | Readonly<{ type: 'deviceResetStatus'; link: string; boot: string; request: number; state: string }>
+  | Readonly<{ type: 'updateRequest'; link: string; boot: string; request: number; action: number; size?: number; sha256?: string }>
+  | Readonly<{ type: 'updateStatus'; link: string; boot: string; request: number; state: string; received: number; size: number; blockBytes: number; board: string; allowed: number; approved: number; sha256?: string; reason?: string }>;
